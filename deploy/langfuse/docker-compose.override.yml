@@ -1,0 +1,21 @@
+# Use with Langfuse's own docker-compose.yml (see README.md in this folder).
+# Publishes only the web UI, the AI gateway and MinIO, and only on 127.0.0.1.
+# The databases talk over Docker's internal network, so they publish nothing.
+services:
+  langfuse-web:
+    ports: !override
+      - 127.0.0.1:3000:3000
+  langfuse-worker:
+    ports: !reset []
+  langfuse-ai-gateway:
+    ports: !override
+      - 127.0.0.1:3031:3031
+  minio:
+    ports: !override
+      - 127.0.0.1:9090:9000
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
+  clickhouse:
+    ports: !reset []

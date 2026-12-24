@@ -6,3 +6,5 @@ __pycache__/
 judge_cache.json
 !reports/judge_cache.json
 !reports/judge-ollama/judge_cache.json
+deploy/langfuse/langfuse.env
+deploy/langfuse/docker-compose.yml

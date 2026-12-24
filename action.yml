@@ -1,0 +1,104 @@
+name: Agent evals
+description: Grade recorded AI assistant responses and tool calls, compare model or prompt versions, and gate on failures or regressions.
+branding:
+  icon: check-circle
+  color: green
+
+inputs:
+  cases:
+    description: Directory of case files, relative to the workspace.
+    default: cases
+  out:
+    description: Directory for report.md/json and comparison.md/json.
+    default: eval-reports
+  base:
+    description: Base version to compare from, for example v1. Leave empty to skip the comparison.
+    default: ""
+  new:
+    description: New version to compare to, for example v2.
+    default: ""
+  fail-on-fail:
+    description: Fail the step if any trial case fails or any label mismatches.
+    default: "false"
+  fail-on-regression:
+    description: Fail the step if any case regressed from base to new.
+    default: "false"
+  judge:
+    description: Optional advisory model judge, anthropic, openai or ollama. Needs its key or a reachable Ollama server (a self-hosted runner).
+    default: ""
+  judge-model:
+    description: Judge model name. Required for ollama.
+    default: ""
+  python-version:
+    description: Python version to run with (3.10 or newer; 3.11 or newer with the judge).
+    default: "3.12"
+  upload:
+    description: Upload the reports as a workflow artifact.
+    default: "true"
+
+outputs:
+  pass:
+    description: Runs with verdict PASS.
+    value: ${{ steps.evals.outputs.pass }}
+  borderline:
+    description: Runs with verdict BORDERLINE.
+    value: ${{ steps.evals.outputs.borderline }}
+  fail:
+    description: Runs with verdict FAIL.
+    value: ${{ steps.evals.outputs.fail }}
+  label-mismatches:
+    description: Labelled runs whose verdict differs from the label.
+    value: ${{ steps.evals.outputs.label-mismatches }}
+  regressions:
+    description: Cases that regressed from base to new.
+    value: ${{ steps.evals.outputs.regressions }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v7
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install the judge
+      if: inputs.judge != ''
+      shell: bash
+      run: python -m pip install --quiet -r "$GITHUB_ACTION_PATH/requirements-judge.txt"
+
+    - name: Run the evaluations
+      id: evals
+      shell: bash
+      env:
+        PYTHONPATH: ${{ github.action_path }}
+        EVALS_CASES: ${{ inputs.cases }}
+        EVALS_OUT: ${{ inputs.out }}
+        EVALS_BASE: ${{ inputs.base }}
+        EVALS_NEW: ${{ inputs.new }}
+        EVALS_FAIL_ON_FAIL: ${{ inputs.fail-on-fail }}
+        EVALS_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
+        EVALS_JUDGE: ${{ inputs.judge }}
+        EVALS_JUDGE_MODEL: ${{ inputs.judge-model }}
+        DEEPEVAL_TELEMETRY_OPT_OUT: "1"
+      run: |
+        status=0
+        python -m evalsuite.ci || status=$?
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+
+    - name: Upload the reports
+      if: always() && inputs.upload == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: eval-reports
+        path: ${{ inputs.out }}
+        if-no-files-found: warn
+
+    - name: Apply the gates
+      if: always()
+      shell: bash
+      env:
+        STATUS: ${{ steps.evals.outputs.status }}
+      run: |
+        if [ "${STATUS:-2}" != "0" ]; then
+          echo "evalsuite exited with $STATUS; see the job summary and the reports artifact."
+          exit 1
+        fi

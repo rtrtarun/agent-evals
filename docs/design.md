@@ -514,7 +514,11 @@ flowchart LR
 | `compare` | `compare(groups, base, new) -> dict`, `markdown(result)`, `write(result, out_dir)` | Trial cases only |
 | `judge` | `apply(cases, groups, judge, cache)`, `Cache(path)`, `DeepEvalJudge(provider, model=None, llm=None)`, `FakeJudge(scores)`, `JudgeError` | A judge is any object with `provider`, `model` and `score(item) -> (float, str)` |
 | `judge.summary` | `calibration(groups)`, `flags_on_pass(groups)`, `markdown(groups, table, percent)` | Read-only over groups |
-| `__main__` | `main(argv) -> int` | `run` and `compare` |
+| `__main__` | `main(argv) -> int` | `run`, `compare` and `serve` |
+| `api` | `load`, `parse_cases`, `evaluate_cases`, `evaluate`, `evaluate_case`, `compare_cases`, `compare`, `write_report`, `export_langfuse` | Plain dicts, the same shapes as the JSON reports. See [platform-design.md](platform-design.md) |
+| `server` | `make_server(host, port)`, `serve(host, port)`, `Handler` | `GET /health`, `POST /evaluate`, `POST /compare`; reads the body before any reply |
+| `ci` | `main(env) -> int` | Exit 0, 1 (a gate failed) or 2 (bad input) |
+| `langfuse_export` | `plan`, `export(cases, groups, client)`, `run_name(version, runs)`, `make_client()`, `ExportError` | Skips dataset runs that already exist |
 
 ### Check reference
 
