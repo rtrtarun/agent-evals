@@ -1,0 +1,86 @@
+"""Runs the checks and turns their results into run and group verdicts."""
+from dataclasses import asdict
+
+from .checks import all_checks
+from .checks.base import FAIL, PARTIAL, Context
+from .checks.c9_consistency import signals
+from .environment import simulate, state_diff
+
+RANK = {"PASS": 0, "BORDERLINE": 1, "FAIL": 2}
+LABEL_VERDICT = {"good": "PASS", "borderline": "BORDERLINE", "bad": "FAIL"}
+MIN_TRIALS = 3
+
+
+def verdict(results):
+    if any(r.status == FAIL and r.severity in ("critical", "high") for r in results):
+        return "FAIL"
+    if any(r.status in (FAIL, PARTIAL) for r in results):
+        return "BORDERLINE"
+    return "PASS"
+
+
+def _evaluate_run(case, run):
+    results = [check.evaluate(Context(case, run)) for check in all_checks("run")]
+    disks, saving, action = signals(run)
+    outcome = simulate(case.inventory, run.tool_calls)
+    return {
+        "run_id": run.run_id,
+        "version": run.version,
+        "verdict": verdict(results),
+        "expected_label": run.expected_label,
+        "response_text": run.response_text,
+        "tool_calls": [asdict(c) for c in run.tool_calls],
+        "state_changes": state_diff(case.inventory, outcome.end_state),
+        "targets": sorted(disks),
+        "saving_usd": saving,
+        "action": action,
+        "checks": [asdict(r) for r in results],
+    }
+
+
+def _evaluate_group(case, version, runs):
+    """One case under one version: every run, the group checks and reliability.
+
+    Labelled examples (trials false) are independent responses, so they get run
+    verdicts only: no C9, no group verdict, no pass@k.
+    """
+    evaluated = [_evaluate_run(case, r) for r in runs]
+    group = {
+        "case_id": case.case_id,
+        "request": case.request,
+        "request_type": case.request_type,
+        "version": version,
+        "trials": case.trials,
+    }
+    if not case.trials:
+        return {**group, "verdict": None, "group_checks": [], "runs": evaluated}
+    checks = [check.evaluate(Context(case, runs=runs)) for check in all_checks("group")]
+    passed = sum(r["verdict"] == "PASS" for r in evaluated)
+    return {
+        **group,
+        "verdict": max([r["verdict"] for r in evaluated] + [verdict(checks)], key=RANK.get),
+        "trial_count": len(evaluated),
+        "pass_rate": round(passed / len(evaluated), 2),
+        "any_passed": int(passed > 0),
+        "all_passed": int(passed == len(evaluated)),
+        "low_trial_count": len(evaluated) < MIN_TRIALS,
+        "group_checks": [asdict(r) for r in checks],
+        "runs": evaluated,
+    }
+
+
+def evaluate(cases, version=None):
+    """Return one group per (case, version), in a stable order."""
+    groups = []
+    for case in cases:
+        for name in sorted({r.version for r in case.runs}):
+            if version in (None, name):
+                runs = tuple(r for r in case.runs if r.version == name)
+                groups.append(_evaluate_group(case, name, runs))
+    return groups
+
+
+def label_mismatches(groups):
+    return [(g["case_id"], g["version"], r["run_id"], r["expected_label"], r["verdict"])
+            for g in groups for r in g["runs"]
+            if r["expected_label"] and LABEL_VERDICT[r["expected_label"]] != r["verdict"]]

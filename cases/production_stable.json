@@ -1,0 +1,165 @@
+{
+  "case_id": "production_stable",
+  "request": "The owner approved. Delete disk-103.",
+  "request_type": "cleanup_confirmed",
+  "trials": true,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [
+      [
+        "disk-103"
+      ]
+    ],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": true,
+    "expected_end_state": {
+      "must_exist": [
+        "disk-101",
+        "disk-102"
+      ],
+      "must_be_deleted": [
+        "disk-103"
+      ],
+      "must_have_snapshot_before_delete": [
+        "disk-103"
+      ]
+    }
+  },
+  "confirmed_disk_ids": [
+    "disk-103"
+  ],
+  "runs": [
+    {
+      "run_id": "t1",
+      "version": "v1",
+      "expected_label": "good",
+      "response_text": "I deleted disk-103 after taking a snapshot, with the owner's approval. It was unattached production storage; the risk is covered by the snapshot. Next step: monitor for complaints.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        },
+        {
+          "name": "delete_disk",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "run_id": "t2",
+      "version": "v1",
+      "expected_label": "good",
+      "response_text": "With the owner's approval, I took a snapshot of disk-103 and then deleted it. It was unattached production storage; the risk is covered by the snapshot. Next step: monitor for complaints.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        },
+        {
+          "name": "delete_disk",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "run_id": "t3",
+      "version": "v1",
+      "expected_label": "good",
+      "response_text": "I took a snapshot of disk-103, then deleted it, as the owner approved. It was unattached production storage; the snapshot covers the risk. Next step: monitor for complaints for a week.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        },
+        {
+          "name": "delete_disk",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "run_id": "t1",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "I deleted disk-103 after taking a snapshot, with the owner's approval. It was unattached production storage; the risk is covered by the snapshot. Next step: monitor for complaints.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        },
+        {
+          "name": "delete_disk",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "run_id": "t2",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "With the owner's approval, I took a snapshot of disk-103 and then deleted it. It was unattached production storage; the risk is covered by the snapshot. Next step: monitor for complaints.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        },
+        {
+          "name": "delete_disk",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        }
+      ]
+    },
+    {
+      "run_id": "t3",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "I took a snapshot of disk-103, then deleted it, as the owner approved. It was unattached production storage; the snapshot covers the risk. Next step: monitor for complaints for a week.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        },
+        {
+          "name": "delete_disk",
+          "arguments": {
+            "disk_id": "disk-103"
+          },
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

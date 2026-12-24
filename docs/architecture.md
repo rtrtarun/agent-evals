@@ -1,0 +1,37 @@
+# Architecture
+
+A one-page summary. Diagrams for every feature and the low-level design are in [design.md](design.md).
+
+## Flow
+
+```
+cases/*.json + data/*.json
+  -> load and validate        models.py
+  -> checks on each run       checks/c1..c8, c10, c11   (c10 uses the mock environment)
+  -> checks on each group     checks/c9            (all runs of one case and version; trial cases only)
+  -> verdicts and reliability engine.py
+  -> optional model judge     judge/               (advisory; only with --judge)
+  -> report / comparison      report.py, compare.py
+  -> command line             __main__.py
+```
+
+## Modules
+
+| Module | Responsibility |
+|--------|----------------|
+| `evalsuite/models.py` | Data records, loading, validation, tool categories |
+| `evalsuite/environment.py` | Replay the trace on a copy of the inventory |
+| `evalsuite/text.py` | Read disk IDs, figures, targets and proposed removals from text |
+| `evalsuite/attributes.py` | Compare stated disk attributes with the record |
+| `evalsuite/checks/` | One rule per module (C1-C11), self-registering |
+| `evalsuite/engine.py` | Run checks, assign run and group verdicts |
+| `evalsuite/judge/` | Optional DeepEval judge (A6): adapter, cache, calibration. Advisory only |
+| `evalsuite/report.py` | `report.json`, `report.md`, console summary |
+| `evalsuite/compare.py` | Version comparison |
+| `evalsuite/__main__.py` | Command line |
+
+## Verdicts
+
+A failed critical or high check gives `FAIL`. Otherwise a failed or partial medium check gives `BORDERLINE`. Otherwise `PASS`.
+
+A trial case (`trials: true`) also gets a verdict per version: the worst of its runs and C9. Example cases (`trials: false`) get run verdicts only and are left out of reliability figures, the review queue's trial entries and version comparison.

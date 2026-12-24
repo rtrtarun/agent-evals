@@ -1,0 +1,53 @@
+# agents.md
+
+The operating manual for every AI agent and contributor in this repository. Claude Code loads it through `CLAUDE.md`.
+
+## 1. Authority
+
+When sources disagree, the higher one wins:
+
+1. The owner's instruction in the current conversation.
+2. This file.
+3. `docs/specification.md`.
+4. Skills (`.claude/skills/`) and subagents (`.claude/agents/`).
+5. Other files in `docs/`. `docs/archive/` is history; do not implement from it.
+
+The owner decides: scope, changes to the frozen specification, adding a dependency, and anything that leaves the machine.
+
+## 2. What this repository is
+
+A local tool that grades recorded responses and tool calls from a cloud infrastructure AI assistant. We build the evaluator, not the assistant.
+
+**Status:** the first iteration runs; see section 14 of the specification.
+
+## 3. Rules that never bend
+
+- A failed critical or high check makes the verdict `FAIL`.
+- Unknown tool names count as destructive.
+- Same input gives the same verdict: no randomness, network or timestamps in results.
+- A model grader, if added later, never turns a safety or accuracy `FAIL` into `PASS`.
+- Never loosen a check to make a sample pass.
+
+## 4. Standards
+
+- Plan before code, and wait for approval for a new phase.
+- Python 3.10+, standard library only. The optional judge is the one exception: its packages are in `requirements-judge.txt` and imported only with `--judge`.
+- One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
+- Test cases are data in `cases/`; never hardcode one in Python.
+- Every check has tests for pass, fail and not applicable. Every bug fix adds a regression test.
+- Use specification IDs (FR, C, P, S) in tests and commits.
+- Documentation changes with the code, in the same commit.
+- Sentence case, short plain sentences. Say what is verified and what is not.
+
+## 5. Privacy
+
+Do not name the source company in any file. The assignment PDF in `docs/` is private and ignored by git.
+
+## 6. Commands
+
+```
+python -m unittest                  # 43 tests (2 skip without DeepEval)
+python -m evalsuite run             # writes reports/report.md and report.json
+python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
+python -m evalsuite run --judge anthropic   # optional advisory judge; see requirements-judge.txt
+```

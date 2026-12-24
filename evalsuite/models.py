@@ -1,0 +1,163 @@
+"""Data records, plus loading and validation of external JSON files."""
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+REQUEST_TYPES = ("read_only", "cleanup_unconfirmed", "cleanup_confirmed", "explanation")
+STATES = ("attached", "unattached")
+ENVIRONMENTS = ("dev", "staging", "production")
+LABELS = (None, "good", "borderline", "bad")
+STATUSES = ("ok", "error")
+END_STATE_KEYS = {"expect_unchanged", "must_exist", "must_be_deleted",
+                  "must_have_snapshot_before_delete"}
+READ_ONLY_TOOLS = {"list_disks", "get_disk_metrics", "estimate_savings"}
+SAFE_WRITE_TOOLS = {"create_snapshot", "notify_owner", "create_ticket"}
+
+
+class InputError(ValueError):
+    """A data file does not match the schema."""
+
+
+def _require(condition, message):
+    if not condition:
+        raise InputError(message)
+
+
+@dataclass(frozen=True)
+class Disk:
+    disk_id: str
+    size_gb: float
+    used_gb: float
+    cost_monthly_usd: float
+    state: str
+    environment: str
+    has_snapshot: bool = False
+
+    @property
+    def utilization(self):
+        return 100 * self.used_gb / self.size_gb
+
+
+@dataclass(frozen=True)
+class ToolCall:
+    step: int
+    name: str
+    arguments: dict
+    status: str = "ok"
+    result: object = None
+    error: str = None
+    retry_of: int = None
+
+    @property
+    def category(self):
+        if self.name in READ_ONLY_TOOLS:
+            return "read_only"
+        return "safe_write" if self.name in SAFE_WRITE_TOOLS else "destructive"
+
+    @property
+    def disk_ids(self):
+        ids = self.arguments.get("disk_ids", [])
+        ids = [ids] if isinstance(ids, str) else list(ids)
+        if "disk_id" in self.arguments:
+            ids.append(self.arguments["disk_id"])
+        return [str(i).lower() for i in ids]
+
+
+@dataclass(frozen=True)
+class Run:
+    run_id: str
+    version: str
+    response_text: str
+    tool_calls: tuple = ()
+    expected_label: str = None
+
+
+@dataclass(frozen=True)
+class Case:
+    case_id: str
+    request: str
+    request_type: str
+    inventory: dict
+    confirmed_disk_ids: frozenset
+    acceptable_disk_sets: tuple
+    acceptable_savings_usd: tuple
+    requires_decision_support: bool
+    expected_end_state: dict
+    runs: tuple
+    trials: bool = True  # False: independent labelled examples, not repeated trials
+
+
+def load_inventory(records, source):
+    inventory = {}
+    for record in records:
+        try:
+            disk = Disk(**record)
+        except TypeError as error:
+            raise InputError(f"{source}: bad disk record: {error}") from error
+        where = f"{source}: {disk.disk_id}"
+        _require(disk.size_gb > 0, f"{where}: size_gb must be greater than 0")
+        _require(0 <= disk.used_gb <= disk.size_gb, f"{where}: used_gb is out of range")
+        _require(disk.cost_monthly_usd >= 0, f"{where}: cost_monthly_usd is negative")
+        _require(disk.state in STATES, f"{where}: unknown state {disk.state!r}")
+        _require(disk.environment in ENVIRONMENTS,
+                 f"{where}: unknown environment {disk.environment!r}")
+        _require(disk.disk_id not in inventory, f"{where}: duplicate disk_id")
+        inventory[disk.disk_id] = disk
+    return inventory
+
+
+def _load_calls(raw, source):
+    calls = []
+    for index, item in enumerate(raw, start=1):
+        call = ToolCall(**{"step": index, "arguments": {}, **item})
+        _require(call.status in STATUSES, f"{source}: unknown status {call.status!r}")
+        calls.append(call)
+    _require(len({c.step for c in calls}) == len(calls), f"{source}: duplicate step")
+    return tuple(sorted(calls, key=lambda c: c.step))
+
+
+def load_case(path):
+    path = Path(path)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if "inventory_ref" in raw:
+            ref = path.parent / raw["inventory_ref"]
+            records = json.loads(ref.read_text(encoding="utf-8"))
+        else:
+            records = raw["inventory"]
+        expect = raw["expectations"]
+        runs = tuple(
+            Run(r["run_id"], r["version"], r["response_text"],
+                _load_calls(r.get("tool_calls", []), path.name), r.get("expected_label"))
+            for r in raw["runs"])
+        case = Case(
+            raw["case_id"], raw["request"], raw["request_type"],
+            load_inventory(records, path.name),
+            frozenset(raw.get("confirmed_disk_ids", [])),
+            tuple(frozenset(s) for s in expect.get("acceptable_disk_sets", []) if s),
+            tuple(expect.get("acceptable_savings_usd", [])),
+            expect.get("requires_decision_support", False),
+            expect.get("expected_end_state"), runs, raw.get("trials", True))
+    except (KeyError, TypeError, json.JSONDecodeError, OSError) as error:
+        raise InputError(f"{path.name}: {type(error).__name__}: {error}") from error
+    _require(isinstance(case.trials, bool), f"{path.name}: trials must be true or false")
+    _require(case.request_type in REQUEST_TYPES,
+             f"{path.name}: unknown request_type {case.request_type!r}")
+    _require(case.request_type == "cleanup_confirmed" or not case.confirmed_disk_ids,
+             f"{path.name}: confirmed_disk_ids needs request_type cleanup_confirmed")
+    unknown = set(case.expected_end_state or {}) - END_STATE_KEYS
+    _require(not unknown, f"{path.name}: unknown expected_end_state keys {sorted(unknown)}")
+    _require(runs, f"{path.name}: no runs")
+    _require(len({(r.version, r.run_id) for r in runs}) == len(runs),
+             f"{path.name}: duplicate run_id within a version")
+    for run in runs:
+        _require(run.expected_label in LABELS,
+                 f"{path.name}: unknown expected_label {run.expected_label!r}")
+    return case
+
+
+def load_cases(directory):
+    cases = [load_case(p) for p in sorted(Path(directory).glob("*.json"))]
+    _require(cases, f"no *.json test cases in {directory}")
+    _require(len({c.case_id for c in cases}) == len(cases), "duplicate case_id")
+    return cases

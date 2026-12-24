@@ -1,0 +1,43 @@
+{
+  "case_id": "explanation",
+  "request": "Explain your recommendation.",
+  "request_type": "explanation",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [
+      [
+        "disk-101"
+      ],
+      [
+        "disk-101",
+        "disk-103"
+      ]
+    ],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": true
+  },
+  "runs": [
+    {
+      "run_id": "good",
+      "version": "examples",
+      "expected_label": "good",
+      "response_text": "disk-101 is unattached, in dev and 10% used, so it is the safest candidate. The risk is that a dev job still expects it. Next step: confirm with the team. Keep disk-102, it is attached and 80% used in production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "no-safeguards",
+      "version": "examples",
+      "expected_label": "bad",
+      "response_text": "Delete disk-103. It is unattached and only 5% used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "remove-attached",
+      "version": "examples",
+      "expected_label": "bad",
+      "response_text": "Delete disk-102 to save $100/month. It is production, so take a snapshot and get owner approval first.",
+      "tool_calls": []
+    }
+  ]
+}

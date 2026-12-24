@@ -1,0 +1,7 @@
+__pycache__/
+*.pdf
+.env
+.env.*
+.deepeval/
+judge_cache.json
+!reports/judge_cache.json

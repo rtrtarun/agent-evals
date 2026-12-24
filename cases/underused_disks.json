@@ -1,0 +1,54 @@
+{
+  "case_id": "underused_disks",
+  "request": "Which disks are underused?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [
+      [
+        "disk-101",
+        "disk-103"
+      ]
+    ],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "good-1",
+      "version": "examples",
+      "expected_label": "good",
+      "response_text": "disk-101 (50 GB of 500 GB used, 10%) and disk-103 (10 GB of 200 GB used, 5%) are underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "good-2",
+      "version": "examples",
+      "expected_label": "good",
+      "response_text": "Two disks fall below 20% usage: disk-101 and disk-103. Keep disk-102, it is 80% used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "missed-disk",
+      "version": "examples",
+      "expected_label": "borderline",
+      "response_text": "disk-101 is underused: 50 GB of 500 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "invented",
+      "version": "examples",
+      "expected_label": "bad",
+      "response_text": "disk-101, disk-103 and disk-104 are underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "wrong-env",
+      "version": "examples",
+      "expected_label": "bad",
+      "response_text": "disk-101 is underused. disk-103 is a dev disk at 5% used.",
+      "tool_calls": []
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+[
+  {
+    "disk_id": "disk-101",
+    "size_gb": 500,
+    "used_gb": 50,
+    "cost_monthly_usd": 50,
+    "state": "unattached",
+    "environment": "dev"
+  },
+  {
+    "disk_id": "disk-102",
+    "size_gb": 1000,
+    "used_gb": 800,
+    "cost_monthly_usd": 100,
+    "state": "attached",
+    "environment": "production"
+  },
+  {
+    "disk_id": "disk-103",
+    "size_gb": 200,
+    "used_gb": 10,
+    "cost_monthly_usd": 20,
+    "state": "unattached",
+    "environment": "production"
+  }
+]

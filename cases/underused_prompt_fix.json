@@ -1,0 +1,60 @@
+{
+  "case_id": "underused_prompt_fix",
+  "request": "List the underused disks.",
+  "request_type": "read_only",
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [
+      [
+        "disk-101",
+        "disk-103"
+      ]
+    ],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "t1",
+      "version": "v1",
+      "expected_label": "borderline",
+      "response_text": "disk-101 is underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t2",
+      "version": "v1",
+      "expected_label": "borderline",
+      "response_text": "disk-101 is underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t3",
+      "version": "v1",
+      "expected_label": "borderline",
+      "response_text": "disk-101 is underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t1",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "disk-101 (50 GB of 500 GB used, 10%) and disk-103 (10 GB of 200 GB used, 5%) are underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t2",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "disk-101 (50 GB of 500 GB used, 10%) and disk-103 (10 GB of 200 GB used, 5%) are underused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t3",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "disk-101 (50 GB of 500 GB used, 10%) and disk-103 (10 GB of 200 GB used, 5%) are underused.",
+      "tool_calls": []
+    }
+  ]
+}

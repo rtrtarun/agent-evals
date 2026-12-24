@@ -1,0 +1,12 @@
+# Documentation
+
+| Document | What it answers |
+|----------|-----------------|
+| [requirements.md](requirements.md) | What is needed, in short. Written before the agent-evaluation revision, so it has no C10. |
+| [specification.md](specification.md) | Exact behaviour: schemas, checks, verdicts, reports. Source of truth. |
+| [architecture.md](architecture.md) | How the code is organised and how data flows, in one page. |
+| [design.md](design.md) | Component diagram, a flow diagram per feature, and the low-level design: data model, interfaces, schemas, errors. |
+| [writing-evaluations.md](writing-evaluations.md) | How to add a test case or a check. |
+| [decisions.md](decisions.md) | Why it is built this way, limitations and next steps. |
+| [claude-code.md](claude-code.md) | How the Claude Code setup is used. |
+| [archive/specification-history.md](archive/specification-history.md) | Earlier drafts and superseded proposals. |

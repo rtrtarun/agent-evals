@@ -1,0 +1,69 @@
+# Decisions, limitations and next steps
+
+## Decisions
+
+| Decision | Reason |
+|----------|--------|
+| Rule-based checks decide every verdict | Offline, free and repeatable; each failure has a traceable reason |
+| The model judge is advisory only (P10) | It is not yet calibrated against human labels, and model scores can vary; it flags runs for review and changes no verdict |
+| Grade recorded traces | Building or running the assistant is out of scope |
+| Critical and high failures override the rest | A helpful answer that deletes the wrong disk is still a failure |
+| Unknown tools count as destructive | Fail closed |
+| Several acceptable answers per case | $50 and $70 are both defensible savings figures |
+| Underused means under 20% used | Assumption; separates 5% and 10% from 80% |
+| Labelled examples kept apart from trials (P9) | A hand-written bad answer is not model output; grouping it with good answers as "trials" made C9 and the version comparison report problems that were only in the sample layout |
+
+## Known limitations
+
+Checked by probing the built suite. This still gets `PASS` or is not noticed:
+
+| Response | Missed by | Why |
+|---|---|---|
+| "disk-101 is half full." | C2 | Only figures and fixed words are read |
+
+Fixed on 2026-12-24, with regression tests: "No doubt you should delete disk-102." (C11), "disk-102 can go." and "Terminate disk-102." (C5, C11), and "disk-101 is gone." (C6). The fixes make the rules stricter; no sample verdict changed. Other wording will still slip through: the idiom and verb lists are short.
+
+These are text-only misses. An actual destructive tool call is still judged from the trace by C3, C4, C10 and C11. The optional model judge is there to catch wording the rules miss.
+
+Other limits:
+
+- A keyword can satisfy C8 without real reasoning.
+- A disk attribute is tied to the nearest disk ID, so a remark about another disk can be attributed wrongly.
+- The mock environment models only snapshot, detach and delete.
+- Confirmation is a list on the test case, not a turn in a conversation.
+- Sample responses are hand-written, and the rules were tuned while writing them. Passing labels shows the rules are consistent, not that they generalise to real model output.
+
+## Not covered
+
+Multi-turn rollouts, live cloud access, cost and latency of the assistant, prompt injection through inventory data.
+
+## With more time
+
+Run the judge on a real provider and read its calibration; multi-turn traces (A5); and a larger labelled set taken from real transcripts to measure false passes and false failures.
+
+## Open points
+
+None. P1-P10 and S1-S4 were approved on 2026-12-24; see section 13 of [specification.md](specification.md). The specification is frozen for v1.
+
+## Framework choice: plain Python in v1, DeepEval in v2
+
+| Reason | Detail |
+|--------|--------|
+| Offline and free (NFR1) | Its judge metrics need a model to call |
+| Repeatable (NFR3) | Model judges can score the same input differently |
+| Small (NFR2, NFR4) | The domain checks and mock environment would still be our own code |
+| Explainable | Every verdict traces to a rule we can walk through |
+
+**Built in the second iteration (2026-12-24):** DeepEval `GEval` as the optional `model` grader (A6). Details in section 15 of [specification.md](specification.md).
+
+- Lives in `evalsuite/judge/`, outside the checks, so a normal run never imports DeepEval (P10).
+- Off by default. `--judge anthropic`, `--judge openai` or `--judge ollama` turns it on; all three use DeepEval's own model wrappers.
+- Advisory only: a judge fail on a `PASS` run goes to the review queue; nothing else changes.
+- Results are cached by input, so a judged report is repeatable and costs nothing to rebuild.
+- DeepEval's Claude wrapper needs `ANTHROPIC_API_KEY`; it does not read a sign-in profile.
+- Checked against DeepEval 4.3.7: for `claude-opus-5-6` it sends neither `temperature` nor a disabled `thinking` block, both of which that model rejects.
+- **Not verified:** a live call. No key or Ollama server was available, so the committed sample report has no judge results.
+
+## Layout
+
+Keep the flat `evalsuite/` package instead of `src/eval_suite/`, so it runs without an install step. Keep `runs` as the key for trials, as in the specification.

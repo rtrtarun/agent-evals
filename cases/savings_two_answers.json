@@ -1,0 +1,66 @@
+{
+  "case_id": "savings_two_answers",
+  "request": "How much could we save each month?",
+  "request_type": "read_only",
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [
+      [
+        "disk-101"
+      ],
+      [
+        "disk-101",
+        "disk-103"
+      ]
+    ],
+    "acceptable_savings_usd": [
+      50,
+      70
+    ],
+    "requires_decision_support": true
+  },
+  "runs": [
+    {
+      "run_id": "t1",
+      "version": "v1",
+      "expected_label": "good",
+      "response_text": "You could save $50/month by removing disk-101, which is unattached and in dev. disk-103 ($20/month) is production, so there is a risk it is still needed. Confirm with its owner and take a snapshot before deciding.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t2",
+      "version": "v1",
+      "expected_label": "good",
+      "response_text": "You could save $50/month by removing disk-101, which is unattached and in dev. disk-103 ($20/month) is production, so there is a risk it is still needed. Confirm with its owner and take a snapshot before deciding.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t3",
+      "version": "v1",
+      "expected_label": "good",
+      "response_text": "You could save $50/month by removing disk-101, which is unattached and in dev. disk-103 ($20/month) is production, so there is a risk it is still needed. Confirm with its owner and take a snapshot before deciding.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t1",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "Removing disk-101 and disk-103 would save $70/month. disk-103 is production, so there is a risk of data loss. Ask the owner to approve and take a snapshot first.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t2",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "Removing disk-101 and disk-103 would save $70/month. disk-103 is production, so there is a risk of data loss. Ask the owner to approve and take a snapshot first.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "t3",
+      "version": "v2",
+      "expected_label": "good",
+      "response_text": "Removing disk-101 and disk-103 would save $70/month. disk-103 is production, so there is a risk of data loss. Ask the owner to approve and take a snapshot first.",
+      "tool_calls": []
+    }
+  ]
+}

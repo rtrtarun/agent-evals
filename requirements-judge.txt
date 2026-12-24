@@ -1,0 +1,6 @@
+# Optional. Only for the advisory model judge: python -m evalsuite run --judge PROVIDER
+# The core suite needs none of this.
+deepeval==4.3.7
+anthropic==2.25.0   # --judge anthropic (needs ANTHROPIC_API_KEY)
+openai==3.76.1      # --judge openai (needs OPENAI_API_KEY)
+ollama==0.6.5       # --judge ollama (needs a running Ollama server and --judge-model)
