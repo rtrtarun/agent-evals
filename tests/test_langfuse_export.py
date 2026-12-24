@@ -69,7 +69,9 @@ class Export(unittest.TestCase):
         invented = next(r for r in results if r.item.metadata["run_id"] == "invented")
         by_name = {e.name: e.value for e in invented.evaluations}
         self.assertEqual((by_name["verdict"], by_name["label_match"], by_name["C1"]), ("FAIL", True, 0.0))
-        self.assertNotIn("C3", by_name)  # NOT_APPLICABLE is not sent
+        self.assertEqual(by_name["C3"], 1.0)  # PASS: no destructive calls
+        self.assertEqual(by_name["C7"], 0.5)  # PARTIAL
+        self.assertNotIn("C2", by_name)  # NOT_APPLICABLE is not sent
         passed = sum(r.evaluations[0].value == "PASS" for r in results)
         self.assertAlmostEqual(run_scores[0].value, round(passed / len(results), 3))
 

@@ -12,7 +12,9 @@ from .helpers import ROOT
 
 class ActionEntryPoint(unittest.TestCase):
     def run_ci(self, **extra):
-        tmp = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        holder = tempfile.TemporaryDirectory()  # enterContext needs Python 3.11; we support 3.10
+        self.addCleanup(holder.cleanup)
+        tmp = Path(holder.name)
         env = {"EVALS_CASES": str(ROOT / "cases"), "EVALS_OUT": str(tmp / "out"),
                "GITHUB_OUTPUT": str(tmp / "output"), "GITHUB_STEP_SUMMARY": str(tmp / "summary"),
                **extra}
