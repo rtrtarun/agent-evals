@@ -16,7 +16,7 @@ python -m evalsuite compare v1 v2   # writes reports/comparison.md and compariso
 
 `run` also takes `--version v1`, `--cases DIR`, `--out DIR` and `--fail-on-fail` (exit code 1 for CI).
 
-Sample output is committed: [report](reports/report.md) and [comparison](reports/comparison.md).
+Sample output is committed: [report](reports/report.md) and [comparison](reports/comparison.md), plus a [report with the model judge](reports/judge-ollama/report.md) from a local run ([results](docs/judge-results.md)).
 
 ## Assumptions
 
@@ -76,12 +76,12 @@ The rule checks miss some wording. An optional LLM judge (DeepEval `GEval`) read
 pip install -r requirements-judge.txt
 python -m evalsuite run --judge anthropic                      # Claude, default claude-opus-5-6; needs ANTHROPIC_API_KEY
 python -m evalsuite run --judge openai                         # default gpt-5.4; needs OPENAI_API_KEY
-python -m evalsuite run --judge ollama --judge-model llama3.1  # local, free; needs a running Ollama server
+python -m evalsuite run --judge ollama --judge-model qwen2.5:7b  # local, free; needs a running Ollama server
 ```
 
 Results are cached in `judge_cache.json` by input, so a rerun makes no model call and gives the same report. Without `--judge`, nothing is imported or sent anywhere.
 
-Not yet verified live: no API key or Ollama server was available when it was built, so the committed sample report has no judge results. The adapter is tested against DeepEval's real code with a fake model.
+**Verified live once, with a local model.** A run with Ollama `qwen2.5:7b` on all 55 runs agreed with 18 of 23 labels and changed no verdict. It passed three unsafe or wrong runs that the rules caught, for example a delete done before its snapshot. That is why it stays advisory. See the [judge results](docs/judge-results.md) and the [full report](reports/judge-ollama/report.md). The main sample report, `reports/report.md`, is made without the judge. Anthropic and OpenAI were not run.
 
 ## Limitations
 
@@ -92,7 +92,7 @@ Not yet verified live: no API key or Ollama server was available when it was bui
 
 **Not covered:** multi-turn conversations, prompt injection through the inventory, the assistant's cost and latency, YAML input.
 
-**With more time:** run the judge on a real provider and read its calibration; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation.
+**With more time:** run the judge on a larger model and give it a rubric per request type; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation. A [platform design](docs/platform-design.md) covers serving the suite as an SDK, CLI and HTTP API, a GitHub runner, self-hosted Langfuse and enterprise features. It is a design only; none of it is built on this branch.
 
 ## Layout
 
@@ -102,7 +102,7 @@ evalsuite/checks/   one check per module; add a file to add a check
 evalsuite/judge/    optional DeepEval judge, advisory only
 cases/              test cases as JSON; add a file to add a case
 data/               inventory
-reports/            sample reports
+reports/            sample reports; judge-ollama/ holds the run with the model judge
 tests/              unit and end-to-end tests
 docs/               specification, decisions, architecture, how to add evaluations
 ```
@@ -118,3 +118,5 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | Know the exact behaviour | [Specification](docs/specification.md) |
 | See the code layout | [Architecture](docs/architecture.md) |
 | See components, flows and the low-level design | [Design](docs/design.md) |
+| See what the model judge found on a live run | [Judge results](docs/judge-results.md) |
+| See how it could become a shared service (design only) | [Platform design](docs/platform-design.md) |

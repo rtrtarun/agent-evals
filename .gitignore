@@ -5,3 +5,4 @@ __pycache__/
 .deepeval/
 judge_cache.json
 !reports/judge_cache.json
+!reports/judge-ollama/judge_cache.json

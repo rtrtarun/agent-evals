@@ -6,6 +6,8 @@
 | [specification.md](specification.md) | Exact behaviour: schemas, checks, verdicts, reports. Source of truth. |
 | [architecture.md](architecture.md) | How the code is organised and how data flows, in one page. |
 | [design.md](design.md) | Component diagram, a flow diagram per feature, and the low-level design: data model, interfaces, schemas, errors. |
+| [judge-results.md](judge-results.md) | What the advisory model judge found on a live local run, and why it stays advisory. |
+| [platform-design.md](platform-design.md) | Design only, not built: SDK, CLI and HTTP API, a GitHub runner, self-hosted Langfuse, enterprise and platform features. |
 | [writing-evaluations.md](writing-evaluations.md) | How to add a test case or a check. |
 | [decisions.md](decisions.md) | Why it is built this way, limitations and next steps. |
 | [claude-code.md](claude-code.md) | How the Claude Code setup is used. |

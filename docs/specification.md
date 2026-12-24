@@ -560,4 +560,4 @@ Rule checks read English with patterns and can miss wording (see [decisions.md](
 
 * Offline tests use a fake judge: verdicts, checks, summaries and the comparison are identical with and without the judge; a liked `FAIL` stays `FAIL`; review entries and calibration counts; cache replay with no model call; clean error without DeepEval.
 * Adapter tests run the real DeepEval `GEval` code with a fake model, when DeepEval is installed.
-* **Not verified:** a live call to any provider. No API key or Ollama server was available when this was built, so no real judge results are committed yet.
+* **Verified live once** with Ollama `qwen2.5:7b`. The results and cache are in `reports/judge-ollama/`; see [judge-results.md](judge-results.md). **Not verified:** a live call to Anthropic or OpenAI.

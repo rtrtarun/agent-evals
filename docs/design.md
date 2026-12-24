@@ -17,70 +17,77 @@ Contents:
 ## 1. Component diagram
 
 ```mermaid
-flowchart LR
-    subgraph inputs["Inputs (data, no code)"]
+flowchart TD
+    subgraph L0["Inputs (data, no code)"]
+        direction LR
         CASES["cases/*.json<br/>test cases and runs"]
         INV["data/inventory.json"]
     end
 
-    subgraph core["evalsuite (standard library only)"]
-        CLI["__main__<br/>command line"]
-        MODELS["models<br/>load and validate"]
-        ENGINE["engine<br/>verdicts"]
-        subgraph checks["checks/ (self-registering)"]
-            REG["base<br/>BaseCheck, registry"]
-            RUNCHK["C1-C8, C10, C11<br/>run scope"]
-            GRPCHK["C9<br/>group scope"]
-        end
-        TEXT["text<br/>reads English"]
-        ATTR["attributes<br/>stated disk facts"]
-        ENV["environment<br/>mock replay"]
-        REPORT["report"]
-        COMPARE["compare"]
+    CLI["__main__<br/>command line"]
+    MODELS["models<br/>load and validate"]
+    ENGINE["engine<br/>verdicts"]
+
+    subgraph L2["checks/ (self-registering)"]
+        direction LR
+        REG["base<br/>BaseCheck, registry"]
+        RUNCHK["C1-C8, C10, C11<br/>run scope"]
+        GRPCHK["C9<br/>group scope"]
     end
 
-    subgraph judgepkg["evalsuite/judge (optional, advisory)"]
+    subgraph L3["Helpers (standard library only)"]
+        direction LR
+        ATTR["attributes<br/>stated disk facts"]
+        TEXT["text<br/>reads English"]
+        ENV["environment<br/>mock replay"]
+    end
+
+    subgraph L4["Reporting"]
+        direction LR
+        COMPARE["compare"]
+        REPORT["report"]
+    end
+
+    subgraph L5["Outputs"]
+        direction LR
+        CMD["comparison.md / .json"]
+        RMD["report.md / .json"]
+    end
+
+    subgraph J["evalsuite/judge (optional, advisory)"]
         JBASE["base<br/>apply, Cache"]
         JDE["deepeval_judge<br/>GEval adapter"]
         JSUM["summary<br/>calibration"]
+        JCACHE[("judge_cache.json")]
+        EXT["DeepEval, then Claude,<br/>OpenAI or local Ollama"]
     end
-
-    subgraph outputs["Outputs"]
-        RJSON["report.json"]
-        RMD["report.md"]
-        CJSON["comparison.json"]
-        CMD["comparison.md"]
-        JCACHE["judge_cache.json"]
-    end
-
-    EXT["DeepEval, then Claude, OpenAI<br/>or local Ollama"]
 
     CASES --> MODELS
     INV --> MODELS
     CLI --> MODELS
-    CLI --> ENGINE
+    MODELS --> ENGINE
     ENGINE --> REG
     REG --> RUNCHK
     REG --> GRPCHK
-    RUNCHK --> TEXT
     RUNCHK --> ATTR
+    RUNCHK --> TEXT
     RUNCHK --> ENV
     GRPCHK --> TEXT
     ATTR --> TEXT
     ENGINE --> ENV
-    CLI --> REPORT
-    CLI --> COMPARE
+    ENGINE --> REPORT
+    ENGINE --> COMPARE
     COMPARE --> REPORT
-    REPORT --> RJSON
-    REPORT --> RMD
-    COMPARE --> CJSON
     COMPARE --> CMD
+    REPORT --> RMD
     CLI -.->|"only with --judge"| JBASE
     JBASE --> JDE
     JBASE <--> JCACHE
     JDE -.->|"only on a cache miss"| EXT
-    REPORT --> JSUM
+    JSUM --> REPORT
 ```
+
+Read it top to bottom: the command line loads cases, the engine runs the checks, the checks lean on three helpers, and the results go to reports. The judge hangs off to one side and feeds only the report's calibration section.
 
 | Component | Depends on | Never depends on |
 |---|---|---|

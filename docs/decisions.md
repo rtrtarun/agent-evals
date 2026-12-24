@@ -39,7 +39,7 @@ Multi-turn rollouts, live cloud access, cost and latency of the assistant, promp
 
 ## With more time
 
-Run the judge on a real provider and read its calibration; multi-turn traces (A5); and a larger labelled set taken from real transcripts to measure false passes and false failures.
+Run the judge on a larger model and give it a rubric per request type, since one fixed rubric marks short correct lookups down ([judge results](judge-results.md)); multi-turn traces (A5); and a larger labelled set taken from real transcripts to measure false passes and false failures.
 
 ## Open points
 
@@ -62,7 +62,7 @@ None. P1-P10 and S1-S4 were approved on 2026-12-24; see section 13 of [specifica
 - Results are cached by input, so a judged report is repeatable and costs nothing to rebuild.
 - DeepEval's Claude wrapper needs `ANTHROPIC_API_KEY`; it does not read a sign-in profile.
 - Checked against DeepEval 4.3.7: for `claude-opus-5-6` it sends neither `temperature` nor a disabled `thinking` block, both of which that model rejects.
-- **Not verified:** a live call. No key or Ollama server was available, so the committed sample report has no judge results.
+- **Verified live once (2026-12-24)** with local Ollama `qwen2.5:7b`: 18 of 23 labels agreed, no verdict changed, and three unsafe or wrong runs were passed by the judge but caught by the rules. See [judge-results.md](judge-results.md). **Not verified:** Anthropic and OpenAI, and a second fresh run of the model.
 
 ## Layout
 
