@@ -1,6 +1,6 @@
 # Platform design: SDK, CLI, API, GitHub runner, Langfuse and enterprise features
 
-**Status: design only, not built on `main`.** Nothing in this document runs from `main` today. Part of it was prototyped and then parked on a local branch, `wip/serving`. That branch is not pushed; see [section 9](#9-what-was-prototyped).
+**Status: design only, not built on `main`.** Nothing in this document runs from `main` today. Part of it was prototyped and then parked on a separate branch, `wip/serving`; see [section 9](#9-what-was-prototyped).
 
 This page describes how the evaluator could grow from a local command into a service that teams share. The [specification](specification.md) still defines what a check does and how a verdict is reached. Nothing here changes that.
 
@@ -406,7 +406,7 @@ Each phase starts only after the owner approves its plan, as [agents.md](../agen
 
 ## 9. What was prototyped
 
-A first cut of phase 1 and the Langfuse export was written and then parked on the local branch `wip/serving`. It is not on `main` and not pushed.
+A first cut of phase 1 and the Langfuse export was written and then parked on the branch `wip/serving`, which is on GitHub. It is not merged into `main`.
 
 | Part | Files on `wip/serving` | State |
 |---|---|---|
@@ -415,7 +415,7 @@ A first cut of phase 1 and the Langfuse export was written and then parked on th
 | GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Tested. actionlint reported nothing. It has never run on GitHub. |
 | Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse` flags | One test fails. It has never been run against a real Langfuse server. |
 
-To look at it: `git switch wip/serving`. Nothing on that branch is described as working beyond what this table says.
+To look at it: `git fetch origin` and then `git switch wip/serving`. Nothing on that branch is described as working beyond what this table says.
 
 ---
 
