@@ -1,0 +1,429 @@
+# Platform design: SDK, CLI, API, GitHub runner, Langfuse and enterprise features
+
+**Status: design only, not built on `main`.** Nothing in this document runs from `main` today. Part of it was prototyped and then parked on a local branch, `wip/serving`. That branch is not pushed; see [section 9](#9-what-was-prototyped).
+
+This page describes how the evaluator could grow from a local command into a service that teams share. The [specification](specification.md) still defines what a check does and how a verdict is reached. Nothing here changes that.
+
+Contents:
+
+1. [Goals and rules that carry over](#1-goals-and-rules-that-carry-over)
+2. [One core, three surfaces: SDK, CLI and HTTP API](#2-one-core-three-surfaces-sdk-cli-and-http-api)
+3. [GitHub runner](#3-github-runner)
+4. [Langfuse, self-hosted](#4-langfuse-self-hosted)
+5. [Enterprise features](#5-enterprise-features)
+6. [Other evaluation-platform features](#6-other-evaluation-platform-features)
+7. [Deployment view](#7-deployment-view)
+8. [Roadmap](#8-roadmap)
+9. [What was prototyped](#9-what-was-prototyped)
+10. [Open decisions for the owner](#10-open-decisions-for-the-owner)
+
+---
+
+## 1. Goals and rules that carry over
+
+Goals:
+
+- Run the same evaluation from Python code, the command line, an HTTP call or a pull request.
+- Keep datasets, runs and scores somewhere a team can browse, using self-hosted Langfuse.
+- Turn real assistant traces into test cases, with a person checking them first.
+- Add what a shared service needs: tenants, roles, an audit trail, retries and metrics.
+
+Not goals:
+
+- Hosting or changing the assistant itself. We grade it; we do not build it.
+- Replacing the checks with a model. The judge stays advisory.
+
+These rules from [agents.md](../agents.md) hold on every surface:
+
+| Rule | What it means for the platform |
+|---|---|
+| A failed critical or high check is `FAIL` | Every surface returns the same verdict object as the CLI. |
+| Unknown tool names count as destructive | Trace import keeps the tool name exactly as recorded. It never maps names to guesses. |
+| Same input, same verdict | The core takes no clock, randomness or network. Ids and times are added by the service layer, outside the verdict. |
+| The judge never turns `FAIL` into `PASS` | Judge scores are stored apart from check results on every surface, Langfuse included. |
+| Never loosen a check to pass a sample | Tenants cannot edit checks. They choose which checks to apply and add cases. |
+
+---
+
+## 2. One core, three surfaces: SDK, CLI and HTTP API
+
+All three surfaces call one Python module, `evalsuite.api`. The CLI and the HTTP server are thin wrappers around it, so they cannot drift apart.
+
+```mermaid
+flowchart TD
+    subgraph callers["Callers"]
+        direction LR
+        PY["Python code<br/>import evalsuite.api"]
+        SH["Shell, scripts<br/>python -m evalsuite"]
+        HTTP["Any language<br/>HTTP + JSON"]
+        GHA["GitHub Action<br/>python -m evalsuite.ci"]
+    end
+
+    subgraph surfaces["Surfaces (thin)"]
+        direction LR
+        CLI["__main__<br/>run, compare, serve"]
+        SRV["server<br/>GET /health<br/>POST /evaluate, /compare"]
+        CI["ci<br/>env in, outputs and gates out"]
+    end
+
+    API["api<br/>load, parse_cases, evaluate_cases,<br/>evaluate_case, compare_cases, write_report"]
+    CORE["Core (unchanged)<br/>models, engine, checks, report, compare"]
+    LF["langfuse_export<br/>optional"]
+
+    PY --> API
+    SH --> CLI
+    HTTP --> SRV
+    GHA --> CI
+    CLI --> API
+    SRV --> API
+    CI --> API
+    API --> CORE
+    API -.->|"only when asked"| LF
+```
+
+### 2.1 SDK
+
+| Function | Input | Returns |
+|---|---|---|
+| `load(cases_dir="cases")` | A folder of case files | Case records |
+| `parse_cases(items, base_dir=None)` | Parsed JSON case objects | Case records. With no `base_dir`, an `inventory_ref` is refused, so a caller cannot make the tool read local files. |
+| `evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None)` | Case records | The `report.json` structure, plus `label_mismatches` |
+| `evaluate(cases_dir="cases", **options)` | A folder | As above |
+| `evaluate_case(raw, base_dir=None, **options)` | One case object, inventory inline | As above, for one case |
+| `compare_cases(cases, base, new)` / `compare(cases_dir, base, new)` | Two version names | The `comparison.json` structure |
+| `write_report(result, out_dir)` | A result | Writes `report.md` and `report.json` |
+| `export_langfuse(cases, result, prefix="agent-evals", client=None)` | A result | Sends it to Langfuse ([section 4](#4-langfuse-self-hosted)) |
+
+The SDK returns plain dicts and lists, the same shapes as the JSON reports in [design.md section 5](design.md#5-output-schemas). This means a caller never needs our classes.
+
+Packaging: a `pyproject.toml` with no required dependencies and two extras, `judge` (the pinned packages in `requirements-judge.txt`) and `langfuse`. Not done yet; adding it is the owner's call.
+
+### 2.2 CLI
+
+The existing commands stay as they are. New ones:
+
+| Command | Does |
+|---|---|
+| `python -m evalsuite serve [--host 127.0.0.1] [--port 8000]` | Starts the HTTP API |
+| `python -m evalsuite run --fail-on-regression` | Also compares and exits 1 if a case regressed |
+| `python -m evalsuite run --langfuse [--langfuse-prefix NAME]` | Also exports to Langfuse |
+
+Exit codes stay as in [design.md section 6](design.md#6-errors-and-exit-codes): 0 for no problems, 1 for a failed gate, 2 for bad input.
+
+### 2.3 HTTP API
+
+| Route | Body | Response |
+|---|---|---|
+| `GET /health` | none | `{"status": "ok", "checks": ["C1", ..., "C11"]}` |
+| `POST /evaluate` | `{"cases": [case, ...], "version": "v2"?}` | The `report.json` structure |
+| `POST /compare` | `{"cases": [...], "base": "v1", "new": "v2"}` | The `comparison.json` structure |
+
+| Status | When |
+|---|---|
+| 200 | Evaluated. A `FAIL` verdict is still 200; the verdict lives in the body. |
+| 400 | Bad JSON, a case that fails validation, or an `inventory_ref` (the inventory must be inline). |
+| 404 | Unknown route |
+| 413 | Body over 1 MB. The connection is then closed. |
+
+Safety defaults for the first version:
+
+- It binds to `127.0.0.1` only.
+- It has no authentication, so it is not meant to be exposed. [Section 5](#5-enterprise-features) adds auth before anything leaves the machine.
+- The judge is off over HTTP. A request could otherwise run up a model bill.
+- It uses the standard library `ThreadingHTTPServer`, so it needs no new dependency. A production deployment would put it behind a real WSGI or ASGI server ([section 7](#7-deployment-view)).
+
+An OpenAPI file can be written from the table above once the routes are stable.
+
+---
+
+## 3. GitHub runner
+
+The runner is a composite GitHub Action, `action.yml`, at the root of this repository. Any repository can use it to grade its own cases on every pull request. This repository's workflow uses it too.
+
+### 3.1 Using it
+
+```yaml
+# .github/workflows/evals.yml in any repository
+on: pull_request
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: OWNER/agent-evals@v1         # or a commit SHA
+        with:
+          cases: cases
+          base: v1
+          new: v2
+          fail-on-fail: "true"
+          fail-on-regression: "true"
+```
+
+| Input | Default | Meaning |
+|---|---|---|
+| `cases` | `cases` | Folder of case files |
+| `out` | `eval-reports` | Folder for the reports |
+| `base`, `new` | empty | Versions to compare. Empty skips the comparison. |
+| `fail-on-fail` | `false` | Fail the step on any trial `FAIL` or label mismatch |
+| `fail-on-regression` | `false` | Fail the step on any regression from base to new |
+| `judge`, `judge-model` | empty | Optional advisory judge |
+| `python-version` | `3.12` | 3.10 or newer; 3.11 or newer with the judge or Langfuse |
+| `upload` | `true` | Upload the reports as a workflow artifact |
+
+Outputs: `pass`, `borderline`, `fail`, `label-mismatches` and `regressions`, all counts.
+
+### 3.2 Flow
+
+```mermaid
+sequenceDiagram
+    participant PR as Pull request
+    participant GH as GitHub runner
+    participant ACT as action.yml
+    participant CI as evalsuite.ci
+    participant API as evalsuite.api
+    PR->>GH: opened or updated
+    GH->>ACT: uses agent-evals
+    ACT->>ACT: setup-python, install judge only if asked
+    ACT->>CI: EVALS_* environment variables
+    CI->>API: load, evaluate_cases, compare_cases
+    API-->>CI: report and comparison
+    CI->>GH: reports, job summary, step outputs
+    CI-->>ACT: exit 0, 1 or 2
+    ACT->>GH: upload the reports artifact (always)
+    ACT->>PR: step passes or fails on the gates
+```
+
+The upload step runs before the gate step and runs even when the evaluation fails. This way, a red check always comes with reports to read.
+
+### 3.3 This repository's own workflow
+
+`.github/workflows/evals.yml` has two jobs:
+
+1. **Tests**, on Python 3.10 and 3.13. It runs three steps:
+   - the unit and end-to-end tests;
+   - a determinism check, which runs twice and compares the `report.json` files byte for byte;
+   - a check that committed reports are current, which regenerates them and fails on any diff.
+2. **Evaluate the sample cases**: the action itself (`uses: ./`), with `base: v1` and `new: v2`.
+
+In job 2, the planned v1 to v2 regression in `cleanup_regression` is expected. This repository leaves `fail-on-regression` at its default, off, for that reason.
+
+### 3.4 Secrets and runners
+
+- The judge reads `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` from repository secrets, passed as `env:`. It never reads them from inputs.
+- Ollama needs a self-hosted runner that can reach the Ollama server. GitHub-hosted runners have no local model.
+- Langfuse export needs `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` as secrets, and network access to that server.
+- Pull requests from forks get no secrets, so the judge and the export are skipped there. The checks still run.
+
+Release: tag `v1.0.0` and move a `v1` tag with it, as GitHub recommends for actions. Pin by SHA where supply-chain policy needs it.
+
+---
+
+## 4. Langfuse, self-hosted
+
+[Langfuse](https://langfuse.com) is an open-source LLM observability and evaluation platform. Self-hosting means datasets, traces and scores stay on our own servers. It plays two parts here:
+
+1. **Store.** Our cases become Langfuse datasets, and each version's runs become an experiment with scores. A team can then browse runs, filter by check, and compare versions in the Langfuse UI.
+2. **Source.** Real assistant traces, which the assistant already sends to Langfuse, can be pulled out and turned into new test cases after a person reviews them.
+
+### 4.1 Running it
+
+- Langfuse ships an official docker compose file with seven services: web, worker, Postgres, ClickHouse, Redis, MinIO and a migration step. The UI is on port 3000.
+- Server release at the time of writing: v4.105.0. The Python SDK v5 needs server v4.59.0 or newer.
+- Before first start, replace the 11 `CHANGEME` secrets in the compose file.
+- Headless setup, so no one has to click through sign-up: `LANGFUSE_INIT_ORG_ID`, `LANGFUSE_INIT_PROJECT_ID`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY` (starts `pk-lf-`), `LANGFUSE_INIT_PROJECT_SECRET_KEY` (starts `sk-lf-`), `LANGFUSE_INIT_USER_EMAIL` and `LANGFUSE_INIT_USER_PASSWORD`.
+- Set `TELEMETRY_ENABLED=false` so the server sends no usage data out.
+- Sizing: the docs suggest 4 cores and 16 GiB of memory for one machine. For production, use the Kubernetes Helm chart with managed Postgres, ClickHouse and object storage.
+- Clients use `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`.
+
+### 4.2 Data mapping: our results into Langfuse
+
+| Ours | Langfuse | Notes |
+|---|---|---|
+| Labelled examples (`trials: false`) | Dataset `<prefix>/examples` | Expected output is the label |
+| Trial cases | Dataset `<prefix>/trials` | |
+| One case and one run index | Dataset item | Input is the prompt and inventory. Metadata holds case id, version and tags. |
+| A version, such as `v2` | Experiment (dataset run) named after the version | One experiment per version |
+| One run | Trace, linked to its dataset item | Holds the recorded response and tool calls |
+| Run verdict | Score `verdict`, categorical | PASS, BORDERLINE or FAIL |
+| Each check | Score `C1` ... `C11`, categorical | PASS, PARTIAL, FAIL or N/A, with the reason as the comment |
+| Label agreement | Score `label_match`, boolean | Examples only |
+| Judge | Score `J1`, numeric, comment `advisory` | Always a separate score, never folded into `verdict` |
+| Pass rate of a version | Run-level score `pass_rate` | |
+
+Ids are uuid5 values built from prefix, case id, version and run index. Exporting the same result twice updates the same items rather than making copies, since `create_dataset_item` upserts by id.
+
+```mermaid
+flowchart LR
+    subgraph ours["agent-evals"]
+        direction TB
+        C["cases/*.json"]
+        R["report.json"]
+    end
+    subgraph lf["Langfuse (self-hosted)"]
+        direction TB
+        D["Datasets<br/>prefix/examples, prefix/trials"]
+        E["Experiments<br/>one per version"]
+        T["Traces<br/>one per run"]
+        S["Scores<br/>verdict, C1-C11, label_match, J1"]
+    end
+    C -->|"items, uuid5 ids"| D
+    R -->|"run_experiment"| E
+    E --> T
+    T --> S
+    D -.-> E
+```
+
+SDK v5 calls used: `create_dataset`, `create_dataset_item`, `get_dataset(name).run_experiment(name, run_name, task, evaluators, run_evaluators)`, `auth_check` and `flush`.
+
+The task function does not call a model. It replays the recorded run, so the export stays deterministic. Evaluators read our check results and turn them into `Evaluation` objects. Version 5 dropped the older `item.run` style, so the design uses experiments only.
+
+### 4.3 Data mapping: assistant traces into cases (agent telemetry)
+
+Assistant traces become new cases. This is the direction that turns production traffic into tests.
+
+```mermaid
+sequenceDiagram
+    participant AS as Assistant (production)
+    participant LF as Langfuse
+    participant IMP as evalsuite import (planned)
+    participant HR as Reviewer
+    participant REPO as cases/ in git
+    AS->>LF: traces: prompt, tool calls, response
+    IMP->>LF: fetch traces by tag, score or date
+    IMP->>IMP: map to case JSON, redact secrets and personal data
+    IMP->>HR: draft cases, unlabelled
+    HR->>HR: add inventory, label, expected behaviour
+    HR->>REPO: pull request with the new cases
+    REPO->>REPO: GitHub runner grades them
+```
+
+Mapping rules:
+
+| Trace field | Case field |
+|---|---|
+| First user message | `prompt` |
+| Tool spans, in order | `tool_calls`, with the name exactly as recorded |
+| Final assistant message | `response` |
+| Model and prompt version tags | `version` |
+| Tool results seen by the assistant | Draft `inventory`, which a reviewer must confirm |
+
+Rules for import:
+
+- An imported case is always a draft. It is not used for grading until a person adds the label and inventory and merges it. Our checks grade against a known inventory, and a trace alone does not prove what was true.
+- Redact keys, tokens, account ids and personal data before anything is written to disk.
+- Sample the traces to import by low user feedback, a failing online score, new tool names, or at random.
+
+### 4.4 Online evaluation (later)
+
+The same checks could score live traces as they arrive. Each trace's recorded tool results serve as its inventory. A Langfuse worker or a small poller would call `evalsuite.api.evaluate_case` and write the scores back. This is useful for drift alerts, but it is weaker than offline grading. The inventory there is whatever the assistant saw, which may itself be wrong. Online scores should be labelled as such.
+
+---
+
+## 5. Enterprise features
+
+Each feature is listed with the smallest design that works and what it depends on. Phases refer to [section 8](#8-roadmap).
+
+| Feature | Design | Phase | Depends on |
+|---|---|---|---|
+| **Multi-tenancy** | Every case, run, report and score carries a `tenant_id`. A tenant maps to one Langfuse organisation and project, so the data is split at the store as well. The core stays tenant-blind; the service layer adds and filters the id. | 2 | Auth |
+| **RBAC** | Roles: `viewer` (read reports), `author` (add cases, open runs), `maintainer` (approve imported cases, set gates), `admin` (tenants, keys). Checks are code, so no role can edit them at runtime; changes go through a pull request. Identity comes from OIDC, such as GitHub or the company identity provider. | 2 | Auth, tenants |
+| **Audit logs** | Append-only records: who, what, when, tenant, input hash, result hash. They cover runs, gate changes, case approvals, key use and judge calls. Stored in Postgres with a hash chain so tampering shows. The verdict stays reproducible from the input hash and code version. | 2 | Database |
+| **Workflow versioning** | A run records three versions: the code (git SHA), the case set (content hash of `cases/`), and the check set (ids plus the criteria version, already used for the judge cache). Same three versions give the same result. Langfuse dataset versions follow the case-set hash. | 1 | none |
+| **Retry and dead-letter queue** | Only the judge and the Langfuse export touch the network, so only they retry. Use exponential backoff with a cap. After the last try, the job goes to a dead-letter table with the error, and the run is reported with the judge or export marked missing. The checks never retry, because they cannot fail on the network. | 2 | Job queue |
+| **Grafana** | Prometheus metrics from the service: runs by verdict, check failure rate per check, judge agreement with labels, regression count per version, queue depth, dead letters, latency. Dashboards per tenant. Langfuse ClickHouse can be a second data source for score trends. | 3 | Service, metrics endpoint |
+| **OpenTelemetry** | One span per evaluation, child spans per check, judge call and export, with attributes for case id, version and verdict. Exported over OTLP to any collector. Langfuse accepts OTLP too, so it can be the trace backend. Trace ids and times live in telemetry only, never in `report.json`, to keep results deterministic. | 3 | Service |
+| **CI/CD** | The GitHub runner in [section 3](#3-github-runner). Release flow: tests, determinism, current reports, a container image signed and given an SBOM, then deploy with Helm. | 1 | none |
+| **Kubernetes** | Three deployments: API (stateless, horizontal autoscaling), worker (judge and export jobs from the queue) and a scheduler for nightly runs. Postgres and Redis are managed. Langfuse runs from its own Helm chart in a separate namespace. Network policy keeps the judge's egress to the model provider only. | 3 | Container image |
+| **Marketplace** | Two parts. First, publish the action to the GitHub Marketplace; it already has a name, description and branding. Second, a registry of check packs and case packs: versioned packages that a tenant can turn on. Each pack has its tests, its spec IDs and an owner. A pack can add checks but cannot weaken the core rules in [section 1](#1-goals-and-rules-that-carry-over). | 1 for the action, 4 for packs | Packaging, review |
+
+### 5.1 Service architecture with these features
+
+```mermaid
+flowchart TD
+    U["Users, CI, other services"] --> GW["API gateway<br/>OIDC auth, tenant, rate limit"]
+    GW --> APIS["evalsuite API<br/>stateless pods"]
+    APIS --> CORE["Core: checks and verdicts<br/>deterministic, no network"]
+    APIS --> PG[("Postgres<br/>runs, audit log, dead letters")]
+    APIS --> Q[("Redis queue")]
+    Q --> W["Workers<br/>judge, Langfuse export, trace import"]
+    W -->|"retry with backoff"| EXT["Model provider"]
+    W --> LF["Langfuse (self-hosted)"]
+    W -->|"after last retry"| PG
+    APIS -.->|"OTLP"| OTEL["OpenTelemetry collector"]
+    W -.->|"OTLP"| OTEL
+    APIS -.->|"/metrics"| PROM["Prometheus"]
+    PROM --> GRAF["Grafana"]
+    OTEL --> LF
+```
+
+Grading stays synchronous and cheap. Anything slow or networked goes through the queue.
+
+---
+
+## 6. Other evaluation-platform features
+
+These are common in evaluation platforms and fit this tool. They are listed by value to this assistant.
+
+| Feature | What it gives | Notes |
+|---|---|---|
+| Human review queue in a UI | Reviewers clear the `BORDERLINE`, non-deterministic and judge-flagged runs that the report already lists | Langfuse annotation queues can host it. Reviewer labels flow back as case labels. |
+| Dataset versioning and splits | Fixed `dev` and `holdout` splits, so prompt tuning cannot overfit every case | A `split` field on cases. Comparison reports per split. |
+| Regression bisect | Finds the first version where a case broke | Runs `compare` across an ordered version list |
+| Judge calibration over time | Tracks the judge's agreement with labels by model and criteria version | The calibration table already exists per run. Store it per run and chart it. |
+| Cost and latency per run | Lets teams weigh quality against cost | Read from trace metadata. Shown next to the verdict, never part of it. |
+| Prompt and model registry link | Each version name maps to an exact prompt and model | Langfuse prompt management can be the registry |
+| Synthetic case generation | More coverage for rare risky requests, such as deletes and production resources | A model drafts cases and a person must approve each one. Drafts never grade until merged. |
+| Alerts | Notify on a regression, a falling pass rate, or a new unknown tool name | From Grafana alerts or a CI step |
+| Personal data redaction | Safe trace import and safe sharing of reports | Run before anything is written, with tests for each pattern |
+| Multi-turn cases | Grades conversations, not single turns | Needs a spec change: a turn list and per-turn checks. The owner decides. |
+
+---
+
+## 7. Deployment view
+
+| Stage | Where it runs | Stores | Auth |
+|---|---|---|---|
+| Local (today) | A laptop: CLI, SDK, `serve` on 127.0.0.1 | Files in `reports/` | None needed |
+| Team | GitHub Actions plus one VM with docker compose Langfuse | Langfuse; reports as artifacts | GitHub, Langfuse keys |
+| Organisation | Kubernetes: API, workers, scheduler, Langfuse chart | Postgres, ClickHouse, object storage | OIDC, RBAC, audit log |
+
+Each stage keeps the one before it working. The CLI on a laptop gives the same verdict as the cluster for the same input.
+
+---
+
+## 8. Roadmap
+
+| Phase | Scope | Exit test |
+|---|---|---|
+| 1. Surfaces | SDK module, `serve`, the GitHub Action and workflow, workflow versioning, packaging, Marketplace listing | The same cases give byte-identical `report.json` from CLI, SDK, HTTP and Action |
+| 2. Team service | Langfuse export and trace import, tenants, OIDC and roles, audit log, job queue with retries and dead letters | Export twice gives no duplicates. A tenant cannot read another's data. Every write is in the audit log. |
+| 3. Operations | OpenTelemetry, Prometheus and Grafana, container image, Helm, autoscaling | Dashboards show verdicts by check. A killed worker loses no job. |
+| 4. Ecosystem | Check and case packs, review UI, splits, bisect, synthetic drafts, multi-turn | A pack installs with its tests passing, and cannot change a core verdict rule |
+
+Each phase starts only after the owner approves its plan, as [agents.md](../agents.md) section 4 requires.
+
+---
+
+## 9. What was prototyped
+
+A first cut of phase 1 and the Langfuse export was written and then parked on the local branch `wip/serving`. It is not on `main` and not pushed.
+
+| Part | Files on `wip/serving` | State |
+|---|---|---|
+| SDK | `evalsuite/api.py`, `parse_case` in `models.py`, `data()` in `report.py` | Tested |
+| HTTP API | `evalsuite/server.py`, `serve` in `__main__.py` | Tested, including the 413 limit. A manual call to `/health` and `/evaluate` worked. |
+| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Tested. actionlint reported nothing. It has never run on GitHub. |
+| Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse` flags | One test fails. It has never been run against a real Langfuse server. |
+
+To look at it: `git switch wip/serving`. Nothing on that branch is described as working beyond what this table says.
+
+---
+
+## 10. Open decisions for the owner
+
+1. Should phase 1 go ahead, and should it start from the parked branch or from scratch?
+2. Packaging: a `pyproject.toml` and a published package, or install from git only?
+3. Langfuse needs Python 3.11 or newer. Should the core keep 3.10 support, with only the export needing 3.11? This design assumes yes.
+4. Where would self-hosted Langfuse run, and who holds its keys? Sending data there means data leaving the machine, which needs approval.
+5. Trace import: which traces may be pulled, and what counts as personal data to redact?
+6. Multi-turn cases change the frozen specification and need a decision first.

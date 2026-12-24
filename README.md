@@ -92,7 +92,7 @@ Not yet verified live: no API key or Ollama server was available when it was bui
 
 **Not covered:** multi-turn conversations, prompt injection through the inventory, the assistant's cost and latency, YAML input.
 
-**With more time:** run the judge on a real provider and read its calibration; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation.
+**With more time:** run the judge on a real provider and read its calibration; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation. A [platform design](docs/platform-design.md) covers serving the suite as an SDK, CLI and HTTP API, a GitHub runner, self-hosted Langfuse and enterprise features. It is a design only; none of it is built on this branch.
 
 ## Layout
 
@@ -118,3 +118,4 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | Know the exact behaviour | [Specification](docs/specification.md) |
 | See the code layout | [Architecture](docs/architecture.md) |
 | See components, flows and the low-level design | [Design](docs/design.md) |
+| See how it could become a shared service (design only) | [Platform design](docs/platform-design.md) |
