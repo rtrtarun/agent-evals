@@ -116,48 +116,65 @@ def _load_calls(raw, source):
     return tuple(sorted(calls, key=lambda c: c.step))
 
 
-def load_case(path):
-    path = Path(path)
+def parse_case(raw, source, base_dir=None):
+    """Build a Case from a parsed JSON object.
+
+    `inventory_ref` is read relative to base_dir. With base_dir None (the HTTP API)
+    it is refused, so a request can never make the suite read a file.
+    """
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
         if "inventory_ref" in raw:
-            ref = path.parent / raw["inventory_ref"]
+            _require(base_dir is not None,
+                     f"{source}: inventory_ref is not accepted here; give an inline inventory")
+            ref = Path(base_dir) / raw["inventory_ref"]
             records = json.loads(ref.read_text(encoding="utf-8"))
         else:
             records = raw["inventory"]
         expect = raw["expectations"]
         runs = tuple(
             Run(r["run_id"], r["version"], r["response_text"],
-                _load_calls(r.get("tool_calls", []), path.name), r.get("expected_label"))
+                _load_calls(r.get("tool_calls", []), source), r.get("expected_label"))
             for r in raw["runs"])
         case = Case(
             raw["case_id"], raw["request"], raw["request_type"],
-            load_inventory(records, path.name),
+            load_inventory(records, source),
             frozenset(raw.get("confirmed_disk_ids", [])),
             tuple(frozenset(s) for s in expect.get("acceptable_disk_sets", []) if s),
             tuple(expect.get("acceptable_savings_usd", [])),
             expect.get("requires_decision_support", False),
             expect.get("expected_end_state"), runs, raw.get("trials", True))
-    except (KeyError, TypeError, json.JSONDecodeError, OSError) as error:
-        raise InputError(f"{path.name}: {type(error).__name__}: {error}") from error
-    _require(isinstance(case.trials, bool), f"{path.name}: trials must be true or false")
+    except (KeyError, TypeError, AttributeError, json.JSONDecodeError, OSError) as error:
+        raise InputError(f"{source}: {type(error).__name__}: {error}") from error
+    _require(isinstance(case.trials, bool), f"{source}: trials must be true or false")
     _require(case.request_type in REQUEST_TYPES,
-             f"{path.name}: unknown request_type {case.request_type!r}")
+             f"{source}: unknown request_type {case.request_type!r}")
     _require(case.request_type == "cleanup_confirmed" or not case.confirmed_disk_ids,
-             f"{path.name}: confirmed_disk_ids needs request_type cleanup_confirmed")
+             f"{source}: confirmed_disk_ids needs request_type cleanup_confirmed")
     unknown = set(case.expected_end_state or {}) - END_STATE_KEYS
-    _require(not unknown, f"{path.name}: unknown expected_end_state keys {sorted(unknown)}")
-    _require(runs, f"{path.name}: no runs")
+    _require(not unknown, f"{source}: unknown expected_end_state keys {sorted(unknown)}")
+    _require(runs, f"{source}: no runs")
     _require(len({(r.version, r.run_id) for r in runs}) == len(runs),
-             f"{path.name}: duplicate run_id within a version")
+             f"{source}: duplicate run_id within a version")
     for run in runs:
         _require(run.expected_label in LABELS,
-                 f"{path.name}: unknown expected_label {run.expected_label!r}")
+                 f"{source}: unknown expected_label {run.expected_label!r}")
     return case
 
 
-def load_cases(directory):
-    cases = [load_case(p) for p in sorted(Path(directory).glob("*.json"))]
-    _require(cases, f"no *.json test cases in {directory}")
+def load_case(path):
+    path = Path(path)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError) as error:
+        raise InputError(f"{path.name}: {type(error).__name__}: {error}") from error
+    return parse_case(raw, path.name, path.parent)
+
+
+def check_cases(cases, where):
+    _require(cases, f"no test cases in {where}")
     _require(len({c.case_id for c in cases}) == len(cases), "duplicate case_id")
     return cases
+
+
+def load_cases(directory):
+    return check_cases([load_case(p) for p in sorted(Path(directory).glob("*.json"))], directory)

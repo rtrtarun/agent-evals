@@ -1,0 +1,58 @@
+name: evals
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit and end-to-end tests
+        run: python -m unittest -v
+      - name: Same input, same report
+        run: |
+          python -m evalsuite run --out /tmp/a > /dev/null
+          python -m evalsuite run --out /tmp/b > /dev/null
+          cmp /tmp/a/report.json /tmp/b/report.json
+      - name: Committed sample reports are current
+        run: |
+          python -m evalsuite run > /dev/null
+          python -m evalsuite compare v1 v2 > /dev/null
+          git diff --exit-code -- reports/
+
+  evals:
+    name: Evaluate the sample cases
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # This repository's own action. The samples include a planned FAIL and a planned
+      # regression, so no gate is turned on here; the tests above check the labels.
+      - name: Agent evals
+        id: evals
+        uses: ./
+        with:
+          cases: cases
+          base: v1
+          new: v2
+      - name: Show the counts
+        env:
+          PASS: ${{ steps.evals.outputs.pass }}
+          FAIL: ${{ steps.evals.outputs.fail }}
+          REGRESSIONS: ${{ steps.evals.outputs.regressions }}
+        run: echo "PASS=$PASS FAIL=$FAIL regressions=$REGRESSIONS"

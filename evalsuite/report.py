@@ -180,12 +180,18 @@ def write_text(path, content):
     path.write_text(content, encoding="utf-8", newline="\n")
 
 
-def write(groups, out_dir):
-    data = {"summary": summarize(groups), "reliability": reliability(groups),
-            "human_review_queue": review_queue(groups), "groups": groups}
+def data(groups):
+    """Everything in report.json, as a dict. The SDK and HTTP API return this."""
+    result = {"summary": summarize(groups), "reliability": reliability(groups),
+              "human_review_queue": review_queue(groups), "groups": groups}
     if judge_summary.judged(groups):
-        data["judge_calibration"] = judge_summary.calibration(groups)
-    write_text(Path(out_dir) / "report.json", json.dumps(data, indent=2, sort_keys=True) + "\n")
+        result["judge_calibration"] = judge_summary.calibration(groups)
+    return result
+
+
+def write(groups, out_dir):
+    write_text(Path(out_dir) / "report.json",
+               json.dumps(data(groups), indent=2, sort_keys=True) + "\n")
     write_text(Path(out_dir) / "report.md", markdown(groups))
 
 
