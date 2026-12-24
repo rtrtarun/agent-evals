@@ -28,12 +28,25 @@ class FakeDataset:
         self.client.runs.setdefault(self.name, {})[run_name] = (results, run_scores)
 
 
+class FakeExperiments:
+    """api.experiments.list: one page of the dataset runs already stored."""
+    def __init__(self, client):
+        self.client = client
+
+    def list(self, *, from_start_time, dataset_id, **_):
+        names = self.client.runs.get(dataset_id, {})
+        return SimpleNamespace(data=[SimpleNamespace(name=n) for n in names],
+                               meta=SimpleNamespace(cursor=None))
+
+
 class FakeClient:
     def __init__(self):
         self.items, self.runs, self.flushed = {}, {}, False
+        self.api = SimpleNamespace(experiments=FakeExperiments(self))
 
     def create_dataset(self, *, name, **_):
         self.items.setdefault(name, {})
+        return SimpleNamespace(id=name)  # the real SDK returns a Dataset with an id
 
     def create_dataset_item(self, *, dataset_name, id, **fields):
         self.items[dataset_name][id] = {"id": id, **fields}  # an existing id is updated
@@ -56,16 +69,37 @@ class Export(unittest.TestCase):
         sent = api.export_langfuse(self.cases, self.result, client=client)
         return client, sent
 
+    def run_names(self, sent, dataset):
+        return [n.rsplit("-", 1)[0] for n in sent[dataset]["sent"]]
+
     def test_datasets_items_and_runs(self):
         client, sent = self.exported()
-        self.assertEqual(sent, {"agent-evals/examples": ["examples"], "agent-evals/trials": ["v1", "v2"]})
+        self.assertEqual(self.run_names(sent, "agent-evals/examples"), ["examples"])
+        self.assertEqual(self.run_names(sent, "agent-evals/trials"), ["v1", "v2"])
         self.assertEqual(len(client.items["agent-evals/examples"]), 25)
         self.assertEqual(len(client.items["agent-evals/trials"]), 15)  # 5 cases x 3 trial slots
         self.assertTrue(client.flushed)
 
+    def test_reexport_adds_nothing(self):
+        # Regression: a second export of the same results duplicated every dataset run and score.
+        client, first = self.exported()
+        again = api.export_langfuse(self.cases, self.result, client=client)
+        for dataset, runs in again.items():
+            self.assertEqual(runs["sent"], [])
+            self.assertEqual(runs["skipped"], first[dataset]["sent"])
+        self.assertEqual(len(client.runs["agent-evals/trials"]), 2)
+
+    def test_changed_results_get_a_new_run(self):
+        groups = self.result["groups"]
+        runs = {g["case_id"]: g["runs"] for g in groups if g["version"] == "v2"}
+        before = langfuse_export.run_name("v2", runs)
+        changed = {k: [dict(r, verdict="FAIL") for r in v] for k, v in runs.items()}
+        self.assertNotEqual(langfuse_export.run_name("v2", changed), before)
+        self.assertEqual(langfuse_export.run_name("v2", runs), before)  # same input, same name
+
     def test_scores_match_the_report(self):
-        client, _ = self.exported()
-        results, run_scores = client.runs["agent-evals/examples"]["examples"]
+        client, sent = self.exported()
+        results, run_scores = client.runs["agent-evals/examples"][sent["agent-evals/examples"]["sent"][0]]
         invented = next(r for r in results if r.item.metadata["run_id"] == "invented")
         by_name = {e.name: e.value for e in invented.evaluations}
         self.assertEqual((by_name["verdict"], by_name["label_match"], by_name["C1"]), ("FAIL", True, 0.0))

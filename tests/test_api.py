@@ -1,13 +1,15 @@
 """SDK (evalsuite.api) and HTTP API (evalsuite.server), offline on localhost."""
+import io
 import json
 import threading
 import unittest
 import urllib.error
 import urllib.request
+from types import SimpleNamespace
 
 from evalsuite import api, engine, report
 from evalsuite.models import InputError, load_cases
-from evalsuite.server import make_server
+from evalsuite.server import Handler, make_server
 
 from .helpers import ROOT
 
@@ -106,6 +108,28 @@ class HttpApi(unittest.TestCase):
         finally:
             self.server.max_body = 200_000
         self.assertEqual((status, "error" in payload), (413, True))
+
+
+class BodyIsRead(unittest.TestCase):
+    """Regression: replying before reading the body reset the connection on Windows,
+    so clients saw an abort instead of the 404 or 413 (flaky test_bad_requests)."""
+
+    def post(self, path, body, max_body=1000):
+        handler = Handler.__new__(Handler)  # no socket: drive do_POST directly
+        handler.server = SimpleNamespace(max_body=max_body, verbose=False)
+        handler.rfile, handler.wfile = io.BytesIO(body), io.BytesIO()
+        handler.headers = {"Content-Length": str(len(body))}
+        handler.path, handler.command = path, "POST"
+        handler.request_version, handler.requestline = "HTTP/1.0", f"POST {path} HTTP/1.0"
+        handler.client_address, handler.close_connection = ("127.0.0.1", 0), False
+        handler.do_POST()
+        return handler.wfile.getvalue().split(b" ", 2)[1], handler.rfile.tell()
+
+    def test_unknown_route_reads_the_body(self):
+        self.assertEqual(self.post("/nowhere", b'{"a": 1}'), (b"404", 8))
+
+    def test_too_large_body_is_read_before_the_413(self):
+        self.assertEqual(self.post("/evaluate", b"x" * 5000), (b"413", 5000))
 
 
 if __name__ == "__main__":

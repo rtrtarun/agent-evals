@@ -29,6 +29,10 @@ cases/*.json + data/*.json
 | `evalsuite/report.py` | `report.json`, `report.md`, console summary |
 | `evalsuite/compare.py` | Version comparison |
 | `evalsuite/__main__.py` | Command line |
+| `evalsuite/api.py` | Python SDK; the CLI, HTTP API and Action all call it |
+| `evalsuite/server.py` | HTTP API (`serve`), standard library, localhost |
+| `evalsuite/ci.py` | GitHub Action entry point: outputs, job summary, gates |
+| `evalsuite/langfuse_export.py` | Optional export to self-hosted Langfuse (`--langfuse`) |
 
 ## Verdicts
 

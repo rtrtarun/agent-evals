@@ -31,7 +31,7 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 ## 4. Standards
 
 - Plan before code, and wait for approval for a new phase.
-- Python 3.10+, standard library only. The optional judge is the one exception: its packages are in `requirements-judge.txt` and imported only with `--judge`.
+- Python 3.10+, standard library only. Two optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`) and the Langfuse export (`requirements-langfuse.txt`, `--langfuse`, Python 3.11+).
 - One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
 - Test cases are data in `cases/`; never hardcode one in Python.
 - Every check has tests for pass, fail and not applicable. Every bug fix adds a regression test.
@@ -46,8 +46,10 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 43 tests (2 skip without DeepEval)
+python -m unittest                  # 63 tests (2 skip without DeepEval)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite run --judge anthropic   # optional advisory judge; see requirements-judge.txt
+python -m evalsuite serve           # HTTP API on 127.0.0.1:8000
+python -m evalsuite run --langfuse  # optional export; see deploy/langfuse and requirements-langfuse.txt
 ```

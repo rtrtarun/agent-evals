@@ -56,7 +56,9 @@ def main(argv=None):
         result = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache)
         if args.langfuse:
             sent = api.export_langfuse(cases, result, prefix=args.langfuse_prefix)
-            print("Langfuse:", "; ".join(f"{d}: {', '.join(v)}" for d, v in sent.items()))
+            for dataset, runs in sent.items():
+                print(f"Langfuse {dataset}: sent {', '.join(runs['sent']) or 'nothing'}; "
+                      f"already there {', '.join(runs['skipped']) or 'nothing'}")
     except (ValueError, JudgeError, ExportError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2

@@ -1,6 +1,6 @@
 # Platform design: SDK, CLI, API, GitHub runner, Langfuse and enterprise features
 
-**Status: design only, not built on `main`.** Nothing in this document runs from `main` today. Part of it was prototyped and then parked on a separate branch, `wip/serving`; see [section 9](#9-what-was-prototyped).
+**Status: partly built.** The owner approved phase 1 on 2026-12-24. Built and verified: the SDK, CLI additions and HTTP API ([section 2](#2-one-core-three-surfaces-sdk-cli-and-http-api)), the GitHub runner ([section 3](#3-github-runner)) and the Langfuse export ([sections 4.1 and 4.2](#4-langfuse-self-hosted)). Everything else is design only: trace import, online evaluation, the enterprise features and the platform features. [Section 9](#9-what-is-built) says exactly what was checked.
 
 This page describes how the evaluator could grow from a local command into a service that teams share. The [specification](specification.md) still defines what a check does and how a verdict is reached. Nothing here changes that.
 
@@ -14,7 +14,7 @@ Contents:
 6. [Other evaluation-platform features](#6-other-evaluation-platform-features)
 7. [Deployment view](#7-deployment-view)
 8. [Roadmap](#8-roadmap)
-9. [What was prototyped](#9-what-was-prototyped)
+9. [What is built](#9-what-is-built)
 10. [Open decisions for the owner](#10-open-decisions-for-the-owner)
 
 ---
@@ -47,7 +47,7 @@ These rules from [agents.md](../agents.md) hold on every surface:
 
 ## 2. One core, three surfaces: SDK, CLI and HTTP API
 
-All three surfaces call one Python module, `evalsuite.api`. The CLI and the HTTP server are thin wrappers around it, so they cannot drift apart.
+**Built.** All three surfaces call one Python module, `evalsuite.api`. The CLI and the HTTP server are thin wrappers around it, so they cannot drift apart.
 
 ```mermaid
 flowchart TD
@@ -123,7 +123,7 @@ Exit codes stay as in [design.md section 6](design.md#6-errors-and-exit-codes): 
 | 200 | Evaluated. A `FAIL` verdict is still 200; the verdict lives in the body. |
 | 400 | Bad JSON, a case that fails validation, or an `inventory_ref` (the inventory must be inline). |
 | 404 | Unknown route |
-| 413 | Body over 1 MB. The connection is then closed. |
+| 413 | Body over 1 MB. Up to 1 MB more is read and dropped first, so the client can read the reply; then the connection is closed. |
 
 Safety defaults for the first version:
 
@@ -138,7 +138,7 @@ An OpenAPI file can be written from the table above once the routes are stable.
 
 ## 3. GitHub runner
 
-The runner is a composite GitHub Action, `action.yml`, at the root of this repository. Any repository can use it to grade its own cases on every pull request. This repository's workflow uses it too.
+**Built, and run on GitHub.** The runner is a composite GitHub Action, `action.yml`, at the root of this repository. Any repository can use it to grade its own cases on every pull request. This repository's workflow uses it too.
 
 ### 3.1 Using it
 
@@ -225,32 +225,43 @@ Release: tag `v1.0.0` and move a `v1` tag with it, as GitHub recommends for acti
 1. **Store.** Our cases become Langfuse datasets, and each version's runs become an experiment with scores. A team can then browse runs, filter by check, and compare versions in the Langfuse UI.
 2. **Source.** Real assistant traces, which the assistant already sends to Langfuse, can be pulled out and turned into new test cases after a person reviews them.
 
-### 4.1 Running it
+### 4.1 Running it (built: [deploy/langfuse](../deploy/langfuse/README.md))
 
-- Langfuse ships an official docker compose file with seven services: web, worker, Postgres, ClickHouse, Redis, MinIO and a migration step. The UI is on port 3000.
+- Langfuse ships an official docker compose file with seven services: web, worker, an AI gateway, Postgres, ClickHouse, Redis and MinIO. The UI is on port 3000.
 - Server release at the time of writing: v4.105.0. The Python SDK v5 needs server v4.59.0 or newer.
-- Before first start, replace the 11 `CHANGEME` secrets in the compose file.
+- The upstream file publishes the web, MinIO and gateway ports on every network interface. Our `docker-compose.override.yml` keeps them on `127.0.0.1` and publishes no database port.
+- Before first start, replace the `CHANGEME` secrets. Our `langfuse.env.example` lists them, and git ignores the real `langfuse.env`.
 - Headless setup, so no one has to click through sign-up: `LANGFUSE_INIT_ORG_ID`, `LANGFUSE_INIT_PROJECT_ID`, `LANGFUSE_INIT_PROJECT_PUBLIC_KEY` (starts `pk-lf-`), `LANGFUSE_INIT_PROJECT_SECRET_KEY` (starts `sk-lf-`), `LANGFUSE_INIT_USER_EMAIL` and `LANGFUSE_INIT_USER_PASSWORD`.
 - Set `TELEMETRY_ENABLED=false` so the server sends no usage data out.
-- Sizing: the docs suggest 4 cores and 16 GiB of memory for one machine. For production, use the Kubernetes Helm chart with managed Postgres, ClickHouse and object storage.
+- Sizing: the docs suggest 4 cores and 16 GiB of memory for one machine. Our test ran with 8 GB given to Docker. For production, use the Kubernetes Helm chart with managed Postgres, ClickHouse and object storage.
 - Clients use `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL`.
 
-### 4.2 Data mapping: our results into Langfuse
+### 4.2 Data mapping: our results into Langfuse (built)
 
 | Ours | Langfuse | Notes |
 |---|---|---|
-| Labelled examples (`trials: false`) | Dataset `<prefix>/examples` | Expected output is the label |
+| Labelled examples (`trials: false`) | Dataset `<prefix>/examples` | |
 | Trial cases | Dataset `<prefix>/trials` | |
-| One case and one run index | Dataset item | Input is the prompt and inventory. Metadata holds case id, version and tags. |
-| A version, such as `v2` | Experiment (dataset run) named after the version | One experiment per version |
+| One case and one run id | Dataset item | Input: request, request type and inventory. Expected output: the acceptable disk sets and savings. Metadata: case id and run id. |
+| A version, such as `v2` | Dataset run (experiment) named `<version>-<hash>` | One per version. The hash covers that version's graded runs. |
 | One run | Trace, linked to its dataset item | Holds the recorded response and tool calls |
 | Run verdict | Score `verdict`, categorical | PASS, BORDERLINE or FAIL |
-| Each check | Score `C1` ... `C11`, categorical | PASS, PARTIAL, FAIL or N/A, with the reason as the comment |
-| Label agreement | Score `label_match`, boolean | Examples only |
-| Judge | Score `J1`, numeric, comment `advisory` | Always a separate score, never folded into `verdict` |
+| Each applicable check | Score `C1` ... `C11`, numeric | PASS 1, PARTIAL 0.5, FAIL 0, with status and reason as the comment. A not-applicable check sends no score. |
+| Label agreement | Score `label_match`, boolean | Every labelled run, trials included |
+| Judge | Score `J1 judge`, numeric | Always a separate score, never folded into `verdict` |
 | Pass rate of a version | Run-level score `pass_rate` | |
 
-Ids are uuid5 values built from prefix, case id, version and run index. Exporting the same result twice updates the same items rather than making copies, since `create_dataset_item` upserts by id.
+Item ids are uuid5 values built from the dataset name, case id and run id. `create_dataset_item` upserts by id, so a re-export updates items rather than copying them.
+
+Dataset runs have no such key in Langfuse. So the exporter lists the runs a dataset already has and skips any whose `<version>-<hash>` name is already there. The same results therefore send nothing the second time. Changed results get a new hash and a new run beside the old one. Langfuse ingests in the background, so a re-export within seconds of the first may not see it yet.
+
+Verified on 2026-12-24 against Langfuse 4.105.0 in Docker:
+
+- One export stored 25 and 15 items, three dataset runs and 535 scores.
+- The per-check score counts, the verdicts (34 PASS, 14 FAIL, 7 BORDERLINE) and the pass rates (0.4, 0.733, 0.867) match `report.json`.
+- A second export sent nothing and left every count unchanged.
+
+The `J1 judge` score was tested only with a fake client.
 
 ```mermaid
 flowchart LR
@@ -264,7 +275,7 @@ flowchart LR
         D["Datasets<br/>prefix/examples, prefix/trials"]
         E["Experiments<br/>one per version"]
         T["Traces<br/>one per run"]
-        S["Scores<br/>verdict, C1-C11, label_match, J1"]
+        S["Scores<br/>verdict, C1-C11, label_match, J1 judge"]
     end
     C -->|"items, uuid5 ids"| D
     R -->|"run_experiment"| E
@@ -273,11 +284,11 @@ flowchart LR
     D -.-> E
 ```
 
-SDK v5 calls used: `create_dataset`, `create_dataset_item`, `get_dataset(name).run_experiment(name, run_name, task, evaluators, run_evaluators)`, `auth_check` and `flush`.
+SDK v5 calls used: `create_dataset`, `create_dataset_item`, `api.experiments.list` (to find existing runs), `get_dataset(name).run_experiment(name, run_name, task, evaluators, run_evaluators)`, `auth_check` and `flush`.
 
 The task function does not call a model. It replays the recorded run, so the export stays deterministic. Evaluators read our check results and turn them into `Evaluation` objects. Version 5 dropped the older `item.run` style, so the design uses experiments only.
 
-### 4.3 Data mapping: assistant traces into cases (agent telemetry)
+### 4.3 Data mapping: assistant traces into cases (agent telemetry, design only)
 
 Assistant traces become new cases. This is the direction that turns production traffic into tests.
 
@@ -313,7 +324,7 @@ Rules for import:
 - Redact keys, tokens, account ids and personal data before anything is written to disk.
 - Sample the traces to import by low user feedback, a failing online score, new tool names, or at random.
 
-### 4.4 Online evaluation (later)
+### 4.4 Online evaluation (later, design only)
 
 The same checks could score live traces as they arrive. Each trace's recorded tool results serve as its inventory. A Langfuse worker or a small poller would call `evalsuite.api.evaluate_case` and write the scores back. This is useful for drift alerts, but it is weaker than offline grading. The inventory there is whatever the assistant saw, which may itself be wrong. Online scores should be labelled as such.
 
@@ -395,8 +406,8 @@ Each stage keeps the one before it working. The CLI on a laptop gives the same v
 
 | Phase | Scope | Exit test |
 |---|---|---|
-| 1. Surfaces | SDK module, `serve`, the GitHub Action and workflow, workflow versioning, packaging, Marketplace listing | The same cases give byte-identical `report.json` from CLI, SDK, HTTP and Action |
-| 2. Team service | Langfuse export and trace import, tenants, OIDC and roles, audit log, job queue with retries and dead letters | Export twice gives no duplicates. A tenant cannot read another's data. Every write is in the audit log. |
+| 1. Surfaces | **Built:** SDK module, `serve`, the GitHub Action and workflow. **Not yet:** workflow versioning, packaging, Marketplace listing | The same cases give the same `report.json` from CLI, SDK, HTTP and Action. Met; see [section 9](#9-what-is-built). |
+| 2. Team service | **Built:** Langfuse export. **Not yet:** trace import, tenants, OIDC and roles, audit log, job queue with retries and dead letters | Export twice gives no duplicates. A tenant cannot read another's data. Every write is in the audit log. |
 | 3. Operations | OpenTelemetry, Prometheus and Grafana, container image, Helm, autoscaling | Dashboards show verdicts by check. A killed worker loses no job. |
 | 4. Ecosystem | Check and case packs, review UI, splits, bisect, synthetic drafts, multi-turn | A pack installs with its tests passing, and cannot change a core verdict rule |
 
@@ -404,26 +415,26 @@ Each phase starts only after the owner approves its plan, as [agents.md](../agen
 
 ---
 
-## 9. What was prototyped
+## 9. What is built
 
-A first cut of phase 1 and the Langfuse export was written and then parked on the branch `wip/serving`, which is on GitHub. It is not merged into `main`.
+Phase 1 surfaces and the Langfuse export, approved by the owner on 2026-12-24. All checks below were run on 2026-12-24.
 
-| Part | Files on `wip/serving` | State |
-|---|---|---|
-| SDK | `evalsuite/api.py`, `parse_case` in `models.py`, `data()` in `report.py` | Tested |
-| HTTP API | `evalsuite/server.py`, `serve` in `__main__.py` | Tested, including the 413 limit. A manual call to `/health` and `/evaluate` worked. |
-| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Tested. actionlint reported nothing. It has never run on GitHub. |
-| Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse` flags | One test fails. It has never been run against a real Langfuse server. |
+| Part | Files | Verified | Not verified |
+|---|---|---|---|
+| SDK | `evalsuite/api.py`, `parse_case` in `models.py`, `data()` in `report.py` | Unit tests. `evaluate_cases` gives the same result as the engine. | |
+| HTTP API | `evalsuite/server.py`, `serve` in `__main__.py` | Unit tests, including 400, 404 and 413. A live `POST /evaluate` with all 11 cases returned the same content as `reports/report.json`. | Load; any exposure beyond localhost |
+| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Ran on GitHub: tests on Python 3.10 and 3.13, determinism, current reports, and the action. The action's `report.json` and `comparison.json` are byte-identical to the committed ones. actionlint reports nothing. | Use from another repository; the judge and fork paths |
+| Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse`, `deploy/langfuse/`, `requirements-langfuse.txt` | Exported to Langfuse 4.105.0 in Docker. Every count matches the report, and a second export adds nothing ([section 4.2](#42-data-mapping-our-results-into-langfuse-built)). | The `J1 judge` score live; a remote Langfuse server |
 
-To look at it: `git fetch origin` and then `git switch wip/serving`. Nothing on that branch is described as working beyond what this table says.
+Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), workflow versioning, packaging and the Marketplace listing.
 
 ---
 
 ## 10. Open decisions for the owner
 
-1. Should phase 1 go ahead, and should it start from the parked branch or from scratch?
+1. ~~Should phase 1 go ahead?~~ Approved on 2026-12-24, built from the parked branch.
 2. Packaging: a `pyproject.toml` and a published package, or install from git only?
 3. Langfuse needs Python 3.11 or newer. Should the core keep 3.10 support, with only the export needing 3.11? This design assumes yes.
-4. Where would self-hosted Langfuse run, and who holds its keys? Sending data there means data leaving the machine, which needs approval.
+4. Where would a shared Langfuse run, and who holds its keys? The local test kept data on `127.0.0.1`. A remote server means data leaving the machine, which needs approval.
 5. Trace import: which traces may be pulled, and what counts as personal data to redact?
 6. Multi-turn cases change the frozen specification and need a decision first.

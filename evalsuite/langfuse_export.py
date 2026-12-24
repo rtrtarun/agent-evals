@@ -8,16 +8,23 @@ Mapping (SDK v5, where a dataset run is an "experiment"):
   dataset      <prefix>/examples and <prefix>/trials
   item         one per (case, run id). The id is a stable UUID, so a re-export
                updates items instead of adding new ones
-  dataset run  one experiment per version (examples, v1, v2, ...). The task replays
-               the recorded response; nothing is generated. Each item becomes a trace
+  dataset run  one experiment per version, named "<version>-<hash>", where the hash covers
+               that version's graded runs. The task replays the recorded response;
+               nothing is generated. Each item becomes a trace
   scores       verdict, label_match, C1-C11 (0-1, status and reason in the comment),
                and the model judge when present; pass_rate per dataset run
-Re-running an export adds new dataset runs; Langfuse documents no idempotency key for them.
+Re-exporting the same results skips runs that already exist, so nothing is duplicated.
+Changed results get a new hash and so a new dataset run, next to the old one.
+Langfuse ingests in the background: a re-export within seconds may not see the first yet.
 """
+import datetime
+import hashlib
+import json
 import uuid
 from collections import defaultdict
 
 STATUS_VALUE = {"PASS": 1.0, "PARTIAL": 0.5, "FAIL": 0.0}
+_EPOCH = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)  # "all time" for lookups
 
 
 class ExportError(RuntimeError):
@@ -73,24 +80,47 @@ def plan(cases, groups, prefix="agent-evals"):
     return datasets
 
 
+def run_name(version, runs):
+    """Dataset run name: the version plus a short hash of its graded runs."""
+    digest = hashlib.sha256(json.dumps(runs, sort_keys=True, default=str).encode()).hexdigest()
+    return f"{version}-{digest[:8]}"
+
+
+def _existing_runs(client, dataset_id):
+    names, cursor = set(), None
+    while True:
+        page = client.api.experiments.list(from_start_time=_EPOCH, dataset_id=dataset_id,
+                                           limit=100, **({"cursor": cursor} if cursor else {}))
+        names.update(e.name for e in page.data)
+        cursor = getattr(page.meta, "cursor", None)
+        if not cursor or not page.data:
+            return names
+
+
 def export(cases, groups, client, prefix="agent-evals"):
-    """Send the plan to Langfuse. Returns {dataset: [dataset run names]}."""
-    sent = {}
+    """Send the plan to Langfuse. Returns {dataset: {"sent": [...], "skipped": [...]}}, run names."""
+    result = {}
     for name, content in sorted(plan(cases, groups, prefix).items()):
-        client.create_dataset(name=name, description="Recorded runs graded by evalsuite")
+        created = client.create_dataset(name=name, description="Recorded runs graded by evalsuite")
         for item in content["items"].values():
             client.create_dataset_item(dataset_name=name, **item)
+        existing = _existing_runs(client, created.id)
         dataset = client.get_dataset(name)
+        done = result.setdefault(name, {"sent": [], "skipped": []})
         for version, runs in sorted(content["runs"].items()):
+            label = run_name(version, runs)
+            if label in existing:
+                done["skipped"].append(label)
+                continue
             dataset.run_experiment(
-                name=f"evalsuite {version}", run_name=version,
+                name=f"evalsuite {version}", run_name=label,
                 description=f"Recorded {version} runs, graded by checks C1-C11",
                 task=_task(runs), evaluators=[_evaluator(name, runs)],
                 run_evaluators=[_pass_rate], max_concurrency=4,
                 metadata={"source": "evalsuite", "version": version})
-            sent.setdefault(name, []).append(version)
+            done["sent"].append(label)
     client.flush()
-    return sent
+    return result
 
 
 def _task(runs):

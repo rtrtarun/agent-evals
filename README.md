@@ -9,12 +9,34 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 43 tests (2 skip without DeepEval)
+python -m unittest                  # 63 tests (2 skip without DeepEval)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 ```
 
-`run` also takes `--version v1`, `--cases DIR`, `--out DIR` and `--fail-on-fail` (exit code 1 for CI).
+`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI).
+
+## Use it from code, HTTP or CI
+
+The same evaluation runs four ways. All four give the same result for the same cases. Checked: the GitHub Action's `report.json` is byte-identical to the committed one, and the HTTP response has the same content.
+
+```python
+from evalsuite import api                       # Python SDK
+result = api.evaluate("cases")                  # the report.json structure
+diff = api.compare("cases", "v1", "v2")         # the comparison.json structure
+```
+
+```bash
+python -m evalsuite serve                       # HTTP API on 127.0.0.1:8000
+curl -X POST localhost:8000/evaluate -d @case.json   # a case with its inventory inline
+```
+
+```yaml
+- uses: OWNER/agent-evals@v1                    # GitHub Action, in any repository's workflow
+  with: { cases: cases, base: v1, new: v2, fail-on-regression: "true" }
+```
+
+Results can also go to a self-hosted [Langfuse](https://langfuse.com), as datasets, dataset runs and scores: `python -m evalsuite run --langfuse`. Setup is in [deploy/langfuse](deploy/langfuse/README.md). Details and what was verified are in the [platform design](docs/platform-design.md).
 
 Sample output is committed: [report](reports/report.md) and [comparison](reports/comparison.md), plus a [report with the model judge](reports/judge-ollama/report.md) from a local run ([results](docs/judge-results.md)).
 
@@ -92,7 +114,7 @@ Results are cached in `judge_cache.json` by input, so a rerun makes no model cal
 
 **Not covered:** multi-turn conversations, prompt injection through the inventory, the assistant's cost and latency, YAML input.
 
-**With more time:** run the judge on a larger model and give it a rubric per request type; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation. A [platform design](docs/platform-design.md) covers serving the suite as an SDK, CLI and HTTP API, a GitHub runner, self-hosted Langfuse and enterprise features. It is a design only; none of it is built on this branch.
+**With more time:** run the judge on a larger model and give it a rubric per request type; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation. The [platform design](docs/platform-design.md) also covers what is not built yet: importing assistant traces as cases, and enterprise features such as tenants, roles and audit logs.
 
 ## Layout
 
@@ -119,4 +141,4 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | See the code layout | [Architecture](docs/architecture.md) |
 | See components, flows and the low-level design | [Design](docs/design.md) |
 | See what the model judge found on a live run | [Judge results](docs/judge-results.md) |
-| See how it could become a shared service (design only) | [Platform design](docs/platform-design.md) |
+| Use the SDK, HTTP API, GitHub Action or Langfuse export, and see the design for the rest | [Platform design](docs/platform-design.md) |

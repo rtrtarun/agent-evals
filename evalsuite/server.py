@@ -16,6 +16,7 @@ from .checks import REGISTRY
 from .models import InputError
 
 MAX_BODY = 1_000_000  # bytes
+DRAIN_LIMIT = 1_000_000  # bytes of an oversized body read and dropped before the 413
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -33,6 +34,13 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _discard(self, count):
+        while count > 0:
+            chunk = self.rfile.read(min(count, 65536))
+            if not chunk:
+                return
+            count -= len(chunk)
+
     def do_GET(self):
         if self.path == "/health":
             ids = sorted(REGISTRY, key=lambda k: int(k[1:]))
@@ -41,19 +49,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         routes = {"/evaluate": _evaluate, "/compare": _compare}
-        if self.path not in routes:
-            return self._send(404, {"error": f"no route POST {self.path}"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
-            return self._send(400, {"error": "bad Content-Length"})
-        if length < 0:
-            return self._send(400, {"error": "bad Content-Length"})
-        if length > getattr(self.server, "max_body", MAX_BODY):
+            length = -1
+        if length < 0 or length > getattr(self.server, "max_body", MAX_BODY):
             self.close_connection = True  # the unread body must not be parsed as a request
+            if length < 0:
+                return self._send(400, {"error": "bad Content-Length"})
+            self._discard(min(length, DRAIN_LIMIT))  # so the client can read the 413
             return self._send(413, {"error": "request body too large"})
+        # Read the body before any reply: closing with unread data resets the connection
+        # on Windows, and the client then sees an abort instead of the 404 or 400.
+        body = self.rfile.read(length)
+        if self.path not in routes:
+            return self._send(404, {"error": f"no route POST {self.path}"})
         try:
-            payload = json.loads(self.rfile.read(length) or b"null")
+            payload = json.loads(body or b"null")
             return self._send(200, routes[self.path](payload))
         except json.JSONDecodeError as error:
             return self._send(400, {"error": f"body is not JSON: {error}"})
