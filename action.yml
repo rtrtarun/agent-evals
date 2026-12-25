@@ -1,4 +1,4 @@
-name: Agent evals
+name: Infra agent evals
 description: Grade recorded AI assistant responses and tool calls, compare model or prompt versions, and gate on failures or regressions.
 branding:
   icon: check-circle
