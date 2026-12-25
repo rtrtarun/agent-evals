@@ -12,7 +12,7 @@
       "id": "PL2",
       "name": "Accounts and roles",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl2-accounts-and-roles-rbac"
     },
     {

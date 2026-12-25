@@ -5,8 +5,8 @@ The plan is [milestones/m2-team.md](../../milestones/m2-team.md), and the requir
 | Stage | Note | Status |
 |---|---|---|
 | M2.1 Tenant scoping and the first write route (PL1.R1, R2) | [01-tenant-scoping.md](01-tenant-scoping.md) | Built |
-| M2.3 Sign-in, sessions, API keys and roles (PL2) | 02-accounts-roles.md | Next |
-| M2.4 Audit log (PL3) | 03-audit-log.md | Planned |
+| M2.3 Sign-in, sessions, API keys and roles (PL2) | [02-accounts-roles.md](02-accounts-roles.md) | Built; tried against a mock provider only |
+| M2.4 Audit log (PL3) | 03-audit-log.md | Next |
 | M2.2 Tenants: create, export, delete, secrets, limits (PL1) | 04-tenants.md | Planned |
 | M2.5 Human review and draft pull requests (PL11) | 05-review.md | Planned |
 | M2 screens S8, S9, S14, S15, S16 and the tenant switcher | 06-screens.md | Planned |

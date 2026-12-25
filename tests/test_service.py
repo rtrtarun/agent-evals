@@ -54,7 +54,7 @@ def local_client(url, **options):
     return client
 
 
-MIGRATIONS = ["0001_init", "0002_app_role", "0003_tenancy"]
+MIGRATIONS = sorted(p.stem for p in (ROOT / "evalservice" / "migrations").glob("*.sql"))
 
 
 class TempDatabase:

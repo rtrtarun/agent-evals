@@ -29,3 +29,14 @@ def allows(role, action):
 
 def minimum(action):
     return "service admin" if action in SERVICE_ACTIONS else ACTIONS[action]
+
+
+# Routes that need no tenant role: anyone, or anyone signed in.
+PUBLIC, SIGNED_IN = "public", "signed-in"
+
+
+def openapi(action):
+    """Route keyword arguments that put the action and its least role in the OpenAPI
+    operation (x-action, x-minimum-role). Tests and docs build the route table from them."""
+    least = action if action in (PUBLIC, SIGNED_IN) else minimum(action)
+    return {"openapi_extra": {"x-action": action, "x-minimum-role": least}}

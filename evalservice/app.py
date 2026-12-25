@@ -21,7 +21,7 @@ from starlette.exceptions import HTTPException
 from evalsuite import api
 from evalsuite.models import InputError
 
-from . import config, db, ingest, schemas, store
+from . import accounts, config, db, ingest, schemas, store
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -39,12 +39,12 @@ def _missing(what):
     raise HTTPException(404, f"no {what}")
 
 
-def action(name):
-    """OpenAPI extras naming the route's action and the least role allowed to call it."""
-    return {"openapi_extra": {"x-action": name, "x-minimum-role": permissions.minimum(name)}}
+action = permissions.openapi
 
 
-def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=None):
+def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=None,
+               http=None):
+    """http: an httpx.Client for the identity provider and GitHub; tests pass a fake."""
     settings = settings or config.from_env(database_url=database_url)
     url = db.database_url(settings.database_url or database_url)
 
@@ -70,7 +70,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         finally:
             connection.close()
 
-    auth = Authenticator(settings, conn)
+    auth = Authenticator(settings, conn, http)
     app.state.auth = auth
 
     @app.exception_handler(HTTPException)
@@ -86,7 +86,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         found = store.evaluation(c, ctx, eid)
         return found if found is not None else _missing(f"evaluation {eid}")
 
-    @app.get("/api/v1/health", response_model=schemas.Health)
+    @app.get("/api/v1/health", response_model=schemas.Health, **action(permissions.PUBLIC))
     def health():
         return {"status": "ok", "auth": settings.auth}
 
@@ -223,8 +223,8 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     return app
 
 
-# Later stages add their routes here: register(app, auth, conn).
-_ROUTERS = []
+# Route modules of later stages: register(app, auth, conn).
+_ROUTERS = [accounts.register]
 
 
 class BodyLimit:

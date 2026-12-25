@@ -194,3 +194,74 @@ class Feature(BaseModel):
     milestone: str
     status: Literal["built", "in progress", "design"]
     spec: str
+
+
+# -- M2.3 accounts ------------------------------------------------------------------------
+
+Role = Literal["viewer", "author", "maintainer", "admin"]
+
+
+class TenantChoice(BaseModel):
+    tenant_id: str
+    name: str
+    role: Role
+
+
+class UserInfo(BaseModel):
+    user_id: str
+    email: str
+    name: str
+
+
+class Me(BaseModel):
+    """Who the credential belongs to. actions lists what the role allows, so the app can hide
+    controls the server would refuse anyway."""
+    auth: Literal["oidc", "local"]
+    via: Literal["session", "api_key", "local"]
+    user: Optional[UserInfo]
+    service_admin: bool
+    tenant_id: Optional[str]
+    role: Optional[Role]
+    tenants: list[TenantChoice]
+    actions: list[str]
+    csrf_token: Optional[str] = Field(description="send it as X-CSRF-Token on every write")
+
+
+class SwitchTenant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tenant_id: str = Field(max_length=64)
+
+
+class Member(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    role: Role
+    created_at: datetime
+
+
+class MemberRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    role: Role
+
+
+class ApiKey(BaseModel):
+    key_id: str
+    name: str
+    role: Role
+    created_by: str
+    created_at: datetime
+    expires_at: Optional[datetime]
+    revoked_at: Optional[datetime]
+
+
+class ApiKeyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    role: Role
+    expires_in_days: Optional[int] = Field(None, ge=1, le=366)
+
+
+class ApiKeyCreated(ApiKey):
+    key: str = Field(description="shown once; only its hash is stored")

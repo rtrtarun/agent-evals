@@ -23,7 +23,7 @@ from fastapi import Depends, Request
 from starlette.exceptions import HTTPException
 
 from ..scoped import TenantContext
-from . import permissions
+from . import api_keys, oidc, permissions, sessions
 
 LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -40,23 +40,43 @@ class Principal:
     service_admin: bool = False
     csrf: Optional[str] = None      # the token unsafe requests must send, when via a browser
     session: Optional[str] = None   # sha256 of the session token
+    email: Optional[str] = None
+    name: Optional[str] = None
 
 
 class Authenticator:
-    def __init__(self, settings, connect):
+    def __init__(self, settings, connect, http=None):
         self.settings = settings
         self.connect = connect        # the per-request connection dependency
         self.local_csrf = secrets.token_urlsafe(32)
+        self.oidc = oidc.Provider(settings, http) if settings.auth == "oidc" else None
 
     # -- resolving the caller --------------------------------------------------------
 
     def principal(self, request, conn):
         """The caller, or None. Never trusts a tenant named in the body or the URL."""
+        header = request.headers.get("authorization")
+        if header:   # a presented key that fails is refused, not ignored
+            scheme, _, value = header.partition(" ")
+            key = api_keys.lookup(conn, value.strip()) if scheme.lower() == "bearer" else None
+            if key is None:
+                raise HTTPException(401, "unknown, revoked or expired API key",
+                                    headers={"WWW-Authenticate": "Bearer"})
+            return Principal(f"key:{key['key_id']}", "api_key", None, key["tenant_id"],
+                             key["role"])
+        token = request.cookies.get(sessions.cookie_name(self.settings))
+        found = sessions.lookup(conn, token, self.settings) if token else None
+        if found:
+            return Principal(f"user:{found['user_id']}", "session", found["user_id"],
+                             found["active_tenant"], found["role"], found["service_admin"],
+                             csrf=found["csrf_token"], session=found["token_sha256"],
+                             email=found["email"], name=found["name"])
         if self.settings.auth == "local":
             client = request.client.host if request.client else ""
             if client in LOOPBACK:
                 return Principal("local", "local", "local", "local", "admin",
-                                 service_admin=True, csrf=self.local_csrf)
+                                 service_admin=True, csrf=self.local_csrf,
+                                 email="local", name="Local developer")
         return None
 
     # -- route guards ----------------------------------------------------------------
