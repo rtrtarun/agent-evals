@@ -242,7 +242,7 @@ class Service(unittest.TestCase):
                  and not r.path.startswith(("/api/v1/me", "/api/v1/auth", "/api/v1/audit",
                                             "/api/v1/tenants", "/api/v1/members",
                                             "/api/v1/api-keys", "/api/v1/integrations",
-                                            "/api/v1/redaction"))
+                                            "/api/v1/redaction", "/api/v1/drafts"))
                  and "review" not in r.path]
         self.assertGreaterEqual(len(paths), 13)
         writable = {"/api/v1/evaluations"}

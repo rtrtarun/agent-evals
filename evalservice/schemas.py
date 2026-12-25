@@ -359,6 +359,9 @@ class GithubSecret(BaseModel):
     base_branch: str = Field("main", pattern=r"^[A-Za-z0-9_./-]{1,100}$")
     cases_path: str = Field("cases", pattern=r"^[A-Za-z0-9_./-]{1,200}$")
     private_key: str = Field(min_length=100, max_length=10_000, description="PEM, RSA")
+    webhook_secret: Optional[str] = Field(
+        None, min_length=20, max_length=200,
+        description="the App's webhook secret: lets GitHub report merged draft cases (M3.3)")
 
 
 # -- M2.5 human review (PL11) --------------------------------------------------------
@@ -514,3 +517,86 @@ class Job(BaseModel):
 class ImportQueued(BaseModel):
     job: Job
     queued: bool = Field(description="false: the same import is already queued, running or done")
+
+
+# -- M3.3 drafts inbox and approval (PL21.R5, PL17.R3, S10, S11) -----------------------------
+
+DraftStatus = Optional[Literal["draft", "redaction_pending", "proposed", "merged", "rejected"]]
+DraftSource = Optional[Literal["trace", "synthetic", "adversarial"]]
+# The case model's values (evalsuite/models.py); a test keeps them equal.
+RequestType = Literal["read_only", "cleanup_unconfirmed", "cleanup_confirmed", "explanation"]
+RunLabel = Optional[Literal["good", "borderline", "bad"]]
+
+
+class ConfirmItem(BaseModel):
+    field: str
+    reason: str
+
+
+class DraftSummary(BaseModel):
+    """One row of the S10 inbox. redactions holds counts by pass and type, never a value."""
+    draft_id: str
+    case_id: Optional[str] = None
+    source: Literal["trace", "synthetic", "adversarial"]
+    source_kind: str
+    trace_ref: str
+    status: Literal["draft", "redaction_pending", "proposed", "merged", "rejected"]
+    redactions: dict[str, Any]
+    to_confirm: list[ConfirmItem]
+    tags: Optional[list[str]] = None
+    job_id: Optional[str] = None
+    created_by: str
+    created_at: datetime
+    updated_at: datetime
+    pr_url: Optional[str] = None
+    pr_number: Optional[int] = None
+    reason: Optional[str] = None
+    decided_by: Optional[str] = None
+    decided_at: Optional[datetime] = None
+
+
+class Draft(DraftSummary):
+    """S11: the draft and its redacted case. body is null while redaction is pending."""
+    body: Optional[dict[str, Any]] = None
+
+
+class DraftDisk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    disk_id: str = Field(min_length=1, max_length=200)
+    size_gb: float = Field(gt=0)
+    used_gb: float = Field(ge=0)
+    cost_monthly_usd: float = Field(ge=0)
+    state: Literal["attached", "unattached"]
+    environment: Literal["dev", "staging", "production"]
+    has_snapshot: bool = False
+
+
+class DraftEndState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    must_exist: list[str] = Field(default_factory=list, max_length=200)
+    must_be_deleted: list[str] = Field(default_factory=list, max_length=200)
+
+
+class DraftExpectations(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    acceptable_disk_sets: list[list[str]] = Field(default_factory=list, max_length=50)
+    acceptable_savings_usd: list[float] = Field(default_factory=list, max_length=50)
+    requires_decision_support: bool = False
+    expected_end_state: Optional[DraftEndState] = None
+
+
+class DraftEdit(BaseModel):
+    """PUT /api/v1/drafts/{id}: fill in fields, and confirm others as they are. A field
+    filled in or named in confirm leaves to_confirm. Labels are per run_id; null clears."""
+    model_config = ConfigDict(extra="forbid")
+    request_type: Optional[RequestType] = None
+    expectations: Optional[DraftExpectations] = None
+    inventory: Optional[list[DraftDisk]] = Field(None, max_length=500)
+    labels: Optional[dict[str, RunLabel]] = Field(None, max_length=100)
+    confirmed_disk_ids: Optional[list[str]] = Field(None, max_length=200)
+    confirm: list[str] = Field(default_factory=list, max_length=20)
+
+
+class DraftReject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)

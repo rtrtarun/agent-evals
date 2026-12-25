@@ -335,5 +335,57 @@ export const useDeleteTenant = () =>
     ["tenants", "me"],
   );
 
+// S10 drafts inbox and S11 draft review (M3.3, PL21.R5)
+
+export type DraftStatus = Schemas["DraftSummary"]["status"];
+export type DraftSource = Schemas["DraftSummary"]["source"];
+
+export interface DraftFilters {
+  status?: DraftStatus;
+  source?: DraftSource;
+}
+
+export const useDrafts = (filters: DraftFilters) =>
+  useQuery({
+    queryKey: ["drafts", filters],
+    placeholderData: keepPreviousData,
+    queryFn: () => unwrap(client.GET("/api/v1/drafts", { params: { query: filters } })),
+  });
+
+export const useDraft = (draft_id?: string) =>
+  useQuery({
+    queryKey: ["draft", draft_id],
+    enabled: !!draft_id,
+    queryFn: () => unwrap(client.GET("/api/v1/drafts/{draft_id}", { params: { path: { draft_id: draft_id! } } })),
+  });
+
+const DRAFT_QUERIES = ["drafts", "draft", "audit"];
+
+export const useEditDraft = () =>
+  useWrite(
+    ({ draft_id, body }: { draft_id: string; body: Schemas["DraftEdit"] }) =>
+      unwrap(client.PUT("/api/v1/drafts/{draft_id}", { params: { path: { draft_id } }, body })),
+    DRAFT_QUERIES,
+  );
+
+export const useApproveDraft = () =>
+  useWrite(
+    (draft_id: string) => unwrap(client.POST("/api/v1/drafts/{draft_id}/approve", { params: { path: { draft_id } } })),
+    DRAFT_QUERIES,
+  );
+
+export const useRejectDraft = () =>
+  useWrite(
+    ({ draft_id, reason }: { draft_id: string; reason: string }) =>
+      unwrap(client.POST("/api/v1/drafts/{draft_id}/reject", { params: { path: { draft_id } }, body: { reason } })),
+    DRAFT_QUERIES,
+  );
+
+export const useSyncDraft = () =>
+  useWrite(
+    (draft_id: string) => unwrap(client.POST("/api/v1/drafts/{draft_id}/sync", { params: { path: { draft_id } } })),
+    DRAFT_QUERIES,
+  );
+
 /** The export is a file: the browser downloads it from this address with the session cookie. */
 export const exportUrl = (tenant_id: string) => `/api/v1/tenants/${encodeURIComponent(tenant_id)}/export`;

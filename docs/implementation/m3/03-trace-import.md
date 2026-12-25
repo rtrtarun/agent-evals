@@ -1,6 +1,6 @@
 # M3.2 Trace import, all sources (PL21)
 
-**Status: built.** Traces from Langfuse, OTLP JSON files and run exports become redacted draft cases. A Langfuse import is queued by `POST /api/v1/imports` and run by the worker as a `trace_import` job. Files are imported by the operator's command. Drafts are stored, but nothing reads them yet: the inbox, approval and pull request come in M3.3.
+**Status: built.** Traces from Langfuse, OTLP JSON files and run exports become redacted draft cases. A Langfuse import is queued by `POST /api/v1/imports` and run by the worker as a `trace_import` job. Files are imported by the operator's command. The inbox, approval and pull request are M3.3, in [04-drafts.md](04-drafts.md).
 
 | | |
 |---|---|
@@ -140,7 +140,7 @@ The M2 suites now cover the new routes too. PL1.T1: another tenant's job is a 40
 - **Sampling rules (PL21.R7, a should) are partly done.** Low feedback and score ranges work through the score filter. A random share, new tool names and failing online scores (PL22, M4) are not built.
 - **DNS rebinding is not fully closed.** The host is checked when the import starts, and `httpx` resolves it again when it connects, so a host that changes its answer in between could slip through. A pinned-address transport is left for M4.
 - **The fetch runs inside the job's transaction,** which holds a database connection for the whole import. That is fine at one attempt per job. M4's leases will move the fetch out of the transaction.
-- **A trace is mapped as one run.** `trials` is not set. Several traces of the same request are separate drafts; a reviewer merges them into one case in M3.3 if they are trials.
+- **A trace is mapped as one run.** `trials` is not set. Several traces of the same request are separate drafts; if they are trials, a reviewer combines them by hand in the pull request. M3.3 does not merge drafts.
 - **Retention can bring a trace back.** A draft deleted after 90 days is no longer a duplicate, so an import window that covers it again would re-import it. Import windows are usually days, not months.
 - **Inventory records keep only the case model's disk fields.** Other fields in a result, such as tags or owners, are dropped from the inventory but stay in the redacted tool result.
 - **The real-model check of a whole import is in the smoke run, not the Postgres tests.** The Postgres tests use the fake model so they run in seconds. The real model is tested on the shared fixture, without the database.

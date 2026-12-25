@@ -245,6 +245,7 @@ class FakeGitHub:
                                      serialization.NoEncryption()).decode()
         self.files = {}           # path on the base branch: text
         self.refs, self.commits, self.pulls, self.calls = {}, [], [], []
+        self.pull_states = {}     # number: {"state": ..., "merged": ...} for GET pulls/{n}
         self.refuse = None        # a path suffix to answer 422, to test failures
 
     def handler(self, request):
@@ -281,8 +282,14 @@ class FakeGitHub:
                 return httpx.Response(201, json={"content": {"path": name}})
         if rest == "pulls" and method == "POST":
             self.pulls.append(body)
+            number = len(self.pulls)
+            self.pull_states[number] = {"state": "open", "merged": False}
             return httpx.Response(201, json={
-                "html_url": f"https://github.com/o/cases/pull/{len(self.pulls)}"})
+                "number": number, "html_url": f"https://github.com/o/cases/pull/{number}"})
+        if rest.startswith("pulls/") and method == "GET":
+            found = self.pull_states.get(int(rest.removeprefix("pulls/")))
+            if found:
+                return httpx.Response(200, json=found)
         return httpx.Response(404, json={"message": "Not Found"})
 
 
@@ -365,7 +372,8 @@ def sample_request(route):
               "/api/v1/members": {"email": "nobody@example.com", "role": "viewer"},
               "/api/v1/api-keys": {"name": "probe", "role": "viewer"},
               "/api/v1/me/tenant": {"tenant_id": "acme"},
-              "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"}}
+              "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"},
+              "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"}}
     return path, bodies.get(route.path)
 
 
@@ -520,7 +528,10 @@ class Accounts(unittest.TestCase):
         self.assertEqual([(l["status"], l["credential"]) for l in lines],
                          [(401, f"key:{made['key_id']}"), (401, "none"), (403, "session cookie")])
         self.assertEqual(lines[2]["path"], "/api/v1/audit")
-        self.assertNotIn(made["key"].split("_")[-1], "".join(logged.output))
+        # The secret is everything after "evk_<key_id>_"; it can itself contain "_".
+        secret = made["key"].removeprefix(f"evk_{made['key_id']}_")
+        self.assertEqual(len(secret), 43)
+        self.assertNotIn(secret, "".join(logged.output))
 
     def test_pl2_t2_a_revoked_key_stops_on_the_next_request(self):
         client, made = self.team.key(self.admin, "author", "revoked")
@@ -618,16 +629,21 @@ class AuditLog(unittest.TestCase):
     def write_calls(self):
         """A valid call for every write route, in an order that works, and the tenant whose
         chain it writes to."""
-        from cryptography.hazmat.primitives import serialization
-        from cryptography.hazmat.primitives.asymmetric import rsa
-        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
-            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption()).decode()
+        pem = self.team.github.pem    # the fake GitHub checks the App's signature
         newcomer = self.team.sign_in("audit-newcomer", "newcomer@example.com")
         root = self.team.sign_in("audit-root", "audit-root@example.com")
         self.team.owner("UPDATE users SET service_admin = true WHERE user_id = %s",
                         (root.user_id,))
         key = {}
+        from .test_trace_import import seed_drafts
+        drafts = [d["draft_id"] for d in seed_drafts(self.team.database.url, "acme")]
+        fill = {"request_type": "read_only", "expectations": {}, "labels": {"trace": "good"},
+                "confirm": ["inventory"]}
+
+        def merged_then_sync():
+            self.team.github.pull_states[len(self.team.github.pulls)] = {
+                "state": "closed", "merged": True}
+            return admin.post(f"/api/v1/drafts/{drafts[0]}/sync")
 
         def make_key():
             response = self.admin.post("/api/v1/api-keys", json={"name": "a", "role": "viewer"})
@@ -649,8 +665,15 @@ class AuditLog(unittest.TestCase):
                 json={"host": "https://lf.test", "public_key": "pk", "secret_key": "sk"})),
             ("PUT", "/api/v1/integrations/github", "acme", lambda: admin.put(
                 "/api/v1/integrations/github",
-                json={"app_id": "1", "installation_id": "2", "repository": "o/cases",
+                json={"app_id": "11", "installation_id": "22", "repository": "o/cases",
                       "private_key": pem})),
+            ("PUT", "/api/v1/drafts/{draft_id}", "acme",
+             lambda: admin.put(f"/api/v1/drafts/{drafts[0]}", json=fill)),
+            ("POST", "/api/v1/drafts/{draft_id}/approve", "acme",
+             lambda: admin.post(f"/api/v1/drafts/{drafts[0]}/approve")),
+            ("POST", "/api/v1/drafts/{draft_id}/sync", "acme", merged_then_sync),
+            ("POST", "/api/v1/drafts/{draft_id}/reject", "acme", lambda: admin.post(
+                f"/api/v1/drafts/{drafts[1]}/reject", json={"reason": "not a real request"})),
             ("DELETE", "/api/v1/integrations/{name}", "acme",
              lambda: admin.delete("/api/v1/integrations/github")),
             ("POST", "/api/v1/reviews", "acme", lambda: admin.post("/api/v1/reviews", json={
@@ -684,11 +707,12 @@ class AuditLog(unittest.TestCase):
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:11]
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:15]
         self.assertEqual(actions, ["import.queue", "redaction.set", "review.record",
-                                   "integration.remove", "integration.set", "integration.set",
-                                   "api_key.revoke", "api_key.create", "member.remove",
-                                   "member.add", "evaluation.start"])
+                                   "integration.remove", "draft.reject", "draft.merge",
+                                   "draft.approve", "draft.edit", "integration.set",
+                                   "integration.set", "api_key.revoke", "api_key.create",
+                                   "member.remove", "member.add", "evaluation.start"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
@@ -897,10 +921,13 @@ class Tenants(unittest.TestCase):
         self.assertEqual(review.status_code, 201, review.text)
         job = theirs.post("/api/v1/imports", json={"tag": "theirs"})
         self.assertEqual(job.status_code, 202, job.text)
+        from .test_trace_import import seed_drafts
+        draft = seed_drafts(self.team.database.url, "theirs")[0]["draft_id"]
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
                "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
-               "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"]}
+               "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"],
+               "draft_id": draft}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}
@@ -913,7 +940,8 @@ class Tenants(unittest.TestCase):
             params = next((q for k, q in query.items() if path.endswith(k)), {})
             for method in route.methods:
                 with self.subTest(route=f"{method} {route.path}"):
-                    response = ours.request(method, path, params=params)
+                    response = ours.request(method, path, params=params,
+                                            json=sample_request(route)[1])
                     self.assertEqual(response.status_code, 404, response.text)
                     tried.append(f"{method} {route.path}")
         self.assertGreaterEqual(len(tried), 14, tried)

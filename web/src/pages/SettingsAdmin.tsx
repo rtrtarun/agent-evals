@@ -30,7 +30,10 @@ export function Integrations() {
   const github = useSetGithub();
   const langfuse = useSetLangfuse();
   const remove = useRemoveIntegration();
-  const gh = useFields({ app_id: "", installation_id: "", repository: "", base_branch: "main", cases_path: "cases", private_key: "" });
+  const gh = useFields({
+    app_id: "", installation_id: "", repository: "", base_branch: "main", cases_path: "cases", private_key: "",
+    webhook_secret: "",
+  });
   const lf = useFields({ host: "", public_key: "", secret_key: "" });
   return (
     <section aria-labelledby="integrations-heading">
@@ -62,7 +65,7 @@ export function Integrations() {
         aria-label="Set up the GitHub App"
         onSubmit={(event) => {
           event.preventDefault();
-          github.mutate(gh.fields, { onSuccess: gh.reset });
+          github.mutate({ ...gh.fields, webhook_secret: gh.fields.webhook_secret || null }, { onSuccess: gh.reset });
         }}
       >
         <label>
@@ -82,6 +85,10 @@ export function Integrations() {
         </label>
         <label>
           Private key (PEM) <textarea required rows={4} autoComplete="off" spellCheck={false} {...gh.bind("private_key")} />
+        </label>
+        <label>
+          Webhook secret (optional: lets GitHub report merged drafts){" "}
+          <input type="password" minLength={20} maxLength={200} autoComplete="off" {...gh.bind("webhook_secret")} />
         </label>
         <button type="submit" disabled={github.isPending}>
           Save GitHub App

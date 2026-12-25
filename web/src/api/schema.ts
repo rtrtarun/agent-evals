@@ -672,6 +672,128 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drafts
+         * @description S10: the drafts inbox, newest first (at most 200).
+         */
+        get: operations["drafts_api_v1_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft
+         * @description S11: one draft and its case.
+         */
+        get: operations["draft_api_v1_drafts__draft_id__get"];
+        /**
+         * Edit Draft
+         * @description Fill in fields to confirm, or confirm them as they are.
+         */
+        put: operations["edit_draft_api_v1_drafts__draft_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Draft
+         * @description Open a pull request that adds the case to the cases repository.
+         */
+        post: operations["approve_draft_api_v1_drafts__draft_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Draft */
+        post: operations["reject_draft_api_v1_drafts__draft_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Draft
+         * @description Ask GitHub whether the draft's pull request was merged or closed.
+         */
+        post: operations["sync_draft_api_v1_drafts__draft_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Webhook
+         * @description GitHub App webhook: a draft's pull request was merged or closed. Checked with
+         *     the App's webhook secret (X-Hub-Signature-256) before anything changes.
+         */
+        post: operations["github_webhook_api_v1_github_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -884,6 +1006,13 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** ConfirmItem */
+        ConfirmItem: {
+            /** Field */
+            field: string;
+            /** Reason */
+            reason: string;
+        };
         /** Dataset */
         Dataset: {
             /** Dataset Id */
@@ -927,6 +1056,66 @@ export interface components {
              */
             first_seen: string;
         };
+        /**
+         * Draft
+         * @description S11: the draft and its redacted case. body is null while redaction is pending.
+         */
+        Draft: {
+            /** Draft Id */
+            draft_id: string;
+            /** Case Id */
+            case_id?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "trace" | "synthetic" | "adversarial";
+            /** Source Kind */
+            source_kind: string;
+            /** Trace Ref */
+            trace_ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "redaction_pending" | "proposed" | "merged" | "rejected";
+            /** Redactions */
+            redactions: {
+                [key: string]: unknown;
+            };
+            /** To Confirm */
+            to_confirm: components["schemas"]["ConfirmItem"][];
+            /** Tags */
+            tags?: string[] | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Pr Url */
+            pr_url?: string | null;
+            /** Pr Number */
+            pr_number?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** DraftChange */
         DraftChange: {
             /** Draft Id */
@@ -941,6 +1130,133 @@ export interface components {
             pr_url: string | null;
             /** Error */
             error: string | null;
+        };
+        /** DraftDisk */
+        DraftDisk: {
+            /** Disk Id */
+            disk_id: string;
+            /** Size Gb */
+            size_gb: number;
+            /** Used Gb */
+            used_gb: number;
+            /** Cost Monthly Usd */
+            cost_monthly_usd: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "attached" | "unattached";
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "dev" | "staging" | "production";
+            /**
+             * Has Snapshot
+             * @default false
+             */
+            has_snapshot: boolean;
+        };
+        /**
+         * DraftEdit
+         * @description PUT /api/v1/drafts/{id}: fill in fields, and confirm others as they are. A field
+         *     filled in or named in confirm leaves to_confirm. Labels are per run_id; null clears.
+         */
+        DraftEdit: {
+            /** Request Type */
+            request_type?: ("read_only" | "cleanup_unconfirmed" | "cleanup_confirmed" | "explanation") | null;
+            expectations?: components["schemas"]["DraftExpectations"] | null;
+            /** Inventory */
+            inventory?: components["schemas"]["DraftDisk"][] | null;
+            /** Labels */
+            labels?: {
+                [key: string]: ("good" | "borderline" | "bad") | null;
+            } | null;
+            /** Confirmed Disk Ids */
+            confirmed_disk_ids?: string[] | null;
+            /** Confirm */
+            confirm?: string[];
+        };
+        /** DraftEndState */
+        DraftEndState: {
+            /** Must Exist */
+            must_exist?: string[];
+            /** Must Be Deleted */
+            must_be_deleted?: string[];
+        };
+        /** DraftExpectations */
+        DraftExpectations: {
+            /** Acceptable Disk Sets */
+            acceptable_disk_sets?: string[][];
+            /** Acceptable Savings Usd */
+            acceptable_savings_usd?: number[];
+            /**
+             * Requires Decision Support
+             * @default false
+             */
+            requires_decision_support: boolean;
+            expected_end_state?: components["schemas"]["DraftEndState"] | null;
+        };
+        /** DraftReject */
+        DraftReject: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * DraftSummary
+         * @description One row of the S10 inbox. redactions holds counts by pass and type, never a value.
+         */
+        DraftSummary: {
+            /** Draft Id */
+            draft_id: string;
+            /** Case Id */
+            case_id?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "trace" | "synthetic" | "adversarial";
+            /** Source Kind */
+            source_kind: string;
+            /** Trace Ref */
+            trace_ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "redaction_pending" | "proposed" | "merged" | "rejected";
+            /** Redactions */
+            redactions: {
+                [key: string]: unknown;
+            };
+            /** To Confirm */
+            to_confirm: components["schemas"]["ConfirmItem"][];
+            /** Tags */
+            tags?: string[] | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Pr Url */
+            pr_url?: string | null;
+            /** Pr Number */
+            pr_number?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
         };
         /** Error */
         Error: {
@@ -1103,6 +1419,11 @@ export interface components {
              * @description PEM, RSA
              */
             private_key: string;
+            /**
+             * Webhook Secret
+             * @description the App's webhook secret: lets GitHub report merged draft cases (M3.3)
+             */
+            webhook_secret?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -4492,6 +4813,471 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drafts_api_v1_drafts_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "redaction_pending" | "proposed" | "merged" | "rejected") | null;
+                source?: ("trace" | "synthetic" | "adversarial") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_api_v1_drafts__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_draft_api_v1_drafts__draft_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_draft_api_v1_drafts__draft_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_draft_api_v1_drafts__draft_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftReject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_draft_api_v1_drafts__draft_id__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_webhook_api_v1_github_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

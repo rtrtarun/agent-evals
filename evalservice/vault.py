@@ -22,7 +22,7 @@ KINDS = {
     "langfuse": {"summary": ("host", "public_key"), "secret": ("secret_key",)},
     "github": {"summary": ("app_id", "installation_id", "repository", "base_branch",
                            "cases_path"),
-               "secret": ("private_key",)},
+               "secret": ("private_key", "webhook_secret")},
 }
 
 

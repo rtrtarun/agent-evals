@@ -95,6 +95,8 @@ docker compose --env-file vm.env run --rm tools python -m evalservice grant-serv
 
 That person creates tenants and their first admins under Settings. Tenant admins then add members, keys and the GitHub App.
 
+**Merged drafts (M3.3, optional).** Approving a draft opens a pull request in the cases repository. For GitHub to report the merge, give the GitHub App a webhook secret of 20 or more characters, subscribe it to pull request events, and set its webhook address to `https://EVALS_DOMAIN/api/v1/github/webhook`. Enter the same secret in the integration form under Settings. Without a webhook, an author presses "Check the pull request" on the draft instead.
+
 ## Day to day
 
 | Task | Command (from `deploy/vm`) |

@@ -49,6 +49,10 @@ thead th { background: var(--panel); }
 .verdict-borderline, .status-partial, .state-in-progress { color: var(--borderline); }
 .verdict-fail, .status-fail, .mismatch { color: var(--fail); }
 .status-not_applicable, .state-design { color: var(--muted); font-weight: 400; }
+/* Draft status: text says the status; colour only repeats it. */
+.draft-merged { color: var(--pass); }
+.draft-proposed, .draft-redaction_pending { color: var(--borderline); }
+.draft-rejected { color: var(--muted); }
 .severity { border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 0.85em; }
 .judge { color: var(--muted); font-style: italic; }
 .warning { color: var(--borderline); font-weight: 600; }

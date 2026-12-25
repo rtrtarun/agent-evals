@@ -48,6 +48,18 @@ def distinct():
     return [replace(x, trace_id=f"{kind}-{x.trace_id}") for kind, x in every_source()]
 
 
+def seed_drafts(url, tenant):
+    """Import the one-trace fixtures into a tenant as four drafts (the fake model), and
+    return them as {draft_id, case_id, trace_ref}, in trace_ref order."""
+    from evalservice import db, scoped
+    from evalservice.imports import import_records
+    with db.connect(url) as conn:
+        ctx = scoped.cli(tenant)
+        import_records(conn, ctx, "otlp", distinct(), load_model=fake_model)
+        return scoped.rows(conn, ctx, "SELECT draft_id, body->>'case_id' AS case_id, trace_ref "
+                           "FROM draft_cases WHERE tenant_id = %s ORDER BY trace_ref", (tenant,))
+
+
 def strings(value):
     """Every string in a nested value, keys included."""
     if isinstance(value, str):
@@ -514,7 +526,10 @@ class Storage(Database):
             "'draft_cases'")}
         self.assertEqual(columns, {"tenant_id", "draft_id", "source", "source_kind", "trace_ref",
                                    "status", "body", "redactions", "to_confirm", "job_id",
-                                   "created_by", "created_at", "updated_at"})
+                                   "created_by", "created_at", "updated_at",
+                                   # M3.3 review columns
+                                   "pr_url", "pr_number", "reason", "decided_by",
+                                   "decided_at"})
 
     def test_pl19_t6_held_without_the_model_then_completed(self):
         from evalservice.imports import import_records
@@ -574,12 +589,13 @@ class Storage(Database):
         self.assertEqual(len(self.owner("SELECT 1 FROM draft_cases")), 3)
 
     def test_pl21_t2_drafts_are_never_graded(self):
-        """Structural: only imports.py and the tenant lists name draft_cases, and evalsuite
-        never does. An evaluation grades the cases in its request and nothing else."""
+        """Structural: only imports.py, drafts.py (the inbox, M3.3) and the tenant lists
+        name draft_cases, and evalsuite never does. An evaluation grades the cases in its
+        request and nothing else."""
         users = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "evalservice").rglob("*.py")
                        if "draft_cases" in p.read_text(encoding="utf-8"))
-        self.assertEqual(users, ["evalservice/imports.py", "evalservice/retention.py",
-                                 "evalservice/tenants.py"])
+        self.assertEqual(users, ["evalservice/drafts.py", "evalservice/imports.py",
+                                 "evalservice/retention.py", "evalservice/tenants.py"])
         self.assertEqual([p for p in (ROOT / "evalsuite").rglob("*.py")
                           if "draft" in p.read_text(encoding="utf-8").lower()
                           and "draft_cases" in p.read_text(encoding="utf-8")], [])
