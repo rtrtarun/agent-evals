@@ -241,11 +241,11 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
     });
     renderAt("/settings");
     const model = await screen.findByRole("form", { name: "Set up the model" });
-    expect(within(model).getByRole("textbox", { name: "Model" })).toHaveValue("claude-opus-5-6");
+    expect(within(model).getByRole("textbox", { name: "Model" })).toHaveValue("");
     await userEvent.type(within(model).getByLabelText("API key"), "sk-test-0123456789abcdef");
     await userEvent.click(within(model).getByRole("button", { name: "Save model" }));
     await waitFor(() =>
-      expect(sent.model).toEqual({ provider: "anthropic", model: "claude-opus-5-6", api_key: "sk-test-0123456789abcdef" }),
+      expect(sent.model).toEqual({ provider: "anthropic", model: null, api_key: "sk-test-0123456789abcdef" }),
     );
     const github = screen.getByRole("form", { name: "Set up the GitHub App" });
     const fields: [string, string][] = [["App id", "11"], ["Installation id", "22"], ["Repository (owner/name)", "o/cases"]];

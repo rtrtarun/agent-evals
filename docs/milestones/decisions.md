@@ -70,7 +70,7 @@
 
 - `tags` on a case: a list of strings, for example `["adversarial", "inventory_injection"]` (PL29).
 - `source` on a case: where it came from, `trace`, `synthetic` or `adversarial` (PL21, PL17).
-- `versions.json` in a case set: each version name mapped to `{prompt_version, model}` (PL16).
+- `versions.json` in a case set: each version name mapped to `{prompt_version, model}` (PL16). It is the only source of a run's prompt and model: runs get no fields for them, and PL16.R3 warns across stored evaluations instead (owner decision at the M3 close-out, 2026-12-25).
 
 **`split` (M1):**
 

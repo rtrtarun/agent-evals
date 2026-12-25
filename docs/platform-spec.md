@@ -547,14 +547,14 @@ sequenceDiagram
 |---|---|
 | PL16.R1 | Must let a version name map to a prompt version and a model id, either declared in the case set or read from Langfuse prompt management. |
 | PL16.R2 | Must show that mapping on every run and comparison. |
-| PL16.R3 | Should warn when two runs with the same version name used different prompts or models. |
+| PL16.R3 | Should warn when stored evaluations map the same version name to different prompts or models (`GET /versions/{name}/prompt`, shown on S3). `versions.json` is the only source: runs carry no prompt or model fields (owner decision, 2026-12-25). |
 
 **Screens.** S3 Run detail (version panel) and S4 Compare (header).
 
 **Acceptance tests**
 
 - PL16.T1: Each run result in the sample shows a prompt version and a model for its version.
-- PL16.T2: A mismatch within one version name produces a warning.
+- PL16.T2: Two stored evaluations that map one version name to different prompts or models produce a warning.
 
 ---
 

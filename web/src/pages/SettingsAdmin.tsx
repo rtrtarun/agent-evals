@@ -37,7 +37,7 @@ export function Integrations() {
   });
   const lf = useFields({ host: "", public_key: "", secret_key: "" });
   const setModel = useSetModel();
-  const md = useFields({ model: "claude-opus-5-6", api_key: "" });
+  const md = useFields({ model: "", api_key: "" });
   return (
     <section aria-labelledby="integrations-heading">
       <h2 id="integrations-heading">Integrations</h2>
@@ -123,22 +123,25 @@ export function Integrations() {
       </form>
       <h3>Model, for synthetic drafts</h3>
       <p className="muted">
-        Generated drafts send the brief and up to three non-holdout cases to this provider. Claude Opus 5.6 needs an
-        organization with 30-day data retention.
+        Generated drafts send the brief and up to three non-holdout cases to this provider. Leave the model empty for
+        the service default, Claude Sonnet 5.6. Claude Opus 5.6 needs an organization with 30-day data retention.
       </p>
       <form
         className="stack"
         aria-label="Set up the model"
         onSubmit={(event) => {
           event.preventDefault();
-          setModel.mutate({ provider: "anthropic", ...md.fields }, { onSuccess: md.reset });
+          setModel.mutate(
+            { provider: "anthropic", model: md.fields.model || null, api_key: md.fields.api_key },
+            { onSuccess: md.reset },
+          );
         }}
       >
         <label>
           Provider <input value="anthropic" readOnly />
         </label>
         <label>
-          Model <input required {...md.bind("model")} />
+          Model <input placeholder="service default: claude-sonnet-5-6" {...md.bind("model")} />
         </label>
         <label>
           API key <input type="password" required minLength={20} autoComplete="off" {...md.bind("api_key")} />

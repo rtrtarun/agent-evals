@@ -48,7 +48,7 @@ All seven stages are built on branch `feat/m3-data-loop` (pull request #8). Merg
 **Left for later, by decision or by plan:**
 
 - PL19 stays "in progress": automatic retries of held imports (PL21.R8) come with M4's job queue.
-- Synthetic drafts use Anthropic models only; OpenAI and Ollama need their own structured-output calls.
-- The deployment image does not install `anthropic`, so synthetic drafts need it added on the worker. That is a dependency decision for the owner.
-- Langfuse prompt management is not read for the version map (PL16.R1 allows either source).
-- Prompt and model fields on each run, to compare inside one evaluation (PL16.R3 as written), would extend the case schema beyond D3 and need the owner.
+- Synthetic drafts use Anthropic models only; OpenAI and Ollama are deferred to M4, with Ollama limited to one operator-configured endpoint (owner decision).
+- Langfuse prompt management is not read for the version map; deferred to the M4 backlog (owner decision).
+
+**Owner decisions at the close-out (2026-12-25):** the service image installs `anthropic`; the default generation model is `claude-sonnet-5-6` (`EVALS_SYNTH_MODEL`); runs get no prompt or model fields, and PL16.R3 now describes the cross-evaluation warning; CI runs `pip-audit` on every requirement file.

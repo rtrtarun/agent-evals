@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 349 tests (156 skip without the optional packages and a test database)
+python -m unittest                  # 351 tests (157 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -93,6 +93,8 @@ cd web && npm ci && npm run build && cd ..      # the UI; needs Node 24
 python -m evalservice ingest reports            # needs EVALS_DATABASE_URL
 python -m evalservice serve                     # UI and API on 127.0.0.1:8001
 ```
+
+On Windows, run `npm test` from a path with an upper-case drive letter (`C:\...`, not `c:\...`). From a lower-case one, vitest loads twice and every test fails with "failed to find the current suite".
 
 The UI has an overview, filtered run lists, each run with every check, version comparison with "find where it broke", check statistics, datasets and platform status. It only shows what the API returns, and recorded responses are always shown as text. See [08-service-store.md](docs/implementation/m1/08-service-store.md) and [09-react-ui.md](docs/implementation/m1/09-react-ui.md).
 

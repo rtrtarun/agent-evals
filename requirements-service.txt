@@ -7,6 +7,8 @@ httpx==0.29.0          # the identity provider and GitHub calls (M2), and FastAP
 authlib==1.10.0        # OIDC sign-in: PKCE (M2.3)
 joserfc==1.8.0         # ID token signatures and claims; Authlib's JOSE library (M2.3)
 cryptography==51.0.1   # Fernet for tenant secrets (M2.2); also used by joserfc
+anthropic==2.25.0      # synthetic drafts (M3.4): imported only inside a synthetic_drafts
+                       # job, after a tenant's model key is found; grading never loads it
 # M3.1 redaction, pass 2 (PL19.R6, owner decision 2026-12-25): a local named-entity model.
 # The model wheel is pinned by sha256, computed from the official release download; it is
 # never fetched at run time (evalservice/traces/model.py refuses a missing model).

@@ -1726,9 +1726,9 @@ export interface components {
             provider: "anthropic";
             /**
              * Model
-             * @default claude-opus-5-6
+             * @description a Claude model id, such as claude-opus-5-6; null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6)
              */
-            model: string;
+            model?: string | null;
             /** Api Key */
             api_key: string;
         };

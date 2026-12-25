@@ -40,7 +40,7 @@ flowchart LR
 
 - **A `run_results` column for the prompt and model.** Rejected: the manifest already holds what produced an evaluation, and it is stored whole. No migration was needed.
 - **Put the map in `report.json`.** Rejected: the report is what was graded, and the manifest is what produced it (PL4). Keeping the report unchanged keeps every stored report comparable.
-- **Fields on each run.** Not built: it is a case schema change beyond D3 (extended), so it needs the owner. See the limits below.
+- **Fields on each run.** Rejected by the owner at the M3 close-out: it would widen the case schema beyond D3 (extended).
 
 ## Verification
 
@@ -63,6 +63,6 @@ flowchart LR
 
 ## Differences from the plan, and limits
 
-- **Langfuse prompt management is not read.** PL16.R1 allows the map to be declared in the case set or read from Langfuse; only the first is built.
-- **Conflicts are found across evaluations, not within one.** The plan's R3 compares "trace metadata" of runs under one name. Runs carry no prompt or model fields, and one `versions.json` maps each name once, so a conflict inside one evaluation cannot happen. Comparing stored evaluations catches the case that matters: the same name used for two prompts or models over time.
+- **Langfuse prompt management is not read.** PL16.R1 allows the map to be declared in the case set or read from Langfuse; only the first is built. The owner deferred Langfuse to the M4 backlog.
+- **Conflicts are found across evaluations.** The plan's first wording of R3 compared "trace metadata" of runs under one name. Runs carry no prompt or model fields, and the owner decided they should not: `versions.json` is the only source. PL16.R3 and T2 now say so. Comparing stored evaluations catches the case that matters: the same name used for two prompts or models over time.
 - **The sample map is illustrative.** The sample runs are hand-written, so `examples` maps to `hand-written`, and `v1` and `v2` name a made-up prompt and model.

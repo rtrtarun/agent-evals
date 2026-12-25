@@ -42,17 +42,17 @@ flowchart LR
 
 ### The model call
 
-`AnthropicModel.generate` uses the official SDK, pinned in `requirements-judge.txt` as `anthropic==2.25.0`. It is imported only when a job runs.
+`AnthropicModel.generate` uses the official SDK, pinned in `requirements-service.txt` (and `requirements-judge.txt`) as `anthropic==2.25.0`. It is imported only inside a job, after the tenant's model key is found, so the service and grading never load it; a test checks that in a fresh process.
 
 | Setting | Value | Why |
 |---|---|---|
-| Model | the tenant's, default `claude-opus-5-6` | The current default model. It needs an organization with 30-day data retention |
+| Model | the tenant's; if it names none, the service's `EVALS_SYNTH_MODEL`, default `claude-sonnet-5-6` | Half the price of Claude Opus 5.6, faster, and no 30-day data retention requirement. A tenant can opt into `claude-opus-5-6`, which needs an organization with 30-day retention |
 | `max_tokens` | 16,000 | Room for ten cases and the model's thinking. A reply cut off at the limit fails the job |
 | `output_config` | `{"effort": "medium", "format": {"type": "json_schema", "schema": SCHEMA}}` | Medium is the model's default, set on purpose. The schema keeps the reply parseable |
 | `betas`, `fallbacks` | `["server-side-fallback-2026-07-01"]`, `"default"` | If the model declines, the API retries on a fallback model in the same call |
 | Timeout | 600 s, 2 retries (the SDK's default) | A long reply is normal |
 
-Anything but `stop_reason: end_turn` is an error: a refusal, a cut-off reply or a schema failure. No error message quotes the reply or the provider's message; a status error says only `the model provider answered 401`. A test sends a request through the real SDK to a mock transport and checks the body it sends.
+Anything but `stop_reason: end_turn` is an error, each with its own message: `refusal` (the model declined, after the fallback model too), `schema_enforcement_failed` (the reply did not fit the schema; queue again) and `max_tokens` (cut off; ask for fewer drafts). A reply that is not a JSON object is an error too, never a crash. No error message quotes the reply or the provider's message; a status error says only `the model provider answered 401`. A test sends a request through the real SDK to a mock transport and checks the body it sends.
 
 ### Migration 0014
 
@@ -86,12 +86,11 @@ Anything but `stop_reason: end_turn` is an error: a refusal, a cut-off reply or 
 
 - Admins can set a **Model** integration under Settings (Anthropic, a model id and an API key).
 - Maintainers see **Generate drafts** on the Drafts screen. The status of the generation shows under the form.
-- The worker needs `anthropic` installed (`pip install -r requirements-judge.txt`) for a generation to run; without it, the job fails and says so.
+- The service image installs `anthropic` (owner decision at the M3 close-out). Without a tenant model key, nothing calls it.
 
 ## Differences from the plan, and limits
 
-- **Anthropic only.** The plan reuses the judge's providers, which also include OpenAI and Ollama. Those need their own structured-output calls, and Ollama a private host past the SSRF guard. A generation with another provider is refused.
-- **The deployment image does not include the SDK.** `deploy/vm` installs `requirements-service.txt` only. Adding `anthropic` there is a dependency decision for the owner.
+- **Anthropic only.** OpenAI and Ollama are deferred to M4 (owner decision). Ollama will call only an endpoint the operator configures, never a private host a tenant supplies. A generation with another provider is refused.
 - **Cost is recorded as tokens**, not dollars. Prices change, and a price table in the code would go stale.
 - **Data leaves the service.** A generation sends the brief and up to three non-holdout cases to the provider. Those cases are already in the tenant's repository; no trace text is sent.
 - **Variants of adversarial templates** came with M3.5 (PL29.R5): the brief's optional `attack`. See [06-adversarial.md](06-adversarial.md).

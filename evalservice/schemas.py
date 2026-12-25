@@ -650,7 +650,9 @@ class ModelSecret(BaseModel):
     """The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."""
     model_config = ConfigDict(extra="forbid")
     provider: Literal["anthropic"]
-    model: str = Field("claude-opus-5-6", pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$")
+    model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$", description=(
+        "a Claude model id, such as claude-opus-5-6; null means the service default "
+        "(EVALS_SYNTH_MODEL, claude-sonnet-5-6)"))
     api_key: str = Field(min_length=20, max_length=300)
 
 

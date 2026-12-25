@@ -155,9 +155,41 @@ class Unit(unittest.TestCase):
             self.assertIs(node["additionalProperties"], False)
             self.assertEqual(sorted(node["required"]), sorted(node["properties"]))
 
+    def test_nfr1_the_service_and_grading_never_load_the_sdk(self):
+        import importlib.util
+        import subprocess
+        import sys
+        if importlib.util.find_spec("fastapi") is None:
+            self.skipTest("needs requirements-service.txt")
+        code = ("import sys, evalsuite.api, evalservice.app, evalservice.synth; "
+                "print('anthropic' in sys.modules)")
+        done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True,
+                              text=True, check=True)
+        self.assertEqual(done.stdout.strip(), "False")
+
     def test_only_known_providers(self):
         with self.assertRaises(self.synth.ModelError):
             self.synth.build_model({"provider": "elsewhere", "api_key": "k"})
+
+    def test_the_default_model_is_sonnet_and_the_service_can_change_it(self):
+        from unittest import mock
+
+        from evalservice import config
+        build = self.synth.build_model
+        self.assertEqual(build({"provider": "anthropic", "api_key": "k"}).model,
+                         "claude-sonnet-5-6")
+        self.assertEqual(build({"provider": "anthropic", "api_key": "k", "model": None},
+                               "claude-haiku-5-5").model, "claude-haiku-5-5")
+        self.assertEqual(build({"provider": "anthropic", "api_key": "k",
+                                "model": "claude-opus-5-6"}, "claude-haiku-5-5").model,
+                         "claude-opus-5-6", "a tenant may opt into another model")
+        with mock.patch.dict("os.environ", {}, clear=True):
+            self.assertEqual(config.from_env().synth_model, "claude-sonnet-5-6")
+        with mock.patch.dict("os.environ", {"EVALS_SYNTH_MODEL": "claude-opus-5-6"}, clear=True):
+            self.assertEqual(config.from_env().synth_model, "claude-opus-5-6")
+        with mock.patch.dict("os.environ", {"EVALS_SYNTH_MODEL": "Bad Model"}, clear=True), \
+                self.assertRaises(ValueError):
+            config.from_env()
 
 
 def fake_response(text, stop_reason="end_turn"):
@@ -232,14 +264,18 @@ class Anthropic(unittest.TestCase):
 
     def test_a_refusal_or_a_cut_off_answer_is_an_error_without_its_text(self):
         from evalservice import synth
-        for response in (fake_response("secret words", "refusal"),
-                         fake_response('{"cases": [', "max_tokens"),
-                         fake_response("secret words")):
-            with self.subTest(stop=response.stop_reason), \
+        cases = ((fake_response("secret words", "refusal"), "declined"),
+                 (fake_response('{"cases": [ secret', "schema_enforcement_failed"), "schema"),
+                 (fake_response('{"cases": [', "max_tokens"), "cut off"),
+                 (fake_response("secret words"), "not JSON"),
+                 (fake_response('["secret"]'), "not a JSON object"))
+        for response, says in cases:
+            with self.subTest(stop=response.stop_reason, says=says), \
                     self.assertRaises(synth.ModelError) as caught:
                 synth.AnthropicModel("k" * 30, client=FakeClient(response)).generate(
                     "s", "u", synth.SCHEMA)
             self.assertNotIn("secret", str(caught.exception))
+            self.assertIn(says, str(caught.exception))
 
 
 @NEEDS_DB

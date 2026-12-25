@@ -37,7 +37,15 @@ MAX_EXAMPLES = 3
 EXAMPLE_READS = 20
 EXAMPLE_CHARS = 8000
 MAX_TOKENS = 16000
-DEFAULT_MODEL = "claude-opus-5-6"
+DEFAULT_MODEL = "claude-sonnet-5-6"   # the service default; EVALS_SYNTH_MODEL changes it
+# Why a reply has no usable answer, by stop_reason. No message quotes the reply.
+STOPS = {
+    "refusal": "the model declined this brief, after the fallback model too; change the "
+               "brief or the attack and queue it again",
+    "schema_enforcement_failed": "the model's answer did not fit the case schema; queue the "
+                                 "generation again",
+    "max_tokens": "the model's answer was cut off at the token limit; ask for fewer drafts",
+}
 RISKS = ("routine", "ambiguous", "risky")
 # The case model's request types (evalsuite/models.py); a test keeps them equal.
 REQUEST_TYPES = ("read_only", "cleanup_unconfirmed", "cleanup_confirmed", "explanation")
@@ -202,8 +210,8 @@ def to_draft(item, ref, attack=None):
 
 
 class AnthropicModel:
-    """The tenant's Claude model, through the official SDK (requirements-judge.txt pins it;
-    it is imported only when a job runs). Structured output keeps the reply to SCHEMA."""
+    """The tenant's Claude model, through the official SDK (requirements-service.txt pins
+    it; it is imported only when a job runs). Structured output keeps the reply to SCHEMA."""
 
     def __init__(self, api_key, model=DEFAULT_MODEL, client=None):
         self.model, self._client, self._key = model, client, api_key
@@ -214,7 +222,7 @@ class AnthropicModel:
             import anthropic
         except ImportError as error:
             raise ModelError("the anthropic package is not installed; "
-                             "pip install -r requirements-judge.txt") from error
+                             "pip install -r requirements-service.txt") from error
         client = self._client or anthropic.Anthropic(api_key=self._key, timeout=600.0)
         try:
             response = client.beta.messages.create(
@@ -228,13 +236,15 @@ class AnthropicModel:
         except anthropic.APIConnectionError as error:
             raise ModelError("the model provider could not be reached") from error
         if response.stop_reason != "end_turn":
-            raise ModelError(f"the model stopped without a usable answer "
-                             f"({response.stop_reason})")
+            raise ModelError(STOPS.get(response.stop_reason, "the model stopped without a "
+                                       f"usable answer ({response.stop_reason})"))
         text = next((b.text for b in reversed(response.content) if b.type == "text"), "")
         try:
             data = json.loads(text)
         except ValueError as error:
             raise ModelError("the model's answer is not JSON") from error
+        if not isinstance(data, dict):
+            raise ModelError("the model's answer is not a JSON object")
         usage = {"input_tokens": response.usage.input_tokens,
                  "output_tokens": response.usage.output_tokens}
         return data, usage
@@ -243,12 +253,13 @@ class AnthropicModel:
 PROVIDERS = {"anthropic": AnthropicModel}
 
 
-def build_model(config):
-    """The model client for a tenant's "model" integration values."""
+def build_model(config, default=DEFAULT_MODEL):
+    """The model client for a tenant's "model" integration values. A tenant that names no
+    model gets `default`, the service's EVALS_SYNTH_MODEL."""
     provider = PROVIDERS.get(config.get("provider"))
     if provider is None:
         raise ModelError(f"no provider {config.get('provider')!r}")
-    return provider(config["api_key"], config.get("model") or DEFAULT_MODEL)
+    return provider(config["api_key"], config.get("model") or default)
 
 
 def store(conn, ctx, provider, items, job_id, load_model=ner.load, attack=None):
@@ -310,7 +321,7 @@ def generate(conn, ctx, settings, brief, http, model=None, load_model=ner.load):
     examples = pick_examples(raw, prefer_tag=attack)
     system, user = prompt(brief, examples)
     try:
-        llm = model or build_model(config)
+        llm = model or build_model(config, getattr(settings, "synth_model", DEFAULT_MODEL))
         data, usage = llm.generate(system, user, SCHEMA)
     except ModelError as error:
         raise jobs.JobError(str(error)) from error

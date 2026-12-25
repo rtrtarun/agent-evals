@@ -195,10 +195,10 @@ trace text -> pass 1: patterns (always) -> pass 2: named-entity model (adds only
 
 1. An optional `versions.json` in a case set maps each version name to `{prompt_version, model}`. When Langfuse prompt management is connected, the mapping may be read from there instead (PL16.R1).
 2. Each run result stores the mapping it was graded with. S3 shows it in the version panel, and S4 in the header (PL16.R2).
-3. A warning appears when two runs under one version name carry different prompts or models in their trace metadata (PL16.R3).
+3. A warning appears when stored evaluations map one version name to different prompts or models (PL16.R3). Runs carry no prompt or model fields; `versions.json` is the only source (owner decision, 2026-12-25).
 4. `GET /versions/{name}/prompt` returns the mapping.
 
-**Tests:** PL16.T1, the samples with a `versions.json` show a prompt and model per run. PL16.T2, a fixture with a mismatch warns.
+**Tests:** PL16.T1, the samples with a `versions.json` show a prompt and model per run. PL16.T2, two stored evaluations that map one name differently warn.
 
 ---
 

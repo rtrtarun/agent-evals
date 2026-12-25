@@ -97,7 +97,7 @@ That person creates tenants and their first admins under Settings. Tenant admins
 
 **Merged drafts (M3.3, optional).** Approving a draft opens a pull request in the cases repository. For GitHub to report the merge, give the GitHub App a webhook secret of 20 or more characters, subscribe it to pull request events, and set its webhook address to `https://EVALS_DOMAIN/api/v1/github/webhook`. Enter the same secret in the integration form under Settings. Without a webhook, an author presses "Check the pull request" on the draft instead.
 
-**Synthetic drafts (M3.4).** The image does not include a model provider's package, so a "Generate drafts" job fails with a message saying so. To use it, add `anthropic` from `requirements-judge.txt` to the worker's image, and set the model under Settings.
+**Synthetic drafts (M3.4).** The image includes the `anthropic` package. Nothing calls a provider until an admin sets the model integration under Settings. A tenant that names no model gets `EVALS_SYNTH_MODEL` (default `claude-sonnet-5-6`); set it in `vm.env` to change the default.
 
 ## Day to day
 
