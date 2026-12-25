@@ -209,5 +209,13 @@ def check_cases(cases, where):
     return cases
 
 
+REGISTRY_FILE = "versions.json"   # PL16: the folder's version map (registry.py), not a case
+
+
+def case_files(directory):
+    """The case files in a folder: every *.json except the version map."""
+    return [p for p in sorted(Path(directory).glob("*.json")) if p.name != REGISTRY_FILE]
+
+
 def load_cases(directory):
-    return check_cases([load_case(p) for p in sorted(Path(directory).glob("*.json"))], directory)
+    return check_cases([load_case(p) for p in case_files(directory)], directory)

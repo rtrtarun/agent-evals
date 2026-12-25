@@ -21,6 +21,19 @@ class Health(BaseModel):
     auth: Literal["oidc", "local"]
 
 
+class VersionEntry(BaseModel):
+    """PL16: the prompt version and model behind one version name (versions.json)."""
+    model_config = ConfigDict(extra="forbid")
+    prompt_version: str = Field(min_length=1, max_length=200)
+    model: str = Field(min_length=1, max_length=200)
+
+
+class ComparedVersions(BaseModel):
+    """PL16.R2: the entries of the two versions compared; null where a side has none."""
+    base: Optional[VersionEntry] = None
+    new: Optional[VersionEntry] = None
+
+
 class EvaluationRequest(BaseModel):
     """POST /api/v1/evaluations (M2.1). Case objects as in cases/*.json, with the inventory
     inline: the service reads no files."""
@@ -29,6 +42,9 @@ class EvaluationRequest(BaseModel):
     dataset_id: str = Field("cases", pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
     version: Optional[str] = Field(None, max_length=100,
                                    description="grade only this version, as --version")
+    versions: Optional[dict[str, VersionEntry]] = Field(
+        None, max_length=200, description="PL16: the case set's versions.json; it goes into "
+        "the manifest and never changes a verdict")
 
 
 class EvaluationStarted(BaseModel):
@@ -126,6 +142,9 @@ class RunDetail(BaseModel):
     checks: list[CheckResult]
     judge: Optional[dict[str, Any]] = Field(None, description="advisory; never feeds a verdict")
     manifest: dict[str, Any]
+    version_map: Optional[VersionEntry] = Field(
+        None, description="PL16.R2: the prompt and model of this run's version, from the "
+        "manifest; null when the case set has no entry for it")
 
 
 class CheckStat(BaseModel):
@@ -153,6 +172,26 @@ class Comparison(BaseModel):
     against: Optional[str] = Field(None, description="evaluation the base version came from")
     changed_checks: list[str] = Field(description="checks whose code differs between the two "
                                                   "evaluations; empty within one evaluation")
+    versions: Optional[ComparedVersions] = Field(
+        None, description="PL16.R2: the prompt and model of base and new; null when neither "
+        "evaluation has a version map")
+
+
+class VersionConflict(BaseModel):
+    evaluation_id: str
+    prompt_version: str
+    model: str
+
+
+class VersionPrompt(BaseModel):
+    """GET /api/v1/versions/{name}/prompt (PL16)."""
+    version: str
+    prompt_version: str
+    model: str
+    evaluation_id: str = Field(description="the evaluation the entry comes from")
+    conflicts: list[VersionConflict] = Field(
+        description="PL16.R3: other stored evaluations that map this version name to a "
+        "different prompt or model, newest first; empty when they all agree")
 
 
 class Step(BaseModel):

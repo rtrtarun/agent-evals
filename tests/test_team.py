@@ -9,6 +9,7 @@ import unittest
 from pathlib import Path
 
 from evalsuite import api
+from evalsuite.models import case_files
 
 from .helpers import ROOT
 from .test_service import NEEDS_DB, TempDatabase, local_client
@@ -28,7 +29,7 @@ def canonical(value):
 def inline_cases():
     """The sample cases as the HTTP API takes them: each inventory inline, not a file path."""
     cases = []
-    for path in sorted((ROOT / "cases").glob("*.json")):
+    for path in case_files(ROOT / "cases"):   # not versions.json (PL16)
         raw = json.loads(path.read_text(encoding="utf-8"))
         if "inventory_ref" in raw:
             ref = path.parent / raw.pop("inventory_ref")

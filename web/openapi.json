@@ -906,6 +906,106 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/versions/{name}/prompt": {
+      "get": {
+        "summary": "Version Prompt",
+        "description": "PL16: the prompt version and model a version name maps to, and any stored\nevaluation that maps it differently (PL16.R3).",
+        "operationId": "version_prompt_api_v1_versions__name__prompt_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "evaluation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "take the entry from this evaluation; default newest",
+              "title": "Evaluation"
+            },
+            "description": "take the entry from this evaluation; default newest"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionPrompt"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/evaluations/{eid}/bisect": {
       "get": {
         "summary": "Bisect",
@@ -4854,6 +4954,33 @@
         ],
         "title": "CheckStat"
       },
+      "ComparedVersions": {
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ComparedVersions",
+        "description": "PL16.R2: the entries of the two versions compared; null where a side has none."
+      },
       "Comparison": {
         "properties": {
           "base": {
@@ -4915,6 +5042,17 @@
             "type": "array",
             "title": "Changed Checks",
             "description": "checks whose code differs between the two evaluations; empty within one evaluation"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedVersions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PL16.R2: the prompt and model of base and new; null when neither evaluation has a version map"
           }
         },
         "additionalProperties": true,
@@ -5864,6 +6002,22 @@
             ],
             "title": "Version",
             "description": "grade only this version, as --version"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/VersionEntry"
+                },
+                "type": "object",
+                "maxProperties": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versions",
+            "description": "PL16: the case set's versions.json; it goes into the manifest and never changes a verdict"
           }
         },
         "additionalProperties": false,
@@ -7159,6 +7313,17 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Manifest"
+          },
+          "version_map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionEntry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PL16.R2: the prompt and model of this run's version, from the manifest; null when the case set has no entry for it"
           }
         },
         "additionalProperties": true,
@@ -7677,6 +7842,53 @@
         ],
         "title": "Verdicts"
       },
+      "VersionConflict": {
+        "properties": {
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation_id",
+          "prompt_version",
+          "model"
+        ],
+        "title": "VersionConflict"
+      },
+      "VersionEntry": {
+        "properties": {
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt_version",
+          "model"
+        ],
+        "title": "VersionEntry",
+        "description": "PL16: the prompt version and model behind one version name (versions.json)."
+      },
       "VersionPair": {
         "properties": {
           "base": {
@@ -7694,6 +7906,45 @@
           "new"
         ],
         "title": "VersionPair"
+      },
+      "VersionPrompt": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id",
+            "description": "the evaluation the entry comes from"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/VersionConflict"
+            },
+            "type": "array",
+            "title": "Conflicts",
+            "description": "PL16.R3: other stored evaluations that map this version name to a different prompt or model, newest first; empty when they all agree"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "prompt_version",
+          "model",
+          "evaluation_id",
+          "conflicts"
+        ],
+        "title": "VersionPrompt",
+        "description": "GET /api/v1/versions/{name}/prompt (PL16)."
       }
     }
   }

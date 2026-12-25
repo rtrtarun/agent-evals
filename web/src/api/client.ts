@@ -109,6 +109,20 @@ export const useRun = (eid: string | undefined, caseId: string, version: string,
       ),
   });
 
+/** PL16: the prompt and model a version name maps to, and other evaluations that disagree. */
+export const useVersionPrompt = (name: string, eid: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: ["version-prompt", name, eid],
+    enabled: enabled && !!name,
+    retry: false,
+    queryFn: () =>
+      unwrap(
+        client.GET("/api/v1/versions/{name}/prompt", {
+          params: { path: { name }, query: eid ? { evaluation: eid } : {} },
+        }),
+      ),
+  });
+
 export const useChecks = (eid?: string) =>
   useQuery({
     queryKey: ["checks", eid],

@@ -178,7 +178,8 @@ def read_cases(http, github, limit=20):
     listing = call("cases folder", "GET", f"/repos/{repo}/contents/{folder}?ref={base}",
                    missing_ok=True) or []
     names = sorted(e["path"] for e in listing if isinstance(e, dict) and e.get("type") == "file"
-                   and str(e.get("name", "")).endswith(".json"))
+                   and str(e.get("name", "")).endswith(".json")
+                   and e.get("name") != "versions.json")   # the version map (PL16), not a case
     cases = []
     for path in names[:limit]:
         case = read(path)

@@ -77,7 +77,14 @@ def markdown(result):
         return label, percent(a), percent(b), change
 
     header = ("Measure", base, new, "Change")
-    lines = [f"# Version comparison: {base} vs {new}", "", "## Verdict rates", ""]
+    lines = [f"# Version comparison: {base} vs {new}", ""]
+    if result.get("versions"):   # PL16: the prompt and model behind each version
+        lines += table(("Version", "Prompt version", "Model"),
+                       [(name, *(entry[f] if entry else "not recorded"
+                                 for f in ("prompt_version", "model")))
+                        for name, entry in ((base, result["versions"]["base"]),
+                                            (new, result["versions"]["new"]))]) + [""]
+    lines += ["## Verdict rates", ""]
     rows = [row(f"{v} (runs)", old["verdicts"][v] / old["runs"], cur["verdicts"][v] / cur["runs"])
             for v in old["verdicts"]]
     for key, label in (("suite_pass_at_k", "pass@k (cases)"), ("suite_pass_power_k", "pass^k (cases)")):

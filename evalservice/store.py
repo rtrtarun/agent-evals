@@ -92,7 +92,21 @@ def run(conn, ctx, eid, case_id, version, run_id):
     if row is None:
         return None
     detail = row.pop("detail")
-    return {"case_id": case_id, **detail, **row}
+    found = {"case_id": case_id, **detail, **row}
+    found["version_map"] = (row["manifest"].get("versions") or {}).get(version)
+    return found
+
+
+def version_entries(conn, ctx, name):
+    """PL16: every stored evaluation that maps version `name`, newest first, as
+    [{evaluation_id, prompt_version, model}]."""
+    rows = _rows(conn, ctx,
+        "SELECT m.evaluation_id, m.manifest->'versions'->%s AS entry FROM manifests m "
+        "JOIN evaluations e USING (tenant_id, evaluation_id) "
+        "WHERE m.tenant_id = %s AND jsonb_typeof(m.manifest->'versions'->%s) = 'object' "
+        "ORDER BY e.ingested_at DESC, m.evaluation_id LIMIT 500", (name, ctx.tenant_id, name))
+    return [{"evaluation_id": r["evaluation_id"], "prompt_version": r["entry"]["prompt_version"],
+             "model": r["entry"]["model"]} for r in rows]
 
 
 def check_stats(conn, ctx, eid):

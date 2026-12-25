@@ -30,11 +30,11 @@ NEEDS_DB = unittest.skipUnless(HAS_SERVICE and ADMIN_URL,
 
 def write_reports(folder, cases_dir=ROOT / "cases"):
     """What python -m evalsuite run and compare v1 v2 write, into folder."""
-    cases = api.load(cases_dir)
-    result, man = api.evaluate_cases(cases, with_manifest=True)
+    cases, versions = api.load(cases_dir), api.load_versions(cases_dir)
+    result, man = api.evaluate_cases(cases, with_manifest=True, versions=versions)
     api.write_report(result, folder)
     manifest.write(man, folder)
-    compare.write(api.compare_cases(cases, "v1", "v2"), folder)
+    compare.write(api.compare_cases(cases, "v1", "v2", versions), folder)
     return result, man
 
 
@@ -184,6 +184,8 @@ class Service(unittest.TestCase):
         self.assertEqual(detail["verdict"], "FAIL")
         self.assertEqual(len(detail["checks"]), 11)
         self.assertEqual(detail["manifest"]["case_set_hash"], self.manifest["case_set_hash"])
+        self.assertEqual(detail["version_map"], {"prompt_version": "disk-cleanup-prompt@2",
+                                                 "model": "assistant-model-2026-03"})  # PL16.T1
         self.get(f"{base}/cleanup_regression/v2/nope", status=404)
 
     def test_pl29_runs_filter_by_case_tag(self):
@@ -212,6 +214,42 @@ class Service(unittest.TestCase):
         self.assertEqual(self.get(f"/evaluations/{self.eid}/bisect", versions="v1,v2"),
                          as_json(api.bisect(ROOT / "cases", ["v1", "v2"])))
         self.get(f"/evaluations/{self.eid}/compare", status=404, base="v1", new="v9")
+
+    def test_pl16_t2_a_version_mapped_two_ways_warns(self):
+        from evalservice import db, ingest
+        mine = self.get("/versions/v2/prompt")
+        self.assertEqual((mine["evaluation_id"], mine["prompt_version"], mine["conflicts"]),
+                         (self.eid, "disk-cleanup-prompt@2", []))
+        loaded = ingest.load(self.reports, ROOT / "cases")
+        moved = dict(self.manifest["versions"],
+                     v2={"prompt_version": "disk-cleanup-prompt@2-hotfix",
+                         "model": "assistant-model-2026-03"})
+        loaded["manifest"] = dict(loaded["manifest"], versions=moved)
+        loaded["comparison"] = None
+        with db.connect(self.database.url) as conn:
+            other, _ = ingest.store(conn, loaded)
+        self.addCleanup(self._remove, other)
+        newest = self.get("/versions/v2/prompt")
+        self.assertEqual((newest["evaluation_id"], newest["prompt_version"]),
+                         (other, "disk-cleanup-prompt@2-hotfix"))
+        self.assertEqual([c["evaluation_id"] for c in newest["conflicts"]], [self.eid])
+        pinned = self.get("/versions/v2/prompt", evaluation=self.eid)
+        self.assertEqual([c["prompt_version"] for c in pinned["conflicts"]],
+                         ["disk-cleanup-prompt@2-hotfix"])
+        self.assertEqual(self.get("/versions/v1/prompt")["conflicts"], [], "v1 agrees")
+        self.get("/versions/v9/prompt", status=404)
+        self.get("/versions/v2/prompt", status=404, evaluation="nope")
+
+    def test_pl16_a_posted_case_set_keeps_its_version_map(self):
+        from evalservice import ingest
+
+        from .test_team import inline_cases
+        versions = {"v1": {"prompt_version": "p@1", "model": "m"}}
+        loaded = ingest.from_cases(inline_cases(), versions=versions)
+        self.assertEqual(loaded["manifest"]["versions"], versions)
+        self.assertNotIn("versions", ingest.from_cases(inline_cases())["manifest"])
+        with self.assertRaises(ValueError):
+            ingest.from_cases(inline_cases(), versions={"v1": {"model": "m"}})
 
     def test_pl4_r2_comparing_across_changed_checks_needs_permission(self):
         from evalservice import db, ingest

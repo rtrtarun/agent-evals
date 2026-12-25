@@ -259,6 +259,7 @@ class Job(unittest.TestCase):
                 {k: v for k, v in sample().items() if k != "inventory"}
                 | {"inventory_ref": "../data/inventory.json"}),
             "cases/b_holdout.json": json.dumps(holdout()),
+            "cases/versions.json": json.dumps({"v1": {"prompt_version": "p", "model": "m"}}),
             "data/inventory.json": json.dumps(sample()["inventory"]),
         })
 
@@ -304,6 +305,9 @@ class Job(unittest.TestCase):
                          (["savings"], 2))
         self.assertNotIn("HOLDOUT-SENTINEL", model.prompts[0])
         self.assertIn('"disk-101"', model.prompts[0], "the inventory_ref was inlined")
+        read = [c for c in self.team.github.calls if "/contents/cases/" in c]
+        self.assertTrue(read)
+        self.assertFalse([c for c in read if "versions.json" in c], "PL16: not a case")
         rows = self.author.get("/api/v1/drafts?source=synthetic").json()
         self.assertEqual({(r["source"], r["status"], r["source_kind"]) for r in rows},
                          {("synthetic", "draft", "anthropic")})

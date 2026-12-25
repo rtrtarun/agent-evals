@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import api, compare, datasets, manifest, report
+from . import api, compare, datasets, manifest, registry, report
 from . import bisect as _bisect
 from .judge import JudgeError
 from .langfuse_export import ExportError
@@ -92,14 +92,15 @@ def main(argv=None):
         return 0
     try:
         cases = load_cases(args.cases)
+        versions = registry.load(args.cases)
         if args.command == "compare":
-            result = api.compare_cases(cases, args.base, args.new)
+            result = api.compare_cases(cases, args.base, args.new, versions)
             compare.write(result, args.out)
             print(compare.markdown(result))
             return 1 if args.fail_on_regression and result["regressions"] else 0
         cache = args.judge_cache or Path(args.out) / "judge_cache.json"
         result, man = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache,
-                                         with_manifest=True)
+                                         with_manifest=True, versions=versions)
         if args.langfuse:
             sent = api.export_langfuse(cases, result, prefix=args.langfuse_prefix)
             for dataset, runs in sent.items():

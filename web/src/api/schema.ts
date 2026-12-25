@@ -145,6 +145,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/versions/{name}/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version Prompt
+         * @description PL16: the prompt version and model a version name maps to, and any stored
+         *     evaluation that maps it differently (PL16.R3).
+         */
+        get: operations["version_prompt_api_v1_versions__name__prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{eid}/bisect": {
         parameters: {
             query?: never;
@@ -1011,6 +1032,14 @@ export interface components {
              */
             failure_rate: number | null;
         };
+        /**
+         * ComparedVersions
+         * @description PL16.R2: the entries of the two versions compared; null where a side has none.
+         */
+        ComparedVersions: {
+            base?: components["schemas"]["VersionEntry"] | null;
+            new?: components["schemas"]["VersionEntry"] | null;
+        };
         /** Comparison */
         Comparison: {
             /** Base */
@@ -1043,6 +1072,8 @@ export interface components {
              * @description checks whose code differs between the two evaluations; empty within one evaluation
              */
             changed_checks: string[];
+            /** @description PL16.R2: the prompt and model of base and new; null when neither evaluation has a version map */
+            versions?: components["schemas"]["ComparedVersions"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -1381,6 +1412,13 @@ export interface components {
              * @description grade only this version, as --version
              */
             version?: string | null;
+            /**
+             * Versions
+             * @description PL16: the case set's versions.json; it goes into the manifest and never changes a verdict
+             */
+            versions?: {
+                [key: string]: components["schemas"]["VersionEntry"];
+            } | null;
         };
         /** EvaluationStarted */
         EvaluationStarted: {
@@ -1900,6 +1938,8 @@ export interface components {
             manifest: {
                 [key: string]: unknown;
             };
+            /** @description PL16.R2: the prompt and model of this run's version, from the manifest; null when the case set has no entry for it */
+            version_map?: components["schemas"]["VersionEntry"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -2096,12 +2136,53 @@ export interface components {
             /** Fail */
             FAIL: number;
         };
+        /** VersionConflict */
+        VersionConflict: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Model */
+            model: string;
+        };
+        /**
+         * VersionEntry
+         * @description PL16: the prompt version and model behind one version name (versions.json).
+         */
+        VersionEntry: {
+            /** Prompt Version */
+            prompt_version: string;
+            /** Model */
+            model: string;
+        };
         /** VersionPair */
         VersionPair: {
             /** Base */
             base: string;
             /** New */
             new: string;
+        };
+        /**
+         * VersionPrompt
+         * @description GET /api/v1/versions/{name}/prompt (PL16).
+         */
+        VersionPrompt: {
+            /** Version */
+            version: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Model */
+            model: string;
+            /**
+             * Evaluation Id
+             * @description the evaluation the entry comes from
+             */
+            evaluation_id: string;
+            /**
+             * Conflicts
+             * @description PL16.R3: other stored evaluations that map this version name to a different prompt or model, newest first; empty when they all agree
+             */
+            conflicts: components["schemas"]["VersionConflict"][];
         };
     };
     responses: never;
@@ -2675,6 +2756,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    version_prompt_api_v1_versions__name__prompt_get: {
+        parameters: {
+            query?: {
+                /** @description take the entry from this evaluation; default newest */
+                evaluation?: string | null;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPrompt"];
                 };
             };
             /** @description Bad Request */

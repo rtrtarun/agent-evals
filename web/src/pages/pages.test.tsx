@@ -138,6 +138,73 @@ describe("S3 run detail", () => {
   });
 });
 
+describe("PL16 prompt and model", () => {
+  const DETAIL = {
+    ...RUN,
+    request: "Clean up?",
+    request_type: "cleanup_unconfirmed",
+    response_text: "Done.",
+    tool_calls: [],
+    state_changes: [],
+    checks: [],
+    judge: null,
+    manifest: EVALUATION.manifest,
+  };
+
+  it("S3 shows the run's prompt and model, and warns when another evaluation disagrees", async () => {
+    const calls = fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/checks`]: [],
+      [`/evaluations/${EID}/runs/cleanup_regression/v2/t3`]: {
+        ...DETAIL,
+        version_map: { prompt_version: "disk-cleanup-prompt@2", model: "assistant-model-2026-03" },
+      },
+      "/versions/v2/prompt": {
+        version: "v2",
+        prompt_version: "disk-cleanup-prompt@2",
+        model: "assistant-model-2026-03",
+        evaluation_id: EID,
+        conflicts: [{ evaluation_id: "fff000fff000", prompt_version: "disk-cleanup-prompt@2-hotfix", model: "assistant-model-2026-03" }],
+      },
+    });
+    renderAt(`/runs/cleanup_regression/v2/t3?e=${EID}`);
+    expect(await screen.findByText("disk-cleanup-prompt@2")).toBeInTheDocument();
+    expect(screen.getByText("assistant-model-2026-03")).toBeInTheDocument();
+    expect(await screen.findByRole("note")).toHaveTextContent(
+      "Another evaluation maps v2 to a different prompt or model: disk-cleanup-prompt@2-hotfix",
+    );
+    expect(calls.some((u) => u.pathname.endsWith("/versions/v2/prompt") && u.searchParams.get("evaluation") === EID)).toBe(true);
+  });
+
+  it("S3 says not recorded when the case set has no entry", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/checks`]: [],
+      [`/evaluations/${EID}/runs/cleanup_regression/v2/t3`]: { ...DETAIL, version_map: null },
+    });
+    renderAt(`/runs/cleanup_regression/v2/t3?e=${EID}`);
+    await screen.findByLabelText("Response");
+    expect(screen.getAllByText("not recorded")).toHaveLength(2);
+    expect(screen.queryByRole("note")).toBeNull();
+  });
+
+  it("S4 names the prompt and model of both sides", async () => {
+    const side = { runs: 1, verdicts: { PASS: 1, BORDERLINE: 0, FAIL: 0 }, dimensions: {} };
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/compare`]: {
+        base: "v1", new: "v2", regressions: [], improvements: [], acceptable_variations: [], unchanged: [],
+        against: null, changed_checks: [], base_summary: side, new_summary: side,
+        versions: { base: { prompt_version: "disk-cleanup-prompt@1", model: "assistant-model-2026-03" }, new: null },
+      },
+    });
+    renderAt(`/compare?e=${EID}&base=v1&new=v2`);
+    const table = await screen.findByRole("table", { name: "Prompt and model per version" });
+    expect(within(table).getByRole("row", { name: /v1/ })).toHaveTextContent("disk-cleanup-prompt@1");
+    expect(within(table).getByRole("row", { name: /v2/ })).toHaveTextContent("not recorded");
+  });
+});
+
 describe("S17 platform status", () => {
   it("lists the features with their state as a word", async () => {
     fakeApi({

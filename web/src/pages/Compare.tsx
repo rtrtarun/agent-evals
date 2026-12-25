@@ -137,6 +137,31 @@ function Result({ c, eid }: { c: Schemas["Comparison"]; eid?: string }) {
   const newRel = (c as { new_reliability?: Reliability }).new_reliability ?? {};
   return (
     <>
+      {c.versions && (
+        <table aria-label="Prompt and model per version">
+          <thead>
+            <tr>
+              <th scope="col">Version</th>
+              <th scope="col">Prompt version</th>
+              <th scope="col">Model</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(
+              [
+                ["base", c.base, c.versions.base],
+                ["new", c.new, c.versions.new],
+              ] as const
+            ).map(([side, name, entry]) => (
+              <tr key={side}>
+                <th scope="row">{name}</th>
+                <td>{entry ? entry.prompt_version : <span className="muted">not recorded</span>}</td>
+                <td>{entry ? entry.model : <span className="muted">not recorded</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {c.changed_checks.length > 0 ? (
         <p className="warning" role="note">
           <span aria-hidden="true">⚠ </span>The checks differ between the two evaluations: {c.changed_checks.join(", ")}.

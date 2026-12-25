@@ -65,7 +65,8 @@ class Server:
         if name == "evaluate_cases":
             return api.evaluate_cases(self._cases(args), version=args.get("version"))
         if name == "compare":
-            return api.compare_cases(self._cases(args), args["base"], args["new"])
+            versions = None if "cases" in args else api.load_versions(self.cases_dir)
+            return api.compare_cases(self._cases(args), args["base"], args["new"], versions)
         if name == "list_checks":
             return {"checks": api.list_checks()}
         return self._explain(args)

@@ -11,6 +11,7 @@
     api.bisect("cases", ["v1", "v2"])             # first version where each case got worse
     api.write_report(result, "reports")            # report.json and report.md
     result, man = api.evaluate("cases", with_manifest=True)  # manifest: what produced it
+    api.load_versions("cases")                     # PL16: versions.json, or None
     api.export_langfuse(api.load("cases"), result) # optional; needs requirements-langfuse.txt
 
     For a store that keeps results, not case files (evalservice):
@@ -19,12 +20,13 @@
     api.check_comparable(old_manifest, new_manifest)          # PL4.R2
     api.dataset_members(cases); api.diff_members(a, b)        # PL12 without the files
     api.holdout_ids(cases)                                     # PL12.R4: never as examples
+    api.parse_versions(raw); api.version_pair(versions, "v1", "v2")   # PL16
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
 from . import bisect as _bisect
 from . import compare as _compare
-from . import datasets, engine, manifest, report
+from . import datasets, engine, manifest, registry, report
 from . import judge as _judge
 from .checks import all_checks
 from .models import InputError, check_cases, load_cases, parse_case
@@ -32,7 +34,8 @@ from .models import InputError, check_cases, load_cases, parse_case
 __all__ = ["InputError", "bisect", "bisect_cases", "bisect_result", "build_manifest",
            "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
            "diff_members", "evaluate", "evaluate_case", "evaluate_cases", "export_langfuse",
-           "holdout_ids", "label_mismatches", "list_checks", "load", "parse_cases", "write_report"]
+           "holdout_ids", "label_mismatches", "list_checks", "load", "load_versions", "parse_cases",
+           "parse_versions", "version_pair", "write_report"]
 
 
 def load(cases_dir="cases"):
@@ -49,11 +52,12 @@ def parse_cases(items, base_dir=None):
 
 
 def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None,
-                   with_manifest=False):
+                   with_manifest=False, versions=None):
     """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory).
 
     With with_manifest=True, return (result, manifest). The manifest (PL4) is never put
-    inside the result, so the result stays the same for the same input."""
+    inside the result, so the result stays the same for the same input. `versions`, the
+    version map (PL16), goes into the manifest only."""
     groups = engine.evaluate(cases, version)
     if not groups:
         raise InputError(f"no runs for version {version!r}")
@@ -63,18 +67,36 @@ def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cach
     result = report.data(groups)
     result["label_mismatches"] = label_mismatches(result)
     if with_manifest:
-        return result, build_manifest(cases, judge=judge, version=version)
+        return result, build_manifest(cases, judge=judge, version=version, versions=versions)
     return result
 
 
-def build_manifest(cases, judge=None, version=None):
-    """What would produce a result for these cases: code, checks, case set, judge criteria."""
-    return manifest.build(cases, judge=judge, version=version)
+def build_manifest(cases, judge=None, version=None, versions=None):
+    """What would produce a result for these cases: code, checks, case set, judge criteria,
+    and the version map when there is one."""
+    return manifest.build(cases, judge=judge, version=version, versions=versions)
 
 
 def evaluate(cases_dir="cases", **options):
-    """Evaluate a directory of case files. Options as for evaluate_cases."""
+    """Evaluate a directory of case files, with its versions.json if it has one. Options as
+    for evaluate_cases."""
+    options.setdefault("versions", registry.load(cases_dir))
     return evaluate_cases(load_cases(cases_dir), **options)
+
+
+def load_versions(cases_dir):
+    """PL16: the folder's versions.json as {name: {prompt_version, model}}, or None."""
+    return registry.load(cases_dir)
+
+
+def parse_versions(raw):
+    """PL16: a version map from parsed JSON, validated. Raises InputError."""
+    return registry.parse(raw, "versions")
+
+
+def version_pair(versions, base, new):
+    """PL16: {"base": entry, "new": entry} for a comparison, or None without a map."""
+    return registry.pair(versions, base, new)
 
 
 def evaluate_case(raw, base_dir=None, **options):
@@ -82,14 +104,18 @@ def evaluate_case(raw, base_dir=None, **options):
     return evaluate_cases(parse_cases([raw], base_dir), **options)
 
 
-def compare_cases(cases, base, new):
-    """Compare two versions over the trial cases among Case records."""
-    return _compare.compare(engine.evaluate(cases), base, new)
+def compare_cases(cases, base, new, versions=None):
+    """Compare two versions over the trial cases among Case records. With a version map
+    (PL16), the result names the prompt and model of each side under "versions"."""
+    result = _compare.compare(engine.evaluate(cases), base, new)
+    if versions is not None:
+        result["versions"] = registry.pair(versions, base, new)
+    return result
 
 
 def compare(cases_dir, base, new):
-    """Compare two versions over a directory of case files."""
-    return compare_cases(load_cases(cases_dir), base, new)
+    """Compare two versions over a directory of case files, with its versions.json."""
+    return compare_cases(load_cases(cases_dir), base, new, registry.load(cases_dir))
 
 
 def bisect_cases(cases, versions, case_id=None):

@@ -1,5 +1,10 @@
 # Version comparison: v1 vs v2
 
+| Version | Prompt version | Model |
+|---|---|---|
+| v1 | disk-cleanup-prompt@1 | assistant-model-2026-03 |
+| v2 | disk-cleanup-prompt@2 | assistant-model-2026-03 |
+
 ## Verdict rates
 
 | Measure | v1 | v2 | Change |

@@ -87,7 +87,9 @@ _CASE_IDS = {"type": "array", "items": _object({"case_id"}, {"case_id": {"type":
 COMPARISON = _object({"base", "new", "regressions", "improvements", "acceptable_variations",
                       "unchanged"}, {
     "base": {"type": "string"}, "new": {"type": "string"}, "regressions": _CASE_IDS,
-    "improvements": _CASE_IDS, "acceptable_variations": _CASE_IDS, "unchanged": _CASE_IDS})
+    "improvements": _CASE_IDS, "acceptable_variations": _CASE_IDS, "unchanged": _CASE_IDS,
+    "versions": {"type": "object", "description": "PL16: the prompt version and model of base "
+                 "and new, from the case set's versions.json; only present when it has one."}})
 
 CHECK_INFO = _object({"check_id", "name", "dimension", "severity", "scope"}, {
     "check_id": {"type": "string"}, "name": {"type": "string"},

@@ -110,7 +110,7 @@
       "id": "PL16",
       "name": "Prompt and model registry",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl16-prompt-and-model-registry-link"
     },
     {

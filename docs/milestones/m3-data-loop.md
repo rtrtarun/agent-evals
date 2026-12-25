@@ -1,6 +1,6 @@
 # M3 Data loop: implementation plan
 
-**Status: in progress** on branch `feat/m3-data-loop`. M3.0, the minimal job runner, M3.1, redaction, M3.2, trace import, M3.3, the drafts inbox and approval, M3.4, synthetic drafts, and M3.5, adversarial cases, are built; see [docs/implementation/m3/](../implementation/m3/README.md). What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
+**Status: in progress** on branch `feat/m3-data-loop`. M3.0, the minimal job runner, M3.1, redaction, M3.2, trace import, M3.3, the drafts inbox and approval, M3.4, synthetic drafts, M3.5, adversarial cases, and M3.6, the prompt and model registry link, are built; see [docs/implementation/m3/](../implementation/m3/README.md). What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
 
 | | |
 |---|---|
