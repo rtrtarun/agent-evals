@@ -123,13 +123,21 @@ Storage: Postgres for everything above, plus object storage for large report fil
 
 Built and verified; see [platform-design.md section 9](platform-design.md#9-what-is-built).
 
-| Delivered | Where |
-|---|---|
-| Checks C1–C11, verdicts, reliability, review queue, version comparison | `evalsuite/`, [specification.md](specification.md) |
-| Advisory model judge (J1) with cache | `evalsuite/judge/`, [judge-results.md](judge-results.md) |
-| Python SDK, HTTP API, `serve` | `evalsuite/api.py`, `evalsuite/server.py` |
-| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` |
-| Langfuse export, idempotent | `evalsuite/langfuse_export.py`, `deploy/langfuse/` |
+| Delivered | Where | Delivered in |
+|---|---|---|
+| Checks C1–C11, verdicts, mock environment, reliability, review queue, reports, version comparison | `evalsuite/`, [specification.md](specification.md) | First commit on `main` |
+| Advisory model judge (J1) with cache | `evalsuite/judge/` | First commit on `main` |
+| Live judge results from a local Ollama run | `reports/judge-ollama/`, [judge-results.md](judge-results.md) | A later commit on `main` |
+| Python SDK | `evalsuite/api.py` | PR #1 |
+| HTTP API, `serve` | `evalsuite/server.py` | PR #1 |
+| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | PR #1 |
+| Langfuse export, idempotent, with a localhost-only Docker setup | `evalsuite/langfuse_export.py`, `deploy/langfuse/`, `requirements-langfuse.txt` | PR #1 |
+
+PR #1 also fixed three problems found while verifying it:
+
+- Re-exporting to Langfuse duplicated every run and score.
+- The HTTP API replied before reading the request body, which made tests flaky on Windows.
+- Two tests were wrong: one needed Python 3.11, and one made a wrong assumption about C3.
 
 Every later milestone calls `evalsuite.api`. None of them grades in a different way.
 
