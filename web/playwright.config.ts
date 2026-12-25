@@ -3,7 +3,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 // End-to-end tests against the real service and Postgres (M1.9 exit criteria).
-// Needs: npm run build, EVALS_DATABASE_URL, and a Python with requirements-service.txt
+// Needs: npm run build, EVALS_DATABASE_URL (a throwaway database: the seed's evaluations
+// cannot be deleted), and a Python with requirements-service.txt
 // (EVALS_PYTHON, default "python").
 const port = Number(process.env.EVALS_E2E_PORT ?? 8002);
 const python = process.env.EVALS_PYTHON ?? "python";
