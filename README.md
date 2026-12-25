@@ -177,3 +177,7 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | See the milestone plan, feature specs and platform UI design (design only) | [Platform specification](docs/platform-spec.md) |
 | See the forward-looking features and the milestone for each (design only) | [Future features](docs/future-features.md) |
 | See how each milestone would be built: work packages, tests and exit checks (design only) | [Milestone plans](docs/milestones/README.md) |
+
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

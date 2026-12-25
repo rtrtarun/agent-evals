@@ -18,7 +18,7 @@
 |---|---|---|
 | Owner signs off M3 and M4 | Everything | |
 | D5 The cluster, registry and secret store | M5.2 | **Decided: A, Kubernetes from M5.** Which managed cluster, registry and secret store is still to pick. |
-| D15 Licence | M5.1 (images and the Marketplace) | **Decided: A, Apache 2.0.** `LICENSE` and `NOTICE` are added before the first public release. |
+| D15 Licence | M5.1 (images and the Marketplace) | **Decided: A, Apache 2.0.** `LICENSE` and `NOTICE` are in place. |
 | GitHub environment protection for `production` | M5.1 | Owner as the required reviewer |
 
 ---
