@@ -150,7 +150,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: OWNER/agent-evals@v1         # or a commit SHA
+      - uses: rtrtarun/agent-evals@v1      # or a full commit SHA
         with:
           cases: cases
           base: v1
@@ -425,7 +425,7 @@ Phase 1 surfaces and the Langfuse export, approved by the owner on 2026-12-24. A
 |---|---|---|---|
 | SDK | `evalsuite/api.py`, `parse_case` in `models.py`, `data()` in `report.py` | Unit tests. `evaluate_cases` gives the same result as the engine. | |
 | HTTP API | `evalsuite/server.py`, `serve` in `__main__.py` | Unit tests, including 400, 404 and 413. A live `POST /evaluate` with all 11 cases returned the same content as `reports/report.json`. | Load; any exposure beyond localhost |
-| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Ran on GitHub: tests on Python 3.10 and 3.13, determinism, current reports, and the action. The action's `report.json` and `comparison.json` are byte-identical to the committed ones. actionlint reports nothing. | Use from another repository; the judge and fork paths |
+| GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Ran on GitHub: tests on Python 3.10 and 3.13, determinism, current reports, and the action. The action's `report.json` and `comparison.json` are byte-identical to the committed ones. actionlint reports nothing. Loaded by commit reference from another workflow, as an outside repository would, it gave the same counts and a byte-identical `report.json`, and `fail-on-regression` failed the step. | The judge and fork paths |
 | Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse`, `deploy/langfuse/`, `requirements-langfuse.txt` | Exported to Langfuse 4.105.0 in Docker. Every count matches the report, and a second export adds nothing ([section 4.2](#42-data-mapping-our-results-into-langfuse-built)). | The `J1 judge` score live; a remote Langfuse server |
 
 Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), workflow versioning, packaging and the Marketplace listing.

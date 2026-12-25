@@ -41,7 +41,7 @@ Already specified for later milestones: dataset versions (PL12), annotation queu
 | F8 | Failure clustering | Group failing runs by check and normalised reason, so one problem shows once. No model is needed. | **PL28** | M4 |
 | F9 | Online evaluation earlier | It needs only PL5 (M4) and PL21 (M3), so it could move from M5 to M4. | Decision D14 | M4 |
 | F10 | Simulated users | Produce multi-turn conversations to grade by having a scripted or model-played user talk to the assistant. | **PL30**, decision D16 | M6 |
-| F11 | A licence | Others have no right to use the action without one. Needed before the Marketplace listing. | Decision D15 | Before listing |
+| F11 | A licence | Others have no right to use the action without one. Done: Apache 2.0, in `LICENSE` and `NOTICE`. | Decision D15 | Done |
 
 ---
 

@@ -31,10 +31,42 @@ python -m evalsuite serve                       # HTTP API on 127.0.0.1:8000
 curl -X POST localhost:8000/evaluate -d @case.json   # a case with its inventory inline
 ```
 
+### GitHub Action
+
+Grade your own cases on every pull request, and fail the check on a failure or a regression:
+
 ```yaml
-- uses: OWNER/agent-evals@v1                    # GitHub Action, in any repository's workflow
-  with: { cases: cases, base: v1, new: v2, fail-on-regression: "true" }
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: rtrtarun/agent-evals@v1
+        with:
+          cases: cases            # your case files, same format as cases/ here
+          base: v1                # compare two recorded versions (optional)
+          new: v2
+          fail-on-fail: "true"
+          fail-on-regression: "true"
 ```
+
+| Input | Default | Meaning |
+|---|---|---|
+| `cases` | `cases` | Folder of case files, relative to the workspace |
+| `out` | `eval-reports` | Folder for `report.md/json` and `comparison.md/json` |
+| `base`, `new` | empty | Versions to compare; leave empty to skip the comparison |
+| `fail-on-fail` | `false` | Fail the step on any trial `FAIL` or label mismatch |
+| `fail-on-regression` | `false` | Fail the step on any regression from `base` to `new` |
+| `judge`, `judge-model` | empty | Optional advisory judge: `anthropic`, `openai` or `ollama`. Pass its API key as `env:` from a secret. |
+| `python-version` | `3.12` | 3.10 or newer; 3.11 or newer with the judge |
+| `upload` | `true` | Upload the reports as a workflow artifact |
+
+Outputs, all counts: `pass`, `borderline`, `fail`, `label-mismatches` and `regressions`. The job summary shows the verdicts and the comparison.
+
+Checked: loaded from another workflow by commit reference, the action gave the expected counts and a `report.json` byte-identical to the committed one, and `fail-on-regression` failed the step. Not checked: the judge inside the action.
 
 Results can also go to a self-hosted [Langfuse](https://langfuse.com), as datasets, dataset runs and scores: `python -m evalsuite run --langfuse`. Setup is in [deploy/langfuse](deploy/langfuse/README.md). Details and what was verified are in the [platform design](docs/platform-design.md).
 
@@ -145,3 +177,7 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | See the milestone plan, feature specs and platform UI design (design only) | [Platform specification](docs/platform-spec.md) |
 | See the forward-looking features and the milestone for each (design only) | [Future features](docs/future-features.md) |
 | See how each milestone would be built: work packages, tests and exit checks (design only) | [Milestone plans](docs/milestones/README.md) |
+
+## Licence
+
+Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).

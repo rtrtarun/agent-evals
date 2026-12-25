@@ -1153,7 +1153,7 @@ The options behind each recommendation, with their trade-offs, are in [milestone
 | D12 | Who may publish packs | M6 | **Decided: A, with admins.** Signed packs only, approved by the owner or a tenant admin. An admin's approval covers their own tenant; listing for every tenant, or a pack that adds a `critical` check, needs the owner. |
 | D13 | Add `expected_tool_calls` to the case schema, graded by a new check (PL26) | M1 | **Decided: A.** Optional, new check C12, default severity `high` |
 | D14 | Move online evaluation (PL22) from M5 to M4 | M4 | **Decided: A.** Moved to M4; built last there, after PL5 and PL21. |
-| D15 | Licence for the repository and the action | Before the Marketplace listing | **Decided: A.** Apache 2.0, with a `LICENSE` and a `NOTICE` file added before the first public release |
+| D15 | Licence for the repository and the action | Before the Marketplace listing | **Decided: A.** Apache 2.0. `LICENSE` and `NOTICE` are at the repository root. |
 | D16 | Allow the platform to call the assistant, for simulated users (PL30) | M6 | **Decided: A.** Only through a tenant-supplied connector, run as a job, with recordings graded like any other run |
 | D17 | Service stack for `evalservice/` ([m1-insight.md](milestones/m1-insight.md)) | M1, because D2 brings Postgres into M1 | **Decided: A.** FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned. `evalsuite/` stays standard library only. |
 | D18 | Background work in M3 before M4's job queue ([m3-data-loop.md](milestones/m3-data-loop.md)) | M3 | **Decided: A.** Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
