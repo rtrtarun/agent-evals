@@ -1,0 +1,19 @@
+# Implementation notes
+
+One page per implementation stage: why the change was needed, its high-level design (HLD), its low-level design (LLD), how it was verified, and where it differs from the plan. Read them in order to follow how the platform grew, and why each piece exists.
+
+| Milestone | Plan | Stage notes |
+|---|---|---|
+| M1 Insight | [milestones/m1-insight.md](../milestones/m1-insight.md) | [m1/](m1/README.md) |
+
+The plans in [milestones/](../milestones/README.md) say what was intended. These notes say what was built and why, and they change in the same commit as the code.
+
+Each stage note has the same parts:
+
+1. **Why.** The technical problem the stage solves, and what would go wrong without it.
+2. **High-level design.** Where the change sits among the parts, with a diagram.
+3. **Low-level design.** Modules, functions, data formats, algorithms and error handling.
+4. **Alternatives.** What else was considered, and why it was not chosen.
+5. **Verification.** The tests by spec id, and the checks that were run.
+6. **Changes for users.** New commands, options and files.
+7. **Differences from the plan, and limits.**

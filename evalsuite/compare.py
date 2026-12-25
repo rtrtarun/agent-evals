@@ -3,7 +3,10 @@ import json
 from pathlib import Path
 
 from .engine import RANK
-from .report import DIMENSIONS, percent, reliability, summarize, table, trial_groups, write_text
+from .report import (DIMENSIONS, percent, reliability, split_of, summarize, table, trial_groups,
+                     write_text)
+
+KINDS = ("regressions", "improvements", "acceptable_variations", "unchanged")
 
 
 def _answers(group):
@@ -57,6 +60,11 @@ def compare(groups, base, new):
         result[f"{name}_reliability"] = reliability(mine)[version]
     result["multi_run"] = [row for c in shared for v in (base, new)
                            if (row := _multi_run(index[c, v]))]
+    splits = {c: split_of(index[c, new]) for c in shared}
+    if set(splits.values()) != {"dev"}:  # PL12.R3; absent for dev-only case sets
+        result["by_split"] = {name: {k: [e["case_id"] for e in result[k] if splits[e["case_id"]] == name]
+                                     for k in KINDS}
+                              for name in sorted(set(splits.values()))}
     return result
 
 
@@ -85,6 +93,11 @@ def markdown(result):
         lines += table(("Case", base, new, f"{base} answers", f"{new} answers"),
                        [(e["case_id"], e["base_verdict"], e["new_verdict"],
                          e["base_answers"], e["new_answers"]) for e in result[key]])
+    if "by_split" in result:
+        lines += ["", "## By split", ""]
+        lines += table(("Split", "Regressions", "Improvements", "Acceptable variations", "Unchanged"),
+                       [(name, *(", ".join(s[k]) or "none" for k in KINDS))
+                        for name, s in result["by_split"].items()])
     lines += ["", "## Multi-run comparison", ""]
     lines += table(("Case", "Version", "Run verdicts", "C9", "Disk agreement",
                     "Saving agreement", "Action agreement"), result["multi_run"])

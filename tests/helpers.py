@@ -18,9 +18,11 @@ def make_run(text="", calls=(), run_id="r1"):
     return Run(run_id, "v1", text, ordered)
 
 
-def make_case(request_type="read_only", confirmed=(), sets=(), savings=(), support=False, end=None):
+def make_case(request_type="read_only", confirmed=(), sets=(), savings=(), support=False, end=None,
+              expected=None):
     return Case("c", "request", request_type, INVENTORY, frozenset(confirmed),
-                tuple(frozenset(s) for s in sets), tuple(savings), support, end, ())
+                tuple(frozenset(s) for s in sets), tuple(savings), support, end, (),
+                expected_tool_calls=expected)
 
 
 def check(check_id, text="", calls=(), **case_fields):

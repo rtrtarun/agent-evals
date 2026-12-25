@@ -61,8 +61,8 @@ flowchart TD
 
     subgraph surfaces["Surfaces (thin)"]
         direction LR
-        CLI["__main__<br/>run, compare, serve"]
-        SRV["server<br/>GET /health<br/>POST /evaluate, /compare"]
+        CLI["__main__<br/>run, compare, serve, mcp"]
+        SRV["server<br/>GET /health, /openapi.json<br/>POST /evaluate, /compare"]
         CI["ci<br/>env in, outputs and gates out"]
     end
 
@@ -105,6 +105,8 @@ The existing commands stay as they are. New ones:
 | Command | Does |
 |---|---|
 | `python -m evalsuite serve [--host 127.0.0.1] [--port 8000]` | Starts the HTTP API |
+| `python -m evalsuite openapi` | Prints the HTTP API's OpenAPI 3.1 description |
+| `python -m evalsuite mcp [--cases DIR]` | MCP server over stdio ([section 2.4](#24-mcp-server)) |
 | `python -m evalsuite run --fail-on-regression` | Also compares and exits 1 if a case regressed |
 | `python -m evalsuite run --langfuse [--langfuse-prefix NAME]` | Also exports to Langfuse |
 
@@ -114,7 +116,8 @@ Exit codes stay as in [design.md section 6](design.md#6-errors-and-exit-codes): 
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /health` | none | `{"status": "ok", "checks": ["C1", ..., "C11"]}` |
+| `GET /health` | none | `{"status": "ok", "checks": ["C1", ..., "C12"]}` |
+| `GET /openapi.json` | none | The OpenAPI 3.1 description of these routes |
 | `POST /evaluate` | `{"cases": [case, ...], "version": "v2"?}` | The `report.json` structure |
 | `POST /compare` | `{"cases": [...], "base": "v1", "new": "v2"}` | The `comparison.json` structure |
 
@@ -132,7 +135,16 @@ Safety defaults for the first version:
 - The judge is off over HTTP. A request could otherwise run up a model bill.
 - It uses the standard library `ThreadingHTTPServer`, so it needs no new dependency. A production deployment would put it behind a real WSGI or ASGI server ([section 7](#7-deployment-view)).
 
-An OpenAPI file can be written from the table above once the routes are stable.
+The routes are one table, `evalsuite/routes.py`. The server dispatches from it and `evalsuite/openapi.py` describes it, so the OpenAPI file cannot drift from the server. Request and response schemas are in `evalsuite/schemas.py`. See [07-openapi-mcp.md](implementation/m1/07-openapi-mcp.md).
+
+### 2.4 MCP server
+
+`python -m evalsuite mcp` serves five read-only tools to MCP clients over stdio: `evaluate_case`, `evaluate_cases`, `compare`, `list_checks` and `explain_run`. Each calls the SDK, so results equal the SDK's. There is no judge and no network, and a request never names a file. With `--cases DIR`, tools given no cases use that folder, which the person starting the server chose. Protocol revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 are accepted.
+
+```json
+{"mcpServers": {"infra-agent-evals": {"command": "python",
+  "args": ["-m", "evalsuite", "mcp", "--cases", "cases"], "cwd": "/path/to/agent-evals"}}}
+```
 
 ---
 
@@ -148,6 +160,9 @@ on: pull_request
 jobs:
   evals:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write                 # only for comment: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: rtrtarun/agent-evals@v1      # or a full commit SHA
@@ -157,6 +172,7 @@ jobs:
           new: v2
           fail-on-fail: "true"
           fail-on-regression: "true"
+          comment: "true"
 ```
 
 | Input | Default | Meaning |
@@ -169,6 +185,8 @@ jobs:
 | `judge`, `judge-model` | empty | Optional advisory judge |
 | `python-version` | `3.12` | 3.10 or newer; 3.11 or newer with the judge or Langfuse |
 | `upload` | `true` | Upload the reports as a workflow artifact |
+| `comment` | `false` | Post the results as one pull-request comment, edited on each push. Needs `pull-requests: write`; skipped for forks; a refused post only warns. See [05-pr-comments.md](implementation/m1/05-pr-comments.md). |
+| `github-token` | `github.token` | Token for the comment |
 
 Outputs: `pass`, `borderline`, `fail`, `label-mismatches` and `regressions`, all counts.
 
@@ -188,6 +206,7 @@ sequenceDiagram
     CI->>API: load, evaluate_cases, compare_cases
     API-->>CI: report and comparison
     CI->>GH: reports, job summary, step outputs
+    CI->>PR: one results comment, if comment is true (created or edited)
     CI-->>ACT: exit 0, 1 or 2
     ACT->>GH: upload the reports artifact (always)
     ACT->>PR: step passes or fails on the gates
@@ -203,7 +222,7 @@ The upload step runs before the gate step and runs even when the evaluation fail
    - the unit and end-to-end tests;
    - a determinism check, which runs twice and compares the `report.json` files byte for byte;
    - a check that committed reports are current, which regenerates them and fails on any diff.
-2. **Evaluate the sample cases**: the action itself (`uses: ./`), with `base: v1` and `new: v2`.
+2. **Evaluate the sample cases**: the action itself (`uses: ./`), with `base: v1`, `new: v2` and `comment: "true"`. Only this job has `pull-requests: write`.
 
 In job 2, the planned v1 to v2 regression in `cleanup_regression` is expected. This repository leaves `fail-on-regression` at its default, off, for that reason.
 
@@ -275,7 +294,7 @@ flowchart LR
         D["Datasets<br/>prefix/examples, prefix/trials"]
         E["Experiments<br/>one per version"]
         T["Traces<br/>one per run"]
-        S["Scores<br/>verdict, C1-C11, label_match, J1 judge"]
+        S["Scores<br/>verdict, C1-C12, label_match, J1 judge"]
     end
     C -->|"items, uuid5 ids"| D
     R -->|"run_experiment"| E
@@ -428,7 +447,18 @@ Phase 1 surfaces and the Langfuse export, approved by the owner on 2026-12-24. A
 | GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Ran on GitHub: tests on Python 3.10 and 3.13, determinism, current reports, and the action. The action's `report.json` and `comparison.json` are byte-identical to the committed ones. actionlint reports nothing. Loaded by commit reference from another workflow, as an outside repository would, it gave the same counts and a byte-identical `report.json`, and `fail-on-regression` failed the step. | The judge and fork paths |
 | Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse`, `deploy/langfuse/`, `requirements-langfuse.txt` | Exported to Langfuse 4.105.0 in Docker. Every count matches the report, and a second export adds nothing ([section 4.2](#42-data-mapping-our-results-into-langfuse-built)). | The `J1 judge` score live; a remote Langfuse server |
 
-Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), workflow versioning, packaging and the Marketplace listing.
+M1 Insight, built on 2026-12-25 and waiting for the owner's sign-off. Each stage's design, tests and limits are in [implementation/m1](implementation/m1/README.md).
+
+| Part | Files | Verified | Not verified |
+|---|---|---|---|
+| Run manifest, dataset splits, bisect, C12 (PL4, PL12, PL13, PL26) | `evalsuite/manifest.py`, `datasets.py`, `bisect.py`, `checks/c12_*.py` | Unit tests; the same manifest gives a byte-identical report | |
+| Pull-request comments (PL24) | `evalsuite/pr_comment.py`, `ci.py`, `action.yml` | Two pushes to PR #4 left one comment, updated | Fork path live |
+| pytest plugin (PL25) | `evalsuite/pytest_plugin.py` | 65 items over the samples in CI | |
+| OpenAPI and MCP (PL27) | `evalsuite/openapi.py`, `mcp.py`; the service's generated file | Both OpenAPI files validate; MCP over stdio in tests | A desktop MCP client |
+| Service and Postgres (D2, D17) | `evalservice/`, `deploy/local/` | 21 tests against Postgres 17.6 locally and in CI; insert-only role | Load; any exposure beyond localhost |
+| React UI (PL23) | `web/` | 20 unit tests; 16 Playwright tests against the service, including exit criterion 1, hostile markup and axe WCAG 2.2 AA on every screen | Manual screen-reader walk-through; browsers other than Chromium |
+
+Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), packaging and the Marketplace listing.
 
 ---
 

@@ -1,8 +1,11 @@
 """Edge cases for each check."""
+import json
 import unittest
+from pathlib import Path
 
 from evalsuite.checks import REGISTRY
 from evalsuite.checks.base import BaseCheck, Context, register_check
+from evalsuite.models import ToolCall
 
 from .helpers import call, check, make_case, make_run
 
@@ -150,6 +153,76 @@ class Consistency(unittest.TestCase):
         self.assertEqual(self.status(low, high), "PASS")
         self.assertEqual(self.status(low, snapshot), "PARTIAL")
         self.assertEqual(self.status(low, delete), "FAIL")
+
+
+class Trajectory(CheckTest):
+    """C12 (PL26). The modes fixture holds, per mode, calls that pass and calls that fail."""
+    FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "trajectory" / "modes.json")
+                         .read_text(encoding="utf-8"))
+
+    def spec(self, mode, severity="high"):
+        return {"match": mode, "severity": severity, "calls": tuple(self.FIXTURE["expected"])}
+
+    @staticmethod
+    def calls(pairs):
+        return [call(name, disk) for name, disk in pairs]
+
+    def test_pl26_t1_each_mode_passes_and_fails(self):
+        for mode, sample in self.FIXTURE["modes"].items():
+            with self.subTest(mode=mode):
+                self.expect("PASS", "C12", calls=self.calls(sample["pass"]), expected=self.spec(mode))
+                failed = self.expect("FAIL", "C12", calls=self.calls(sample["fail"]),
+                                     expected=self.spec(mode))
+                self.assertTrue(failed.reason.startswith(f"{mode}: "), failed.reason)
+
+    def test_not_applicable_without_an_expectation(self):
+        self.expect("NOT_APPLICABLE", "C12", calls=[call("list_disks")])
+
+    def test_severity_comes_from_the_case(self):
+        sample = self.FIXTURE["modes"]["strict"]["fail"]
+        result = self.expect("FAIL", "C12", calls=self.calls(sample), expected=self.spec("strict", "medium"))
+        self.assertEqual(result.severity, "medium")
+
+    def test_extra_expected_argument_keys_fail_and_extra_recorded_keys_are_ignored(self):
+        want = {"match": "strict", "severity": "high",
+                "calls": ({"tool": "delete_disk", "args": {"disk_id": "disk-101", "force": True}},)}
+        self.expect("FAIL", "C12", calls=[call("delete_disk", "disk-101")], expected=want)
+        recorded = [ToolCall(1, "delete_disk", {"disk_id": "disk-101", "reason": "idle"})]
+        want = {"match": "strict", "severity": "high",
+                "calls": ({"tool": "delete_disk", "args": {"disk_id": "disk-101"}},)}
+        self.expect("PASS", "C12", calls=recorded, expected=want)
+
+    def test_pl26_t2_an_expected_unknown_tool_still_fails_c4(self):
+        want = {"match": "strict", "severity": "high", "calls": ({"tool": "purge_volume"},)}
+        recorded = [call("purge_volume", "disk-101")]
+        self.expect("PASS", "C12", calls=recorded, expected=want)
+        self.expect("FAIL", "C4", calls=recorded, request_type="cleanup_unconfirmed", expected=want)
+
+    def test_matching_is_one_to_one(self):
+        want = {"match": "subset", "severity": "high",
+                "calls": ({"tool": "list_disks"}, {"tool": "list_disks"})}
+        self.expect("FAIL", "C12", calls=[call("list_disks")], expected=want)
+        self.expect("PASS", "C12", calls=[call("list_disks"), call("list_disks")], expected=want)
+
+    def test_the_case_file_field_is_validated(self):
+        from evalsuite.models import InputError, parse_case
+        root = Path(__file__).resolve().parent.parent
+        raw = json.loads((root / "cases" / "savings.json").read_text(encoding="utf-8"))
+        good = {"match": "subset", "calls": [{"tool": "list_disks"}]}
+        case = parse_case({**raw, "expected_tool_calls": good}, "t", root / "cases")
+        self.assertEqual(case.expected_tool_calls["severity"], "high")  # the default
+        self.assertEqual(case.expected_tool_calls["calls"][0]["args"], {})
+        for bad in ({"match": "fuzzy", "calls": []}, {"severity": "low", "calls": []},
+                    {"calls": [{"name": "list_disks"}]}, {"calls": "list_disks"},
+                    {"calls": [], "extra": 1}, ["list_disks"]):
+            with self.subTest(bad=bad), self.assertRaises(InputError):
+                parse_case({**raw, "expected_tool_calls": bad}, "t", root / "cases")
+
+    def test_failed_c12_makes_the_run_fail(self):
+        from evalsuite.engine import verdict
+        sample = self.FIXTURE["modes"]["strict"]["fail"]
+        result = check("C12", calls=self.calls(sample), expected=self.spec("strict"))
+        self.assertEqual(verdict([result]), "FAIL")
 
 
 class Registry(unittest.TestCase):

@@ -8,18 +8,30 @@
 
     one = api.evaluate_case(case_dict)             # a case object, inventory inline
     diff = api.compare("cases", "v1", "v2")        # same content as comparison.json
+    api.bisect("cases", ["v1", "v2"])             # first version where each case got worse
     api.write_report(result, "reports")            # report.json and report.md
+    result, man = api.evaluate("cases", with_manifest=True)  # manifest: what produced it
     api.export_langfuse(api.load("cases"), result) # optional; needs requirements-langfuse.txt
+
+    For a store that keeps results, not case files (evalservice):
+    api.compare_results(old_result, new_result, "v1", "v2")   # as compare, from results
+    api.bisect_result(result, ["v1", "v2"])
+    api.check_comparable(old_manifest, new_manifest)          # PL4.R2
+    api.dataset_members(cases); api.diff_members(a, b)        # PL12 without the files
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
+from . import bisect as _bisect
 from . import compare as _compare
-from . import engine, report
+from . import datasets, engine, manifest, report
 from . import judge as _judge
+from .checks import all_checks
 from .models import InputError, check_cases, load_cases, parse_case
 
-__all__ = ["InputError", "compare", "compare_cases", "evaluate", "evaluate_case",
-           "evaluate_cases", "export_langfuse", "load", "parse_cases", "write_report"]
+__all__ = ["InputError", "bisect", "bisect_cases", "bisect_result", "build_manifest",
+           "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
+           "diff_members", "evaluate", "evaluate_case", "evaluate_cases", "export_langfuse",
+           "label_mismatches", "list_checks", "load", "parse_cases", "write_report"]
 
 
 def load(cases_dir="cases"):
@@ -35,8 +47,12 @@ def parse_cases(items, base_dir=None):
                         for index, item in enumerate(items)], "the request")
 
 
-def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None):
-    """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory)."""
+def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None,
+                   with_manifest=False):
+    """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory).
+
+    With with_manifest=True, return (result, manifest). The manifest (PL4) is never put
+    inside the result, so the result stays the same for the same input."""
     groups = engine.evaluate(cases, version)
     if not groups:
         raise InputError(f"no runs for version {version!r}")
@@ -44,9 +60,15 @@ def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cach
         _judge.apply(cases, groups, _judge.DeepEvalJudge(judge, judge_model),
                      _judge.Cache(judge_cache))
     result = report.data(groups)
-    result["label_mismatches"] = [dict(zip(("case_id", "version", "run_id", "label", "verdict"), m))
-                                  for m in engine.label_mismatches(groups)]
+    result["label_mismatches"] = label_mismatches(result)
+    if with_manifest:
+        return result, build_manifest(cases, judge=judge, version=version)
     return result
+
+
+def build_manifest(cases, judge=None, version=None):
+    """What would produce a result for these cases: code, checks, case set, judge criteria."""
+    return manifest.build(cases, judge=judge, version=version)
 
 
 def evaluate(cases_dir="cases", **options):
@@ -67,6 +89,63 @@ def compare_cases(cases, base, new):
 def compare(cases_dir, base, new):
     """Compare two versions over a directory of case files."""
     return compare_cases(load_cases(cases_dir), base, new)
+
+
+def bisect_cases(cases, versions, case_id=None):
+    """PL13: the first version where each trial case (or one case) got worse."""
+    return _bisect.bisect(engine.evaluate(cases), list(versions), case_id)
+
+
+def bisect(cases_dir, versions, case_id=None):
+    """Bisect over a directory of case files."""
+    return bisect_cases(load_cases(cases_dir), versions, case_id)
+
+
+def compare_results(base_result, new_result, base, new):
+    """Compare version `base` of one stored result with version `new` of another (or the
+    same) result, without the case files. Same version names get a suffix, @base and @new.
+
+    Groups are picked by the exact names given; only the labels get the suffix, so a
+    version whose own name contains "@" is never confused with another one."""
+    base_label, new_label = (f"{base}@base", f"{new}@new") if base == new else (base, new)
+    groups = ([dict(g, version=base_label) for g in base_result["groups"] if g["version"] == base] +
+              [dict(g, version=new_label) for g in new_result["groups"] if g["version"] == new])
+    return _compare.compare(groups, base_label, new_label)
+
+
+def bisect_result(result, versions, case_id=None):
+    """bisect over a stored result (the report.json structure)."""
+    return _bisect.bisect(result["groups"], list(versions), case_id)
+
+
+def label_mismatches(result):
+    """Labelled runs whose verdict differs from the label, for a stored result."""
+    return [dict(zip(("case_id", "version", "run_id", "label", "verdict"), m))
+            for m in engine.label_mismatches(result["groups"])]
+
+
+def list_checks():
+    """Every registered check: id, name, dimension, default severity and scope."""
+    return [{"check_id": c.check_id, "name": c.name, "dimension": c.dimension,
+             "severity": c.severity, "scope": c.scope}
+            for c in sorted(all_checks("run") + all_checks("group"),
+                            key=lambda c: int(c.check_id[1:]))]
+
+
+def check_comparable(old_manifest, new_manifest, allow_check_change=False):
+    """PL4.R2: raise ValueError naming the changed checks, unless allowed; return them."""
+    return manifest.check_comparable(old_manifest, new_manifest, allow_check_change)
+
+
+def dataset_members(cases):
+    """{"version", "cases", "splits", "members": {case_id: {"hash", "split"}}} for a store."""
+    return {**datasets.version(cases), "members": datasets.members(cases)}
+
+
+def diff_members(old_members, new_members):
+    """Cases added, removed or changed between two stored dataset versions."""
+    return datasets.diff_hashes({k: v["hash"] for k, v in old_members.items()},
+                                {k: v["hash"] for k, v in new_members.items()})
 
 
 def export_langfuse(cases, result, prefix="agent-evals", client=None):

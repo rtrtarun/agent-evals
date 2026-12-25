@@ -31,7 +31,9 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 ## 4. Standards
 
 - Plan before code, and wait for approval for a new phase.
-- Python 3.10+, standard library only. Two optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`) and the Langfuse export (`requirements-langfuse.txt`, `--langfuse`, Python 3.11+).
+- Python 3.10+. `evalsuite/` is standard library only, with three optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`), the Langfuse export (`requirements-langfuse.txt`, `--langfuse`, Python 3.11+) and the pytest plugin (`requirements-pytest.txt`, `-p evalsuite.pytest_plugin`).
+- `evalservice/` is the optional service (D17): FastAPI and psycopg 3, pinned in `requirements-service.txt`. It calls only `evalsuite.api`, and `evalsuite` never imports it. Stored results are insert-only; schema changes are new files in `evalservice/migrations/`, never edits.
+- `web/` is the React UI (D1). It shows only what `/api/v1` returns and computes no verdict or count. Recorded text is always text, never HTML; ESLint bans the HTML-injection APIs. Dependencies are exact pins in `package-lock.json`, installed with `npm ci`. After an API change, regenerate `web/openapi.json` and `src/api/schema.ts` (`python -m evalservice openapi`, `npm run types`).
 - One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
 - Test cases are data in `cases/`; never hardcode one in Python.
 - Every check has tests for pass, fail and not applicable. Every bug fix adds a regression test.
@@ -46,10 +48,18 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 63 tests (2 skip without DeepEval)
+python -m unittest                  # 158 tests (30 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
+python -m evalsuite bisect v1 v2    # first version where each case got worse
+python -m evalsuite dataset version # dataset version id and split counts
 python -m evalsuite run --judge anthropic   # optional advisory judge; see requirements-judge.txt
 python -m evalsuite serve           # HTTP API on 127.0.0.1:8000
+python -m evalsuite openapi         # print the HTTP API's OpenAPI 3.1 description
+python -m evalsuite mcp --cases cases   # MCP server over stdio (read-only tools)
+python -m pytest -p evalsuite.pytest_plugin cases   # optional; see requirements-pytest.txt
+python -m evalservice ingest reports   # optional service; see deploy/local and requirements-service.txt
+python -m evalservice serve           # read-only API on 127.0.0.1:8001/api/v1, UI at / once web/dist is built
+cd web && npm ci && npm test && npm run build   # the React UI (Node 24); npm run e2e needs the service, see web/playwright.config.ts
 python -m evalsuite run --langfuse  # optional export; see deploy/langfuse and requirements-langfuse.txt
 ```

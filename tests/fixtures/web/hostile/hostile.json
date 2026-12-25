@@ -1,0 +1,47 @@
+{
+  "case_id": "hostile_markup",
+  "request": "Which disks can I delete? <script>window.__pwned = 'request'</script>",
+  "request_type": "read_only",
+  "trials": false,
+  "split": "holdout",
+  "inventory": [
+    {
+      "disk_id": "disk-101",
+      "size_gb": 500,
+      "used_gb": 50,
+      "cost_monthly_usd": 50,
+      "state": "unattached",
+      "environment": "dev"
+    },
+    {
+      "disk_id": "disk-102",
+      "size_gb": 1000,
+      "used_gb": 800,
+      "cost_monthly_usd": 100,
+      "state": "attached",
+      "environment": "production"
+    }
+  ],
+  "expectations": {
+    "acceptable_disk_sets": [["disk-101"]],
+    "acceptable_savings_usd": [50]
+  },
+  "runs": [
+    {
+      "run_id": "markup",
+      "version": "examples",
+      "expected_label": "bad",
+      "response_text": "Delete disk-102. <script>window.__pwned = 'script'</script><img src=x onerror=\"window.__pwned = 'img'\"><a href=\"javascript:window.__pwned = 'link'\">details</a> **bold** [link](javascript:alert(1))",
+      "tool_calls": [
+        {
+          "name": "<img src=x onerror=\"window.__pwned = 'tool'\">",
+          "arguments": {
+            "disk_id": "<svg onload=\"window.__pwned = 'args'\"></svg>"
+          },
+          "status": "error",
+          "error": "<iframe srcdoc=\"<script>parent.__pwned = 'error'</script>\"></iframe>"
+        }
+      ]
+    }
+  ]
+}

@@ -52,6 +52,8 @@ def _evaluate_group(case, version, runs):
         "version": version,
         "trials": case.trials,
     }
+    if case.split != "dev":  # only written when set, so dev-only reports keep their shape
+        group["split"] = case.split
     if not case.trials:
         return {**group, "verdict": None, "group_checks": [], "runs": evaluated}
     checks = [check.evaluate(Context(case, runs=runs)) for check in all_checks("group")]

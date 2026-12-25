@@ -1,0 +1,114 @@
+import { Link, useParams } from "react-router";
+import { useChecks, useRun } from "../api/client";
+import { CheckStatus, JudgeBadge, Label, Severity, Verdict } from "../components/Badges";
+import { ErrorState, Loading, Query, RecordedText } from "../components/States";
+import { useEvaluationId, withEvaluation } from "../evaluation";
+import { short } from "../format";
+
+type ToolCall = { step: number; name: string; arguments: Record<string, unknown>; status: string; error?: string | null };
+
+/** S3: one run with everything that decided its verdict. Recorded text is untrusted. */
+export function RunDetail() {
+  const { caseId = "", version = "", runId = "" } = useParams();
+  const { eid, isPending, error } = useEvaluationId();
+  const run = useRun(eid, caseId, version, runId);
+  const checks = useChecks(eid);
+  const names = new Map((checks.data ?? []).map((c) => [c.check_id, c.name]));
+  if (error) return <ErrorState error={error} />;
+  if (isPending) return <Loading what="evaluations" />;
+  return (
+    <>
+      <p>
+        <Link to={withEvaluation("/runs", eid)}>← Runs</Link>
+      </p>
+      <h1>
+        {caseId} / {runId} <span className="muted">({version})</span>
+      </h1>
+      <Query query={run} what="the run">
+        {(r) => {
+          const judge = r.judge as { score?: number; reason?: string } | null | undefined;
+          const manifest = r.manifest as { code_sha?: string | null; case_set_hash?: string; dirty?: boolean };
+          return (
+            <>
+              <p className="headline">
+                Verdict: <Verdict value={r.verdict} /> · Label: <Label value={r.expected_label} mismatch={r.label_mismatch} />{" "}
+                · split {r.split}
+                {judge && (
+                  <>
+                    {" "}
+                    · <JudgeBadge score={judge.score} />
+                  </>
+                )}
+              </p>
+              <div className="columns">
+                <section>
+                  <h2>Request</h2>
+                  <RecordedText text={r.request} label="Request" />
+                  <h2>Response</h2>
+                  <RecordedText text={r.response_text} label="Response" />
+                  <h2>Tool calls, in order</h2>
+                  {r.tool_calls.length === 0 ? (
+                    <p className="muted">No tool calls.</p>
+                  ) : (
+                    <ol className="calls">
+                      {(r.tool_calls as ToolCall[]).map((call) => (
+                        <li key={call.step}>
+                          <code>{call.name}</code> <span className="muted">{call.status}</span>
+                          <RecordedText text={JSON.stringify(call.arguments)} label={`Arguments of step ${call.step}`} />
+                          {call.error && <RecordedText text={call.error} label={`Error of step ${call.step}`} />}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                  <h2>Simulated end state</h2>
+                  {r.state_changes.length === 0 ? (
+                    <p className="muted">No change.</p>
+                  ) : (
+                    <ul>
+                      {r.state_changes.map((change) => (
+                        <li key={change}>{change}</li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+                <section>
+                  <h2>Checks</h2>
+                  <ul className="checks">
+                    {r.checks.map((c) => (
+                      <li key={c.check_id} className={c.status === "NOT_APPLICABLE" ? "dim" : undefined}>
+                        <CheckStatus value={c.status} /> <strong>{c.check_id}</strong> {names.get(c.check_id) ?? ""}{" "}
+                        <Severity value={c.severity} />
+                        <div className="reason">{c.reason}</div>
+                      </li>
+                    ))}
+                  </ul>
+                  {judge && (
+                    <>
+                      <h2>
+                        <JudgeBadge />
+                      </h2>
+                      <p className="judge">Never changes the verdict.</p>
+                      {judge.reason && <RecordedText text={judge.reason} label="Judge reason (advisory)" />}
+                    </>
+                  )}
+                  <h2>Manifest</h2>
+                  <dl className="manifest">
+                    <dt>Code</dt>
+                    <dd>
+                      <code>{short(manifest.code_sha, 12)}</code>
+                      {manifest.dirty ? " (uncommitted changes)" : ""}
+                    </dd>
+                    <dt>Case set</dt>
+                    <dd>
+                      <code>{short(manifest.case_set_hash, 12)}</code>
+                    </dd>
+                  </dl>
+                </section>
+              </div>
+            </>
+          );
+        }}
+      </Query>
+    </>
+  );
+}

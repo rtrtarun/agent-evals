@@ -1,9 +1,11 @@
 """HTTP API: python -m evalsuite serve. Standard library only, localhost by default.
 
-GET  /health    {"status": "ok", "checks": ["C1", ..., "C11"]}
-POST /evaluate  body: one case object, or {"cases": [case, ...]}; returns the report data
-POST /compare   body: {"cases": [case, ...], "base": "v1", "new": "v2"}; returns the comparison
+GET  /health        {"status": "ok", "checks": ["C1", ..., "C12"]}
+GET  /openapi.json  the OpenAPI 3.1 description of these routes
+POST /evaluate      body: one case object, or {"cases": [case, ...]}; returns the report data
+POST /compare       body: {"cases": [case, ...], "base": "v1", "new": "v2"}; the comparison
 
+The routes are a table in routes.py; openapi.py describes the same table.
 Cases must carry an inline "inventory": the server never reads a file a request names.
 There is no authentication, so it binds to 127.0.0.1 unless told otherwise.
 The model judge is not offered here: it costs money and is slow.
@@ -11,9 +13,7 @@ The model judge is not offered here: it costs money and is slow.
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import api
-from .checks import REGISTRY
-from .models import InputError
+from . import routes
 
 MAX_BODY = 1_000_000  # bytes
 DRAIN_LIMIT = 1_000_000  # bytes of an oversized body read and dropped before the 413
@@ -42,13 +42,12 @@ class Handler(BaseHTTPRequestHandler):
             count -= len(chunk)
 
     def do_GET(self):
-        if self.path == "/health":
-            ids = sorted(REGISTRY, key=lambda k: int(k[1:]))
-            return self._send(200, {"status": "ok", "checks": ids})
-        self._send(404, {"error": f"no route GET {self.path}"})
+        route = routes.find("GET", self.path)
+        if route is None:
+            return self._send(404, {"error": f"no route GET {self.path}"})
+        self._send(200, route.handler(None))
 
     def do_POST(self):
-        routes = {"/evaluate": _evaluate, "/compare": _compare}
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError:
@@ -62,33 +61,16 @@ class Handler(BaseHTTPRequestHandler):
         # Read the body before any reply: closing with unread data resets the connection
         # on Windows, and the client then sees an abort instead of the 404 or 400.
         body = self.rfile.read(length)
-        if self.path not in routes:
+        route = routes.find("POST", self.path)
+        if route is None:
             return self._send(404, {"error": f"no route POST {self.path}"})
         try:
             payload = json.loads(body or b"null")
-            return self._send(200, routes[self.path](payload))
+            return self._send(200, route.handler(payload))
         except json.JSONDecodeError as error:
             return self._send(400, {"error": f"body is not JSON: {error}"})
         except ValueError as error:  # InputError, and compare's "no shared case"
             return self._send(400, {"error": str(error)})
-
-
-def _cases(payload):
-    if isinstance(payload, dict) and "cases" in payload:
-        return api.parse_cases(payload["cases"])
-    if isinstance(payload, dict):
-        return api.parse_cases([payload])
-    raise InputError("give one case object, or {\"cases\": [...]}")
-
-
-def _evaluate(payload):
-    return api.evaluate_cases(_cases(payload))
-
-
-def _compare(payload):
-    if not isinstance(payload, dict) or not {"base", "new"} <= set(payload):
-        raise InputError("give {\"cases\": [...], \"base\": ..., \"new\": ...}")
-    return api.compare_cases(_cases(payload), payload["base"], payload["new"])
 
 
 def make_server(host="127.0.0.1", port=8000, verbose=False):

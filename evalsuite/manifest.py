@@ -1,0 +1,125 @@
+"""Run manifest (PL4): what produced a result, kept out of report.json.
+
+    manifest = build(cases, judge="ollama")
+    manifest["case_set_hash"]      # also the dataset version id (PL12)
+    changed_checks(old, new)       # check ids whose code differs
+
+The case set is hashed from the parsed cases, not the file bytes. Reformatting a file,
+or checking it out with CRLF line endings, leaves the hash alone; changing what a case
+says changes it. Inline cases from the HTTP API hash the same way as files.
+"""
+import hashlib
+import inspect
+import json
+import subprocess
+from dataclasses import asdict
+from pathlib import Path
+
+from .checks import REGISTRY
+from .judge.base import CRITERIA_VERSION
+
+MANIFEST_VERSION = 1
+
+
+def _sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def _plain(value):
+    """Turn frozensets and tuples into sorted or ordered lists, so json.dumps is canonical."""
+    if isinstance(value, dict):
+        return {str(k): _plain(v) for k, v in value.items()}
+    if isinstance(value, (frozenset, set)):
+        return sorted((_plain(v) for v in value), key=repr)
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return value
+
+
+def canonical_case(case):
+    """One case as canonical JSON text: sorted keys, no whitespace choices left."""
+    return json.dumps(_plain(asdict(case)), sort_keys=True, separators=(",", ":"))
+
+
+def case_hash(case):
+    return _sha256(canonical_case(case).encode("utf-8"))
+
+
+def case_set_hash(cases):
+    """Hash over every case, in case_id order. Equal cases on any machine give equal hashes."""
+    return set_hash({c.case_id: case_hash(c) for c in cases})
+
+
+def set_hash(hashes):
+    """The case-set hash from {case_id: case_hash}, so a store can recompute it."""
+    lines = [f"{case_id}\0{hashes[case_id]}\n" for case_id in sorted(hashes)]
+    return _sha256("".join(lines).encode("utf-8"))
+
+
+def _source_hash(check):
+    path = Path(inspect.getsourcefile(type(check)))
+    return _sha256(path.read_bytes().replace(b"\r\n", b"\n"))[:16]
+
+
+def checks_version():
+    """Each registered check id with a short hash of its module source (LF-normalised)."""
+    return {check_id: _source_hash(REGISTRY[check_id])
+            for check_id in sorted(REGISTRY, key=lambda k: (len(k), k))}
+
+
+def _git(args, cwd):
+    try:
+        done = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True,
+                              timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def git_state(cwd=None):
+    """(commit sha or None, dirty). Outside git, or without git installed: (None, False)."""
+    cwd = cwd or Path(__file__).resolve().parent
+    sha = _git(["rev-parse", "HEAD"], cwd)
+    if sha is None:
+        return None, False
+    return sha, bool(_git(["status", "--porcelain"], cwd))
+
+
+def build(cases, judge=None, version=None, cwd=None):
+    """The manifest for grading `cases` (Case records) with this code."""
+    sha, dirty = git_state(cwd)
+    return {
+        "manifest_version": MANIFEST_VERSION,
+        "code_sha": sha,
+        "dirty": dirty,
+        "checks_version": checks_version(),
+        "case_set_hash": case_set_hash(cases),
+        "judge_criteria_version": CRITERIA_VERSION if judge else None,
+        "version": version,
+    }
+
+
+def changed_checks(old, new):
+    """Check ids added, removed or changed between two manifests' checks_version."""
+    a, b = old["checks_version"], new["checks_version"]
+    return sorted(set(a) ^ set(b) | {k for k in set(a) & set(b) if a[k] != b[k]},
+                  key=lambda k: (len(k), k))
+
+
+def check_comparable(old, new, allow_check_change=False):
+    """PL4.R2: refuse to compare results graded by different check code, unless allowed.
+
+    Returns the changed check ids (empty when the checks are the same)."""
+    changed = changed_checks(old, new)
+    if changed and not allow_check_change:
+        raise ValueError(f"the checks differ between the two evaluations: {', '.join(changed)}. "
+                         "Pass allow_check_change to compare anyway.")
+    return changed
+
+
+def write(manifest, out_dir):
+    path = Path(out_dir) / "manifest.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+                    encoding="utf-8", newline="\n")
+    return path

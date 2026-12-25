@@ -12,7 +12,7 @@ Built on `main`:
 
 | Capability | How |
 |---|---|
-| Deterministic checks | C1–C11, one module each |
+| Deterministic checks | C1–C12, one module each |
 | Verdicts a model cannot override | Any failed critical or high check is `FAIL`. The judge is advisory and stored apart. |
 | End-state checks | Tool calls are replayed against a mock inventory, and C10 checks what is left afterwards |
 | Repeated trials | pass@k, pass^k and the consistency check C9 |
