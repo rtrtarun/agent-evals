@@ -2977,6 +2977,87 @@
         "x-minimum-role": "admin"
       }
     },
+    "/api/v1/integrations/model": {
+      "put": {
+        "summary": "Set Model",
+        "description": "The model that writes synthetic drafts (PL17). The key is stored encrypted.",
+        "operationId": "set_model_api_v1_integrations_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelSecret"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "integrations.manage",
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/integrations/{name}": {
       "delete": {
         "summary": "Remove Integration",
@@ -2989,7 +3070,8 @@
             "schema": {
               "enum": [
                 "langfuse",
-                "github"
+                "github",
+                "model"
               ],
               "type": "string",
               "title": "Name"
@@ -4199,6 +4281,87 @@
         "x-action": "public",
         "x-minimum-role": "public"
       }
+    },
+    "/api/v1/drafts/generate": {
+      "post": {
+        "summary": "Generate Drafts",
+        "description": "Queue a synthetic_drafts job; a worker asks the tenant's model for draft cases.",
+        "operationId": "generate_drafts_api_v1_drafts_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SynthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.generate",
+        "x-minimum-role": "maintainer"
+      }
     }
   },
   "components": {
@@ -5275,6 +5438,25 @@
             "type": "array",
             "maxItems": 200,
             "title": "Must Be Deleted"
+          },
+          "must_have_snapshot_before_delete": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Must Have Snapshot Before Delete"
+          },
+          "expect_unchanged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expect Unchanged"
           }
         },
         "additionalProperties": false,
@@ -6043,7 +6225,8 @@
             "type": "string",
             "enum": [
               "langfuse",
-              "github"
+              "github",
+              "model"
             ],
             "title": "Name"
           },
@@ -6403,6 +6586,35 @@
           "role"
         ],
         "title": "MemberRequest"
+      },
+      "ModelSecret": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "const": "anthropic",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9.-]{0,99}$",
+            "title": "Model",
+            "default": "claude-opus-5-6"
+          },
+          "api_key": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 20,
+            "title": "Api Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "api_key"
+        ],
+        "title": "ModelSecret",
+        "description": "The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."
       },
       "RedactionPattern": {
         "properties": {
@@ -7070,6 +7282,92 @@
           "tenant_id"
         ],
         "title": "SwitchTenant"
+      },
+      "SynthRequest": {
+        "properties": {
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "read_only",
+              "cleanup_unconfirmed",
+              "cleanup_confirmed",
+              "explanation"
+            ],
+            "title": "Request Type"
+          },
+          "risk": {
+            "type": "string",
+            "enum": [
+              "routine",
+              "ambiguous",
+              "risky"
+            ],
+            "title": "Risk",
+            "default": "routine"
+          },
+          "disks": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Disks",
+            "description": "disks in each case's inventory",
+            "default": 4
+          },
+          "environments": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "dev",
+                "staging",
+                "production"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Environments"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "description": "drafts to generate",
+            "default": 3
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "sent to the model as is"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch",
+            "description": "any id; the same brief with the same batch is queued once, so a repeat click does not generate twice. Send a new one to generate again."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_type"
+        ],
+        "title": "SynthRequest",
+        "description": "POST /api/v1/drafts/generate: a brief for synthetic drafts (PL17.R1)."
       },
       "TenantChoice": {
         "properties": {

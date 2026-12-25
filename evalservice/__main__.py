@@ -12,8 +12,8 @@ cannot migrate or leave the service's roles (security review SR-1). worker runs 
 import argparse
 import sys
 
-from . import (audit, config, db, imports, ingest, jobs, retention, scoped, tenants,
-               vault)
+from . import (audit, config, db, imports, ingest, jobs, retention, scoped, synth,
+               tenants, vault)
 from .auth.guard import LOOPBACK
 
 
@@ -136,7 +136,9 @@ def main(argv=None):
             import logging
             _log_to_stderr(logging)
             db.start()   # migrate as the owner; as evals_service, refuse an old schema
-            imports.install(config.from_env())
+            settings = config.from_env()
+            imports.install(settings)
+            synth.install(settings)
             if not jobs.HANDLERS:
                 print("worker: no job kinds are handled yet", file=sys.stderr)
             with db.connect() as conn:

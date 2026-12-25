@@ -117,7 +117,7 @@
       "id": "PL17",
       "name": "Synthetic drafts",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl17-synthetic-case-drafts"
     },
     {
@@ -145,7 +145,7 @@
       "id": "PL21",
       "name": "Trace import",
       "milestone": "M3",
-      "status": "in progress",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl21-trace-import-from-langfuse"
     },
     {

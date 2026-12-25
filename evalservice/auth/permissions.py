@@ -16,6 +16,7 @@ ACTIONS = {
     "drafts.edit": "author",          # fill in fields to confirm; ask GitHub about a PR
     "drafts.reject": "author",        # reject a draft, with a reason
     "drafts.approve": "maintainer",   # open the pull request that adds the case
+    "drafts.generate": "maintainer",  # queue synthetic drafts from a brief (PL17)
     "members.manage": "admin",        # members and roles
     "keys.manage": "admin",           # API keys
     "integrations.manage": "admin",   # Langfuse and GitHub credentials, limits

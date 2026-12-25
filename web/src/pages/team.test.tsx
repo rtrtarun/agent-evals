@@ -228,4 +228,32 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
     await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
     expect(await screen.findByLabelText("New API key")).toHaveTextContent("evk_123456789abc_secret");
   });
+
+  it("sets the model for synthetic drafts, and the GitHub webhook secret only when given", async () => {
+    const sent: Record<string, unknown> = {};
+    const keep = (name: string) => async (_url: URL, request: Request) => {
+      sent[name] = await request.json();
+      return { name, summary: {}, updated_by: "user:u_ada", updated_at: "2026-12-25T10:00:00Z" };
+    };
+    fakeApi({
+      "/me": ADMIN, "/evaluations": [], "GET /api-keys": [], "/integrations": [],
+      "PUT /integrations/model": keep("model"), "PUT /integrations/github": keep("github"),
+    });
+    renderAt("/settings");
+    const model = await screen.findByRole("form", { name: "Set up the model" });
+    expect(within(model).getByRole("textbox", { name: "Model" })).toHaveValue("claude-opus-5-6");
+    await userEvent.type(within(model).getByLabelText("API key"), "sk-test-0123456789abcdef");
+    await userEvent.click(within(model).getByRole("button", { name: "Save model" }));
+    await waitFor(() =>
+      expect(sent.model).toEqual({ provider: "anthropic", model: "claude-opus-5-6", api_key: "sk-test-0123456789abcdef" }),
+    );
+    const github = screen.getByRole("form", { name: "Set up the GitHub App" });
+    const fields: [string, string][] = [["App id", "11"], ["Installation id", "22"], ["Repository (owner/name)", "o/cases"]];
+    for (const [name, value] of fields) {
+      await userEvent.type(within(github).getByRole("textbox", { name }), value);
+    }
+    await userEvent.type(within(github).getByRole("textbox", { name: "Private key (PEM)" }), "pem");
+    await userEvent.click(within(github).getByRole("button", { name: "Save GitHub App" }));
+    await waitFor(() => expect(sent.github).toMatchObject({ app_id: "11", webhook_secret: null }));
+  });
 });

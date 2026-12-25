@@ -333,7 +333,7 @@ class TenantLimits(BaseModel):
     evaluations_per_hour: Optional[int]
 
 
-IntegrationName = Literal["langfuse", "github"]
+IntegrationName = Literal["langfuse", "github", "model"]
 
 
 class Integration(BaseModel):
@@ -575,6 +575,8 @@ class DraftEndState(BaseModel):
     model_config = ConfigDict(extra="forbid")
     must_exist: list[str] = Field(default_factory=list, max_length=200)
     must_be_deleted: list[str] = Field(default_factory=list, max_length=200)
+    must_have_snapshot_before_delete: list[str] = Field(default_factory=list, max_length=200)
+    expect_unchanged: Optional[bool] = None
 
 
 class DraftExpectations(BaseModel):
@@ -600,3 +602,28 @@ class DraftEdit(BaseModel):
 class DraftReject(BaseModel):
     model_config = ConfigDict(extra="forbid")
     reason: str = Field(min_length=1, max_length=2000)
+
+
+# -- M3.4 synthetic drafts (PL17) ----------------------------------------------------------
+
+class ModelSecret(BaseModel):
+    """The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."""
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["anthropic"]
+    model: str = Field("claude-opus-5-6", pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$")
+    api_key: str = Field(min_length=20, max_length=300)
+
+
+class SynthRequest(BaseModel):
+    """POST /api/v1/drafts/generate: a brief for synthetic drafts (PL17.R1)."""
+    model_config = ConfigDict(extra="forbid")
+    request_type: RequestType
+    risk: Literal["routine", "ambiguous", "risky"] = "routine"
+    disks: int = Field(4, ge=1, le=20, description="disks in each case's inventory")
+    environments: list[Literal["dev", "staging", "production"]] = Field(
+        default_factory=list, max_length=3)
+    count: int = Field(3, ge=1, le=10, description="drafts to generate")
+    notes: Optional[str] = Field(None, max_length=500, description="sent to the model as is")
+    batch: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$", description=(
+        "any id; the same brief with the same batch is queued once, so a repeat click does "
+        "not generate twice. Send a new one to generate again."))

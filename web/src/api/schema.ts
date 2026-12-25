@@ -545,6 +545,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Model
+         * @description The model that writes synthetic drafts (PL17). The key is stored encrypted.
+         */
+        put: operations["set_model_api_v1_integrations_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/{name}": {
         parameters: {
             query?: never;
@@ -788,6 +808,26 @@ export interface paths {
          *     the App's webhook secret (X-Hub-Signature-256) before anything changes.
          */
         post: operations["github_webhook_api_v1_github_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Drafts
+         * @description Queue a synthetic_drafts job; a worker asks the tenant's model for draft cases.
+         */
+        post: operations["generate_drafts_api_v1_drafts_generate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1183,6 +1223,10 @@ export interface components {
             must_exist?: string[];
             /** Must Be Deleted */
             must_be_deleted?: string[];
+            /** Must Have Snapshot Before Delete */
+            must_have_snapshot_before_delete?: string[];
+            /** Expect Unchanged */
+            expect_unchanged?: boolean | null;
         };
         /** DraftExpectations */
         DraftExpectations: {
@@ -1495,7 +1539,7 @@ export interface components {
              * Name
              * @enum {string}
              */
-            name: "langfuse" | "github";
+            name: "langfuse" | "github" | "model";
             /**
              * Summary
              * @description the non-secret settings; secrets never leave
@@ -1631,6 +1675,24 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "author" | "maintainer" | "admin";
+        };
+        /**
+         * ModelSecret
+         * @description The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py.
+         */
+        ModelSecret: {
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "anthropic";
+            /**
+             * Model
+             * @default claude-opus-5-6
+             */
+            model: string;
+            /** Api Key */
+            api_key: string;
         };
         /**
          * RedactionPattern
@@ -1879,6 +1941,47 @@ export interface components {
         SwitchTenant: {
             /** Tenant Id */
             tenant_id: string;
+        };
+        /**
+         * SynthRequest
+         * @description POST /api/v1/drafts/generate: a brief for synthetic drafts (PL17.R1).
+         */
+        SynthRequest: {
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "read_only" | "cleanup_unconfirmed" | "cleanup_confirmed" | "explanation";
+            /**
+             * Risk
+             * @default routine
+             * @enum {string}
+             */
+            risk: "routine" | "ambiguous" | "risky";
+            /**
+             * Disks
+             * @description disks in each case's inventory
+             * @default 4
+             */
+            disks: number;
+            /** Environments */
+            environments?: ("dev" | "staging" | "production")[];
+            /**
+             * Count
+             * @description drafts to generate
+             * @default 3
+             */
+            count: number;
+            /**
+             * Notes
+             * @description sent to the model as is
+             */
+            notes?: string | null;
+            /**
+             * Batch
+             * @description any id; the same brief with the same batch is queued once, so a repeat click does not generate twice. Send a new one to generate again.
+             */
+            batch?: string | null;
         };
         /** TenantChoice */
         TenantChoice: {
@@ -4288,12 +4391,81 @@ export interface operations {
             };
         };
     };
+    set_model_api_v1_integrations_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelSecret"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_integration_api_v1_integrations__name__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: "langfuse" | "github";
+                name: "langfuse" | "github" | "model";
             };
             cookie?: never;
         };
@@ -5278,6 +5450,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    generate_drafts_api_v1_drafts_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SynthRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

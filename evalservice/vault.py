@@ -23,6 +23,7 @@ KINDS = {
     "github": {"summary": ("app_id", "installation_id", "repository", "base_branch",
                            "cases_path"),
                "secret": ("private_key", "webhook_secret")},
+    "model": {"summary": ("provider", "model"), "secret": ("api_key",)},
 }
 
 
@@ -122,6 +123,13 @@ def register(app, auth, conn):
     def set_github(body: schemas.GithubSecret, c=Depends(conn),
                    ctx=Depends(auth.require("integrations.manage"))):
         return _set(c, ctx, "github", body.model_dump())
+
+    @app.put("/api/v1/integrations/model", response_model=schemas.Integration,
+             **action("integrations.manage"))
+    def set_model(body: schemas.ModelSecret, c=Depends(conn),
+                  ctx=Depends(auth.require("integrations.manage"))):
+        """The model that writes synthetic drafts (PL17). The key is stored encrypted."""
+        return _set(c, ctx, "model", body.model_dump())
 
     @app.delete("/api/v1/integrations/{name}", status_code=204,
                 **action("integrations.manage"))

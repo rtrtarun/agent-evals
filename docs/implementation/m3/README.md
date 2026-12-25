@@ -10,7 +10,7 @@ The goal of M3: real assistant traffic becomes new test cases, with personal dat
 | M3.1 Personal data redaction (PL19) | [02-redaction.md](02-redaction.md) | Built: patterns, the Presidio and spaCy pass, tenant settings. Runs on every import since M3.2 |
 | M3.2 Trace import, all sources (PL21) | [03-trace-import.md](03-trace-import.md) | Built: Langfuse, OTLP JSON (GenAI, OpenInference) and run exports; drafts stored redacted; `POST /api/v1/imports` and `import-traces` |
 | M3.3 Drafts inbox and approval (S10, S11) | [04-drafts.md](04-drafts.md) | Built: the inbox and draft screens, approval by pull request, the signed webhook and sync |
-| M3.4 Synthetic case drafts (PL17) | 05-synthetic.md | Not started |
+| M3.4 Synthetic case drafts (PL17) | [05-synthetic.md](05-synthetic.md) | Built for Anthropic models: the brief, holdout-free examples, the model integration, the job and the S10 form |
 | M3.5 Adversarial cases (PL29) | 06-adversarial.md | Not started. The optional `tags` field is approved (D3, extended) |
 | M3.6 Prompt and model registry link (PL16) | 07-registry.md | Not started. The optional `versions.json` is approved (D3, extended) |
 

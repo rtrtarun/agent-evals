@@ -73,6 +73,50 @@ describe("S10 drafts inbox (PL21.R5)", () => {
   });
 });
 
+describe("PL17 synthetic drafts", () => {
+  const GENERATOR = { ...MAINTAINER, actions: [...MAINTAINER.actions, "drafts.generate"] };
+  const JOB = {
+    job_id: "j_1", kind: "synthetic_drafts", status: "done", attempts: 1, created_by: "user:u_bo",
+    created_at: "2026-12-25T08:00:00Z", result: { drafts: ["d_7", "d_8"] }, last_error: null,
+  };
+
+  it("queues a generation from the brief and shows how it ended", async () => {
+    let sent: Record<string, unknown> | undefined;
+    fakeApi({
+      "/me": GENERATOR,
+      "/evaluations": [],
+      "/drafts": [],
+      "POST /drafts/generate": async (_url: URL, request: Request) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return new Response(JSON.stringify({ job: { ...JOB, status: "queued", result: null }, queued: true }), {
+          status: 202,
+          headers: { "Content-Type": "application/json" },
+        });
+      },
+      "/jobs/j_1": JOB,
+    });
+    renderAt("/drafts");
+    await userEvent.click(await screen.findByText("Generate drafts"));
+    const form = screen.getByRole("form", { name: "Generate drafts" });
+    await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Risk" }), "risky");
+    await userEvent.click(within(form).getByRole("checkbox", { name: "production" }));
+    await userEvent.click(within(form).getByRole("button", { name: "Generate" }));
+    await waitFor(() => expect(sent).toBeDefined());
+    expect(sent).toMatchObject({
+      request_type: "cleanup_unconfirmed", risk: "risky", disks: 4, count: 3, environments: ["production"], notes: null,
+    });
+    expect(sent!.batch).toMatch(/^[a-z0-9]+$/);
+    expect(await screen.findByRole("status")).toHaveTextContent("done, 2 drafts added");
+  });
+
+  it("is hidden from an author", async () => {
+    fakeApi({ "/me": AUTHOR, "/evaluations": [], "/drafts": [] });
+    renderAt("/drafts");
+    await screen.findByRole("heading", { name: "Drafts" });
+    expect(screen.queryByText("Generate drafts")).toBeNull();
+  });
+});
+
 describe("S11 draft review (PL21.R5, PL17.R3)", () => {
   it("shows recorded text as text, never as HTML", async () => {
     fakeApi({ "/me": AUTHOR, "/evaluations": [], "/drafts/d_1": DRAFT });

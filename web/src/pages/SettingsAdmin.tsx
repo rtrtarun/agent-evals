@@ -7,6 +7,7 @@ import {
   useSetGithub,
   useSetLangfuse,
   useSetLimit,
+  useSetModel,
   useTenants,
 } from "../api/client";
 import { MutationError, Query } from "../components/States";
@@ -35,6 +36,8 @@ export function Integrations() {
     webhook_secret: "",
   });
   const lf = useFields({ host: "", public_key: "", secret_key: "" });
+  const setModel = useSetModel();
+  const md = useFields({ model: "claude-opus-5-6", api_key: "" });
   return (
     <section aria-labelledby="integrations-heading">
       <h2 id="integrations-heading">Integrations</h2>
@@ -117,6 +120,33 @@ export function Integrations() {
           Save Langfuse
         </button>
         <MutationError mutation={langfuse} />
+      </form>
+      <h3>Model, for synthetic drafts</h3>
+      <p className="muted">
+        Generated drafts send the brief and up to three non-holdout cases to this provider. Claude Opus 5.6 needs an
+        organization with 30-day data retention.
+      </p>
+      <form
+        className="stack"
+        aria-label="Set up the model"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setModel.mutate({ provider: "anthropic", ...md.fields }, { onSuccess: md.reset });
+        }}
+      >
+        <label>
+          Provider <input value="anthropic" readOnly />
+        </label>
+        <label>
+          Model <input required {...md.bind("model")} />
+        </label>
+        <label>
+          API key <input type="password" required minLength={20} autoComplete="off" {...md.bind("api_key")} />
+        </label>
+        <button type="submit" disabled={setModel.isPending}>
+          Save model
+        </button>
+        <MutationError mutation={setModel} />
       </form>
     </section>
   );

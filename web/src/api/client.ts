@@ -3,6 +3,7 @@
 // The UI shows what these calls return and never computes a verdict or count (PL23.R1).
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import createClient from "openapi-fetch";
+import { useEffect } from "react";
 import type { components, paths } from "./schema";
 
 export type Schemas = components["schemas"];
@@ -385,6 +386,34 @@ export const useSyncDraft = () =>
   useWrite(
     (draft_id: string) => unwrap(client.POST("/api/v1/drafts/{draft_id}/sync", { params: { path: { draft_id } } })),
     DRAFT_QUERIES,
+  );
+
+// M3.4 synthetic drafts (PL17): queue a generation, then follow its job
+
+export const useGenerateDrafts = () =>
+  useWrite((body: Schemas["SynthRequest"]) => unwrap(client.POST("/api/v1/drafts/generate", { body })), ["audit"]);
+
+/** A job's status, asked again every few seconds until it has finished. */
+export const useJob = (job_id?: string) =>
+  useQuery({
+    queryKey: ["job", job_id],
+    enabled: !!job_id,
+    refetchInterval: (query) => (["done", "failed"].includes(query.state.data?.status ?? "") ? false : 3000),
+    queryFn: () => unwrap(client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id: job_id! } } })),
+  });
+
+/** Refresh the drafts inbox once a job has finished. */
+export const useRefreshDraftsWhenDone = (status?: string) => {
+  const queries = useQueryClient();
+  useEffect(() => {
+    if (status === "done" || status === "failed") void queries.invalidateQueries({ queryKey: ["drafts"] });
+  }, [status, queries]);
+};
+
+export const useSetModel = () =>
+  useWrite(
+    (body: Schemas["ModelSecret"]) => unwrap(client.PUT("/api/v1/integrations/model", { body })),
+    ["integrations", "audit"],
   );
 
 /** The export is a file: the browser downloads it from this address with the session cookie. */

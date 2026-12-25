@@ -589,13 +589,14 @@ class Storage(Database):
         self.assertEqual(len(self.owner("SELECT 1 FROM draft_cases")), 3)
 
     def test_pl21_t2_drafts_are_never_graded(self):
-        """Structural: only imports.py, drafts.py (the inbox, M3.3) and the tenant lists
-        name draft_cases, and evalsuite never does. An evaluation grades the cases in its
+        """Structural: only imports.py, drafts.py (the inbox, M3.3), synth.py (generated
+        drafts, M3.4) and the tenant lists name draft_cases, and evalsuite never does. An evaluation grades the cases in its
         request and nothing else."""
         users = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "evalservice").rglob("*.py")
                        if "draft_cases" in p.read_text(encoding="utf-8"))
         self.assertEqual(users, ["evalservice/drafts.py", "evalservice/imports.py",
-                                 "evalservice/retention.py", "evalservice/tenants.py"])
+                                 "evalservice/retention.py", "evalservice/synth.py",
+                                 "evalservice/tenants.py"])
         self.assertEqual([p for p in (ROOT / "evalsuite").rglob("*.py")
                           if "draft" in p.read_text(encoding="utf-8").lower()
                           and "draft_cases" in p.read_text(encoding="utf-8")], [])

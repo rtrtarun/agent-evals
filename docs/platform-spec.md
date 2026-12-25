@@ -923,7 +923,7 @@ flowchart TD
 | S13 | Alerts | Rules, recent alerts, mutes | Add rule, mute | view all; edit maintainer | M4 |
 | S14 | Audit log | Events with actor, action, target, time; chain status | Filter, verify chain | maintainer and up | M2 |
 | S15 | Members and roles | Members, roles, last seen | Invite, change role, remove | admin | M2 |
-| S16 | Settings | Tenant, API keys, integrations (Langfuse, GitHub, alert channels), limits | Create or revoke keys, connect integrations | admin | M2 |
+| S16 | Settings | Tenant, API keys, integrations (Langfuse, GitHub, the model for synthetic drafts, alert channels), limits | Create or revoke keys, connect integrations | admin | M2 |
 | S17 | Platform status | Each feature PL1–PL30: milestone, built or design, link to its spec section | none | all | M1 |
 
 ### 11.4 Wireframes

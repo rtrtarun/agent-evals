@@ -18,6 +18,7 @@
     api.bisect_result(result, ["v1", "v2"])
     api.check_comparable(old_manifest, new_manifest)          # PL4.R2
     api.dataset_members(cases); api.diff_members(a, b)        # PL12 without the files
+    api.holdout_ids(cases)                                     # PL12.R4: never as examples
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
@@ -31,7 +32,7 @@ from .models import InputError, check_cases, load_cases, parse_case
 __all__ = ["InputError", "bisect", "bisect_cases", "bisect_result", "build_manifest",
            "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
            "diff_members", "evaluate", "evaluate_case", "evaluate_cases", "export_langfuse",
-           "label_mismatches", "list_checks", "load", "parse_cases", "write_report"]
+           "holdout_ids", "label_mismatches", "list_checks", "load", "parse_cases", "write_report"]
 
 
 def load(cases_dir="cases"):
@@ -146,6 +147,11 @@ def diff_members(old_members, new_members):
     """Cases added, removed or changed between two stored dataset versions."""
     return datasets.diff_hashes({k: v["hash"] for k, v in old_members.items()},
                                 {k: v["hash"] for k, v in new_members.items()})
+
+
+def holdout_ids(cases):
+    """Ids of the holdout cases (PL12.R4). Generators and tuning must leave them out."""
+    return datasets.holdout_ids(cases)
 
 
 def export_langfuse(cases, result, prefix="agent-evals", client=None):

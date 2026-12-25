@@ -273,6 +273,11 @@ class FakeGitHub:
             return httpx.Response(201, json={"ref": body["ref"]})
         if rest.startswith("contents/"):
             name = rest.removeprefix("contents/")
+            inside = sorted(p for p in self.files if p.startswith(name + "/")
+                            and "/" not in p[len(name) + 1:])
+            if method == "GET" and inside:   # a folder: its files
+                return httpx.Response(200, json=[
+                    {"type": "file", "name": p.rsplit("/", 1)[-1], "path": p} for p in inside])
             if method == "GET" and name in self.files:
                 return httpx.Response(200, json={"sha": "blob-sha", "content": base64.b64encode(
                     self.files[name].encode()).decode()})
@@ -373,7 +378,8 @@ def sample_request(route):
               "/api/v1/api-keys": {"name": "probe", "role": "viewer"},
               "/api/v1/me/tenant": {"tenant_id": "acme"},
               "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"},
-              "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"}}
+              "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"},
+              "/api/v1/drafts/generate": {"request_type": "read_only"}}
     return path, bodies.get(route.path)
 
 
@@ -667,6 +673,11 @@ class AuditLog(unittest.TestCase):
                 "/api/v1/integrations/github",
                 json={"app_id": "11", "installation_id": "22", "repository": "o/cases",
                       "private_key": pem})),
+            ("PUT", "/api/v1/integrations/model", "acme", lambda: admin.put(
+                "/api/v1/integrations/model",
+                json={"provider": "anthropic", "api_key": "sk-probe-" + "x" * 20})),
+            ("POST", "/api/v1/drafts/generate", "acme", lambda: admin.post(
+                "/api/v1/drafts/generate", json={"request_type": "read_only"})),
             ("PUT", "/api/v1/drafts/{draft_id}", "acme",
              lambda: admin.put(f"/api/v1/drafts/{drafts[0]}", json=fill)),
             ("POST", "/api/v1/drafts/{draft_id}/approve", "acme",
@@ -707,12 +718,13 @@ class AuditLog(unittest.TestCase):
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:15]
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:17]
         self.assertEqual(actions, ["import.queue", "redaction.set", "review.record",
                                    "integration.remove", "draft.reject", "draft.merge",
-                                   "draft.approve", "draft.edit", "integration.set",
-                                   "integration.set", "api_key.revoke", "api_key.create",
-                                   "member.remove", "member.add", "evaluation.start"])
+                                   "draft.approve", "draft.edit", "synth.queue",
+                                   "integration.set", "integration.set", "integration.set",
+                                   "api_key.revoke", "api_key.create", "member.remove",
+                                   "member.add", "evaluation.start"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])

@@ -15,6 +15,7 @@ the one repository. Credentials come from vault.read and are never logged or ret
 """
 import base64
 import json
+import posixpath
 import re
 import time
 
@@ -153,6 +154,46 @@ def open_case_pr(http, github, draft, case_text, body):
     pull = call("pull request", "POST", f"/repos/{repo}/pulls", json={
         "title": title, "head": branch, "base": base, "body": body})
     return pull["html_url"], pull["number"]
+
+
+def read_cases(http, github, limit=20):
+    """M3.4: up to limit case files from {cases_path} on the base branch, as parsed JSON,
+    in name order. An inventory_ref inside the repository is read and inlined, as the
+    loader does with files. A file that is not JSON, or whose inventory cannot be read, is
+    skipped. The caller removes holdout cases before any of them reach a model (PL12.R4)."""
+    repo, base, folder = github["repository"], github["base_branch"], github["cases_path"]
+    call = _session(http, github)
+    files = {}
+
+    def read(path):
+        if path not in files:
+            found = call("case file", "GET", f"/repos/{repo}/contents/{path}?ref={base}",
+                         missing_ok=True)
+            try:
+                files[path] = json.loads(base64.b64decode(found["content"]))
+            except (KeyError, TypeError, ValueError):
+                files[path] = None
+        return files[path]
+
+    listing = call("cases folder", "GET", f"/repos/{repo}/contents/{folder}?ref={base}",
+                   missing_ok=True) or []
+    names = sorted(e["path"] for e in listing if isinstance(e, dict) and e.get("type") == "file"
+                   and str(e.get("name", "")).endswith(".json"))
+    cases = []
+    for path in names[:limit]:
+        case = read(path)
+        if not isinstance(case, dict):
+            continue
+        ref = case.get("inventory_ref")
+        if isinstance(ref, str):
+            target = posixpath.normpath(posixpath.join(folder, ref))
+            inventory = None if target.startswith(("..", "/")) else read(target)
+            if not isinstance(inventory, list):
+                continue
+            case = {k: v for k, v in case.items() if k != "inventory_ref"} | {
+                "inventory": inventory}
+        cases.append(case)
+    return cases
 
 
 def pull_state(http, github, number):
