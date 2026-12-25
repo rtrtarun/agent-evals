@@ -9,17 +9,19 @@
     one = api.evaluate_case(case_dict)             # a case object, inventory inline
     diff = api.compare("cases", "v1", "v2")        # same content as comparison.json
     api.write_report(result, "reports")            # report.json and report.md
+    result, man = api.evaluate("cases", with_manifest=True)  # manifest: what produced it
     api.export_langfuse(api.load("cases"), result) # optional; needs requirements-langfuse.txt
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
 from . import compare as _compare
-from . import engine, report
+from . import engine, manifest, report
 from . import judge as _judge
 from .models import InputError, check_cases, load_cases, parse_case
 
-__all__ = ["InputError", "compare", "compare_cases", "evaluate", "evaluate_case",
-           "evaluate_cases", "export_langfuse", "load", "parse_cases", "write_report"]
+__all__ = ["InputError", "build_manifest", "compare", "compare_cases", "evaluate",
+           "evaluate_case", "evaluate_cases", "export_langfuse", "load", "parse_cases",
+           "write_report"]
 
 
 def load(cases_dir="cases"):
@@ -35,8 +37,12 @@ def parse_cases(items, base_dir=None):
                         for index, item in enumerate(items)], "the request")
 
 
-def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None):
-    """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory)."""
+def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None,
+                   with_manifest=False):
+    """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory).
+
+    With with_manifest=True, return (result, manifest). The manifest (PL4) is never put
+    inside the result, so the result stays the same for the same input."""
     groups = engine.evaluate(cases, version)
     if not groups:
         raise InputError(f"no runs for version {version!r}")
@@ -46,7 +52,14 @@ def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cach
     result = report.data(groups)
     result["label_mismatches"] = [dict(zip(("case_id", "version", "run_id", "label", "verdict"), m))
                                   for m in engine.label_mismatches(groups)]
+    if with_manifest:
+        return result, build_manifest(cases, judge=judge, version=version)
     return result
+
+
+def build_manifest(cases, judge=None, version=None):
+    """What would produce a result for these cases: code, checks, case set, judge criteria."""
+    return manifest.build(cases, judge=judge, version=version)
 
 
 def evaluate(cases_dir="cases", **options):

@@ -3,7 +3,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from . import api, compare, report
+from . import api, compare, manifest, report
 from .judge import JudgeError
 from .langfuse_export import ExportError
 from .models import load_cases
@@ -53,7 +53,8 @@ def main(argv=None):
             print(compare.markdown(result))
             return 1 if args.fail_on_regression and result["regressions"] else 0
         cache = args.judge_cache or Path(args.out) / "judge_cache.json"
-        result = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache)
+        result, man = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache,
+                                         with_manifest=True)
         if args.langfuse:
             sent = api.export_langfuse(cases, result, prefix=args.langfuse_prefix)
             for dataset, runs in sent.items():
@@ -64,6 +65,9 @@ def main(argv=None):
         return 2
     groups = result["groups"]
     report.write(groups, args.out)
+    manifest.write(man, args.out)
+    if man["dirty"]:
+        print("warning: uncommitted changes; manifest.json is marked dirty", file=sys.stderr)
     print(report.console(groups))
     for m in result["label_mismatches"]:
         print("label mismatch:", m["case_id"], m["version"], m["run_id"], m["label"], m["verdict"])

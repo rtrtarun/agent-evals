@@ -8,7 +8,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import api, report
+from . import api, manifest, report
 from . import compare as _compare
 from .judge import JudgeError
 
@@ -29,10 +29,12 @@ def main(env=None):
     base, new, judge = env.get("EVALS_BASE", ""), env.get("EVALS_NEW", ""), env.get("EVALS_JUDGE")
     try:
         cases = api.load(env.get("EVALS_CASES") or "cases")
-        result = api.evaluate_cases(cases, judge=judge or None,
-                                    judge_model=env.get("EVALS_JUDGE_MODEL") or None,
-                                    judge_cache=out / "judge_cache.json" if judge else None)
+        result, man = api.evaluate_cases(cases, judge=judge or None,
+                                         judge_model=env.get("EVALS_JUDGE_MODEL") or None,
+                                         judge_cache=out / "judge_cache.json" if judge else None,
+                                         with_manifest=True)
         api.write_report(result, out)
+        manifest.write(man, out)
         comparison = api.compare_cases(cases, base, new) if base and new else None
         if comparison:
             _compare.write(comparison, out)
