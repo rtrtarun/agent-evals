@@ -3,7 +3,7 @@ React app generates its TypeScript types from that file (PL27.R4, M1.9)."""
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Verdict = Literal["PASS", "BORDERLINE", "FAIL"]
 Status = Literal["PASS", "PARTIAL", "FAIL", "NOT_APPLICABLE"]
@@ -359,3 +359,75 @@ class GithubSecret(BaseModel):
     base_branch: str = Field("main", pattern=r"^[A-Za-z0-9_./-]{1,100}$")
     cases_path: str = Field("cases", pattern=r"^[A-Za-z0-9_./-]{1,200}$")
     private_key: str = Field(min_length=100, max_length=10_000, description="PEM, RSA")
+
+
+# -- M2.5 human review (PL11) --------------------------------------------------------
+
+Decision = Literal["agree", "disagree", "needs_case_change"]
+QueueKind = Literal["borderline", "non_deterministic", "judge_flags"]
+
+
+class ReviewRequest(BaseModel):
+    """POST /api/v1/reviews. run_id is null for a whole trial group. proposed_label is the
+    expected_label a disagree proposes for one run; the draft pull request carries it."""
+    model_config = ConfigDict(extra="forbid")
+    evaluation_id: str = Field(min_length=1, max_length=64)
+    case_id: str = Field(min_length=1, max_length=200)
+    version: str = Field(min_length=1, max_length=100)
+    run_id: Optional[str] = Field(None, min_length=1, max_length=200)
+    decision: Decision
+    note: str = Field(min_length=1, max_length=5000)
+    proposed_label: Label = None
+
+    @model_validator(mode="after")
+    def _label_fits(self):
+        if self.proposed_label and (self.decision != "disagree" or not self.run_id):
+            raise ValueError("proposed_label goes with a disagree on one run")
+        return self
+
+
+class DraftChange(BaseModel):
+    draft_id: str
+    status: Literal["not_configured", "pending", "opened", "failed"] = Field(
+        description="not_configured: the tenant has no GitHub App set up")
+    pr_url: Optional[str]
+    error: Optional[str]
+
+
+class Review(BaseModel):
+    review_id: str
+    evaluation_id: str
+    case_id: str
+    version: str
+    run_id: Optional[str]
+    reviewer: str
+    decision: Decision
+    note: str
+    proposed_label: Label
+    created_at: datetime
+    draft: Optional[DraftChange]
+
+
+class ReviewItem(BaseModel):
+    case_id: str
+    version: str
+    run_id: Optional[str] = Field(description="null: the whole trial group")
+    verdict: Verdict
+    review_reason: str
+    kind: QueueKind
+    reviews: list[Review] = Field(description="oldest first")
+    reviewers: int = Field(description="people who reviewed it (PL11.R5 asks for two)")
+    disagreement: bool = Field(description="reviewers' latest decisions differ")
+
+
+class ReviewGroup(BaseModel):
+    kind: QueueKind
+    title: str
+    items: list[ReviewItem]
+
+
+class ReviewQueue(BaseModel):
+    evaluation_id: str
+    total: int
+    counts: dict[QueueKind, int]
+    groups: list[ReviewGroup]

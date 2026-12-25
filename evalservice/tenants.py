@@ -22,18 +22,19 @@ from .scoped import TenantContext
 # Every table that holds tenant rows. Export reads them all; delete removes all but the
 # audit tables, children before parents. A test compares both lists with the catalogue.
 KEPT_ON_DELETE = ("audit_events", "audit_heads")
-DELETE_ORDER = ("comparisons", "judge_results", "check_results", "run_results", "manifests",
-                "evaluations", "dataset_versions", "datasets", "api_keys", "memberships",
-                "tenant_secrets", "tenant_limits", "tenants")
+DELETE_ORDER = ("draft_changes", "reviews", "comparisons", "judge_results", "check_results",
+                "run_results", "manifests", "evaluations", "dataset_versions", "datasets",
+                "api_keys", "memberships", "tenant_secrets", "tenant_limits", "tenants")
 EXPORT = {   # table: columns (secrets and hashes of credentials are never exported)
     "tenants": "*", "memberships": "*", "datasets": "*", "dataset_versions": "*",
     "evaluations": "*", "manifests": "*", "run_results": "*", "check_results": "*",
-    "judge_results": "*", "comparisons": "*",
+    "judge_results": "*", "comparisons": "*", "reviews": "*", "draft_changes": "*",
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "audit_events": "*", "audit_heads": "*",
 }
-ORDER = {"audit_events": "seq", "run_results": "evaluation_id, case_id, version, run_id",
+ORDER = {"audit_events": "seq", "reviews": "created_at, review_id", "draft_changes": "draft_id",
+         "run_results": "evaluation_id, case_id, version, run_id",
          "check_results": "evaluation_id, case_id, version, run_id, check_id"}
 
 

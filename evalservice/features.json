@@ -75,7 +75,7 @@
       "id": "PL11",
       "name": "Human review",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl11-human-review-and-annotation"
     },
     {

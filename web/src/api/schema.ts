@@ -562,6 +562,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{eid}/review-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Review Queue */
+        get: operations["review_queue_api_v1_evaluations__eid__review_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record Review
+         * @description Never changes a verdict or the stored report. disagree and needs_case_change
+         *     propose a change to the cases as a draft pull request (see draft.status).
+         */
+        post: operations["record_review_api_v1_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Review */
+        get: operations["get_review_api_v1_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -816,6 +871,21 @@ export interface components {
              * Format: date-time
              */
             first_seen: string;
+        };
+        /** DraftChange */
+        DraftChange: {
+            /** Draft Id */
+            draft_id: string;
+            /**
+             * Status
+             * @description not_configured: the tenant has no GitHub App set up
+             * @enum {string}
+             */
+            status: "not_configured" | "pending" | "opened" | "failed";
+            /** Pr Url */
+            pr_url: string | null;
+            /** Error */
+            error: string | null;
         };
         /** Error */
         Error: {
@@ -1105,6 +1175,124 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "author" | "maintainer" | "admin";
+        };
+        /** Review */
+        Review: {
+            /** Review Id */
+            review_id: string;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /** Run Id */
+            run_id: string | null;
+            /** Reviewer */
+            reviewer: string;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "agree" | "disagree" | "needs_case_change";
+            /** Note */
+            note: string;
+            /** Proposed Label */
+            proposed_label: ("good" | "borderline" | "bad") | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            draft: components["schemas"]["DraftChange"] | null;
+        };
+        /** ReviewGroup */
+        ReviewGroup: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "borderline" | "non_deterministic" | "judge_flags";
+            /** Title */
+            title: string;
+            /** Items */
+            items: components["schemas"]["ReviewItem"][];
+        };
+        /** ReviewItem */
+        ReviewItem: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /**
+             * Run Id
+             * @description null: the whole trial group
+             */
+            run_id: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Review Reason */
+            review_reason: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "borderline" | "non_deterministic" | "judge_flags";
+            /**
+             * Reviews
+             * @description oldest first
+             */
+            reviews: components["schemas"]["Review"][];
+            /**
+             * Reviewers
+             * @description people who reviewed it (PL11.R5 asks for two)
+             */
+            reviewers: number;
+            /**
+             * Disagreement
+             * @description reviewers' latest decisions differ
+             */
+            disagreement: boolean;
+        };
+        /** ReviewQueue */
+        ReviewQueue: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Total */
+            total: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Groups */
+            groups: components["schemas"]["ReviewGroup"][];
+        };
+        /**
+         * ReviewRequest
+         * @description POST /api/v1/reviews. run_id is null for a whole trial group. proposed_label is the
+         *     expected_label a disagree proposes for one run; the draft pull request carries it.
+         */
+        ReviewRequest: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "agree" | "disagree" | "needs_case_change";
+            /** Note */
+            note: string;
+            /** Proposed Label */
+            proposed_label?: ("good" | "borderline" | "bad") | null;
         };
         /** RunDetail */
         RunDetail: {
@@ -3619,6 +3807,209 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_queue_api_v1_evaluations__eid__review_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewQueue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_review_api_v1_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_review_api_v1_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Review"];
+                };
             };
             /** @description Bad Request */
             400: {

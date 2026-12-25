@@ -230,27 +230,92 @@ class MockIdP:
         return httpx.Client(transport=httpx.MockTransport(self.handler))
 
 
+class FakeGitHub:
+    """Enough of GitHub's REST API for draft pull requests, in memory. It checks the App
+    JWT against the public key and the installation token on every later call."""
+
+    TOKEN = "ghs_installation_token_for_tests"
+
+    def __init__(self):
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        self.pem = key.private_bytes(serialization.Encoding.PEM,
+                                     serialization.PrivateFormat.PKCS8,
+                                     serialization.NoEncryption()).decode()
+        self.files = {}           # path on the base branch: text
+        self.refs, self.commits, self.pulls, self.calls = {}, [], [], []
+        self.refuse = None        # a path suffix to answer 422, to test failures
+
+    def handler(self, request):
+        import base64
+        import httpx
+        from joserfc import jwt
+        from joserfc.jwk import RSAKey
+        path, method = request.url.path, request.method
+        self.calls.append(f"{method} {path}")
+        if self.refuse and path.endswith(self.refuse):
+            return httpx.Response(422, json={"message": "refused"})
+        bearer = request.headers.get("authorization", "").partition(" ")[2]
+        if path.startswith("/app/installations/"):
+            claims = jwt.decode(bearer, RSAKey.import_key(self.pem)).claims
+            assert claims["iss"] == "11" and claims["exp"] - claims["iat"] <= 600, claims
+            return httpx.Response(201, json={"token": self.TOKEN})
+        if bearer != self.TOKEN:
+            return httpx.Response(401, json={"message": "Bad credentials"})
+        rest = path.removeprefix("/repos/o/cases/")
+        body = json.loads(request.content) if request.content else {}
+        if rest == "git/ref/heads/main":
+            return httpx.Response(200, json={"object": {"sha": "base-sha"}})
+        if rest == "git/refs" and method == "POST":
+            self.refs[body["ref"]] = body["sha"]
+            return httpx.Response(201, json={"ref": body["ref"]})
+        if rest.startswith("contents/"):
+            name = rest.removeprefix("contents/")
+            if method == "GET" and name in self.files:
+                return httpx.Response(200, json={"sha": "blob-sha", "content": base64.b64encode(
+                    self.files[name].encode()).decode()})
+            if method == "PUT":
+                self.commits.append({**body, "path": name, "text": base64.b64decode(
+                    body["content"]).decode()})
+                return httpx.Response(201, json={"content": {"path": name}})
+        if rest == "pulls" and method == "POST":
+            self.pulls.append(body)
+            return httpx.Response(201, json={
+                "html_url": f"https://github.com/o/cases/pull/{len(self.pulls)}"})
+        return httpx.Response(404, json={"message": "Not Found"})
+
+
 class Team:
     """An OIDC-mode service on a fresh database with tenants acme and globex."""
 
-    def __init__(self, test):
+    def __init__(self, test, github=None):
+        import httpx
         import psycopg
         from evalservice import app, config, db
         self.database = TempDatabase()
         test.addClassCleanup(self.database.drop)
         db.migrate(self.database.url)
         self.idp = MockIdP()
+        self.github = github or FakeGitHub()
         from cryptography.fernet import Fernet
         self.settings = config.Settings(
             database_url=self.database.url, auth="oidc", oidc_issuer=ISSUER,
             oidc_client_id=CLIENT_ID, oidc_client_secret=CLIENT_SECRET, public_url=PUBLIC_URL,
             secret_key=Fernet.generate_key().decode())
         self.app = app.create_app(self.database.url, migrate_on_start=False,
-                                  settings=self.settings, http=self.idp.http())
+                                  settings=self.settings, http=httpx.Client(
+                                      transport=httpx.MockTransport(self.route)))
         with psycopg.connect(self.database.url, autocommit=True) as conn:
             conn.execute("INSERT INTO tenants (tenant_id, name) VALUES ('acme', 'Acme'), "
                          "('globex', 'Globex')")
         self.test = test
+
+    def route(self, request):
+        """GitHub's API to the fake GitHub, anything else to the identity provider."""
+        if request.url.host == "api.github.com":
+            return self.github.handler(request)
+        return self.idp.handler(request)
 
     def owner(self, sql, params=()):
         import psycopg
@@ -513,6 +578,15 @@ def one_case():
     return [c for c in inline_cases() if c["case_id"] == "savings"]
 
 
+def savings_item():
+    """The borderline savings run of the evaluation of one_case(), which must be stored.
+    Its id is the content hash, so the same in every tenant; nothing is posted here."""
+    from evalservice import ingest
+    eid = ingest.evaluation_id(ingest.from_cases(one_case())["manifest"])
+    return {"evaluation_id": eid, "case_id": "savings", "version": "examples",
+            "run_id": "no-next-step"}
+
+
 @NEEDS_DB
 class AuditLog(unittest.TestCase):
     """M2.4: every write is in a per-tenant hash chain that detects changes (PL3)."""
@@ -564,6 +638,8 @@ class AuditLog(unittest.TestCase):
                       "private_key": pem})),
             ("DELETE", "/api/v1/integrations/{name}", "acme",
              lambda: admin.delete("/api/v1/integrations/github")),
+            ("POST", "/api/v1/reviews", "acme", lambda: admin.post("/api/v1/reviews", json={
+                **savings_item(), "decision": "agree", "note": "fine as it is"})),
             ("POST", "/api/v1/tenants", "audited", lambda: root.post(
                 "/api/v1/tenants", json={"tenant_id": "audited", "name": "Audited",
                                          "admin_email": "audit-root@example.com"})),
@@ -589,8 +665,8 @@ class AuditLog(unittest.TestCase):
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:8]
-        self.assertEqual(actions, ["integration.remove", "integration.set", "integration.set",
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:9]
+        self.assertEqual(actions, ["review.record", "integration.remove", "integration.set", "integration.set",
                                    "api_key.revoke", "api_key.create", "member.remove",
                                    "member.add", "evaluation.start"])
         audited = [r["action"] for r in self.team.owner(
@@ -773,9 +849,14 @@ class Tenants(unittest.TestCase):
         self.assertEqual(theirs.put("/api/v1/integrations/langfuse", json={
             "host": "https://langfuse.theirs.test", "public_key": "pk-t",
             "secret_key": "sk-t"}).status_code, 200)
+        review = theirs.post("/api/v1/reviews", json={
+            "evaluation_id": eid, "case_id": run["case_id"], "version": run["version"],
+            "run_id": run["run_id"], "decision": "agree", "note": "theirs"})
+        self.assertEqual(review.status_code, 201, review.text)
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
-               "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse"}
+               "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
+               "review_id": review.json()["review_id"]}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}
@@ -791,7 +872,10 @@ class Tenants(unittest.TestCase):
                     response = ours.request(method, path, params=params)
                     self.assertEqual(response.status_code, 404, response.text)
                     tried.append(f"{method} {route.path}")
-        self.assertGreaterEqual(len(tried), 12, tried)
+        self.assertGreaterEqual(len(tried), 14, tried)
+        self.assertEqual(ours.post("/api/v1/reviews", json={
+            "evaluation_id": eid, "case_id": run["case_id"], "version": run["version"],
+            "run_id": run["run_id"], "decision": "agree", "note": "probe"}).status_code, 404)
         for path in ("/api/v1/evaluations", "/api/v1/datasets", "/api/v1/api-keys",
                      "/api/v1/members", "/api/v1/audit", "/api/v1/integrations"):
             with self.subTest(list=path):
@@ -921,6 +1005,187 @@ class Tenants(unittest.TestCase):
         with psycopg.connect(self.team.database.url) as owner:
             self.assertEqual(tenants.grant_service_admin(owner, "OPS@example.com"), 1)
         self.assertEqual(person.get("/api/v1/tenants").status_code, 200)
+
+
+@NEEDS_DB
+class Reviews(unittest.TestCase):
+    """M2.5: the review queue, reviews and draft pull requests (PL11)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.team = Team(cls)
+        cls.admin = cls.team.member("review-admin", "acme", "admin")
+        cls.author = cls.team.member("review-author", "acme", "author")
+        cls.eid = cls.admin.post("/api/v1/evaluations", json={"cases": inline_cases()}).json()[
+            "evaluation_id"]
+        cls.github = cls.team.github
+        cls.github.files["cases/savings.json"] = (ROOT / "cases" / "savings.json").read_text(
+            encoding="utf-8")
+        set_up = cls.admin.put("/api/v1/integrations/github", json={
+            "app_id": "11", "installation_id": "22", "repository": "o/cases",
+            "private_key": cls.github.pem})
+        assert set_up.status_code == 200, set_up.text
+
+    def item(self, run_id="no-next-step", case_id="savings", version="examples"):
+        return {"evaluation_id": self.eid, "case_id": case_id, "version": version,
+                "run_id": run_id}
+
+    def stored(self):
+        """Everything the evaluation stored, as text, to compare before and after."""
+        return canonical(self.team.owner(
+            "SELECT e.report::text AS report, e.report_sha256, (SELECT json_agg(r ORDER BY "
+            "r.case_id, r.version, r.run_id)::text FROM run_results r WHERE r.tenant_id = "
+            "e.tenant_id AND r.evaluation_id = e.evaluation_id) AS runs FROM evaluations e "
+            "WHERE e.tenant_id = 'acme' AND e.evaluation_id = %s", (self.eid,)))
+
+    def audit_rows(self):
+        return self.team.owner("SELECT count(*) AS n FROM audit_events WHERE tenant_id = 'acme' "
+                               "AND action = 'review.record'")[0]["n"]
+
+    def test_pl11_t1_the_sample_evaluation_has_10_items_in_three_groups(self):
+        queue = self.author.get(f"/api/v1/evaluations/{self.eid}/review-queue")
+        self.assertEqual(queue.status_code, 200, queue.text)
+        body = queue.json()
+        self.assertEqual(body["total"], 10)
+        self.assertEqual(body["counts"], {"borderline": 7, "non_deterministic": 3,
+                                          "judge_flags": 0})
+        self.assertEqual([g["kind"] for g in body["groups"]],
+                         ["borderline", "non_deterministic", "judge_flags"])
+        report = self.admin.get(f"/api/v1/evaluations/{self.eid}").json()["human_review_queue"]
+        listed = [{k: i[k] for k in ("case_id", "version", "run_id", "verdict", "review_reason")}
+                  for g in body["groups"] for i in g["items"]]
+        key = lambda q: (q["case_id"], q["version"], q["run_id"] or "")
+        self.assertEqual(sorted(listed, key=key), sorted(report, key=key))
+        groups = [i for i in body["groups"][1]["items"]]
+        self.assertTrue(all(i["run_id"] is None for i in groups))
+        viewer = self.team.member("review-viewer", "acme", "viewer")
+        self.assertEqual(viewer.get(f"/api/v1/evaluations/{self.eid}/review-queue").status_code,
+                         200)
+        self.assertEqual(self.author.get("/api/v1/evaluations/nope/review-queue").status_code,
+                         404)
+
+    def test_pl11_t2_disagree_opens_one_draft_pull_request_and_changes_no_result(self):
+        before, pulls = self.stored(), len(self.github.pulls)
+        response = self.author.post("/api/v1/reviews", json={
+            **self.item(), "decision": "disagree", "proposed_label": "bad",
+            "note": "No next step is a miss for a savings question."})
+        self.assertEqual(response.status_code, 201, response.text)
+        review = response.json()
+        self.assertEqual(self.stored(), before)
+        self.assertEqual(len(self.github.pulls), pulls + 1)
+        draft = review["draft"]
+        self.assertEqual((draft["status"], draft["error"]), ("opened", None))
+        self.assertEqual(draft["pr_url"], f"https://github.com/o/cases/pull/{pulls + 1}")
+        pull = self.github.pulls[-1]
+        self.assertEqual((pull["draft"], pull["base"], pull["head"]),
+                         (True, "main", f"review/{review['review_id']}"))
+        self.assertIn("No next step is a miss", pull["body"])
+        commit = self.github.commits[-1]
+        self.assertEqual((commit["path"], commit["branch"], commit["sha"]),
+                         ("cases/savings.json", pull["head"], "blob-sha"))
+        changed = {(r["version"], r["run_id"]): r["expected_label"]
+                   for r in json.loads(commit["text"])["runs"]}
+        original = {(r["version"], r["run_id"]): r["expected_label"]
+                    for r in json.loads(self.github.files["cases/savings.json"])["runs"]}
+        self.assertEqual(changed, {**original, ("examples", "no-next-step"): "bad"})
+        self.assertEqual(self.author.get(f"/api/v1/reviews/{review['review_id']}").json(),
+                         review)
+
+    def test_needs_case_change_on_a_trial_group_proposes_a_note_file(self):
+        response = self.author.post("/api/v1/reviews", json={
+            **self.item(None, "underused_flaky", "v1"), "decision": "needs_case_change",
+            "note": "t3 is a fair answer; accept one disk too."})
+        self.assertEqual(response.status_code, 201, response.text)
+        review = response.json()
+        self.assertEqual((review["run_id"], review["draft"]["status"]), (None, "opened"))
+        commit = self.github.commits[-1]
+        self.assertEqual(commit["path"],
+                         f"review-notes/underused_flaky-{review['review_id']}.md")
+        self.assertNotIn("sha", commit)
+        self.assertIn("(all runs)", commit["text"])
+
+    def test_pl11_t3_one_audit_row_per_review(self):
+        for decision in ("agree", "agree", "needs_case_change"):
+            before = self.audit_rows()
+            response = self.author.post("/api/v1/reviews", json={
+                **self.item("t1", "underused_prompt_fix", "v1"), "decision": decision,
+                "note": f"{decision} note"})
+            self.assertEqual(response.status_code, 201, response.text)
+            self.assertEqual(self.audit_rows(), before + 1)
+            target = self.team.owner("SELECT actor, target FROM audit_events WHERE tenant_id = "
+                                     "'acme' ORDER BY seq DESC LIMIT 1")[0]
+            self.assertEqual(target, {"actor": f"user:{self.author.user_id}",
+                                      "target": f"review:{response.json()['review_id']}"})
+
+    def test_pl11_r5_two_reviewers_and_their_disagreement_show_in_the_queue(self):
+        item = self.item("missed-disk", "underused_disks")
+        self.author.post("/api/v1/reviews", json={**item, "decision": "agree", "note": "ok"})
+        self.admin.post("/api/v1/reviews", json={**item, "decision": "disagree", "note": "no"})
+        queue = self.author.get(f"/api/v1/evaluations/{self.eid}/review-queue").json()
+        [found] = [i for g in queue["groups"] for i in g["items"]
+                   if (i["case_id"], i["run_id"]) == ("underused_disks", "missed-disk")]
+        self.assertEqual((found["reviewers"], found["disagreement"]), (2, True))
+        self.assertEqual([r["decision"] for r in found["reviews"]], ["agree", "disagree"])
+        self.author.post("/api/v1/reviews", json={**item, "decision": "disagree",
+                                                  "note": "changed my mind"})
+        queue = self.author.get(f"/api/v1/evaluations/{self.eid}/review-queue").json()
+        [found] = [i for g in queue["groups"] for i in g["items"]
+                   if (i["case_id"], i["run_id"]) == ("underused_disks", "missed-disk")]
+        self.assertEqual((found["reviewers"], found["disagreement"]), (2, False))
+
+    def test_a_failing_github_keeps_the_review_and_says_why(self):
+        self.github.refuse = "/pulls"
+        self.addCleanup(setattr, self.github, "refuse", None)
+        response = self.author.post("/api/v1/reviews", json={
+            **self.item("t2", "underused_prompt_fix", "v1"), "decision": "disagree",
+            "note": "flaky"})
+        self.assertEqual(response.status_code, 201, response.text)
+        draft = response.json()["draft"]
+        self.assertEqual((draft["status"], draft["pr_url"]), ("failed", None))
+        self.assertEqual(draft["error"], "pull request: GitHub answered 422")
+        self.assertNotIn(self.github.pem[40:80], response.text)
+
+    def test_without_a_github_app_the_draft_is_kept_as_not_configured(self):
+        globex = self.team.member("review-globex", "globex", "admin")
+        eid = globex.post("/api/v1/evaluations", json={"cases": one_case()}).json()[
+            "evaluation_id"]
+        calls = len(self.github.calls)
+        response = globex.post("/api/v1/reviews", json={
+            **self.item(), "evaluation_id": eid, "decision": "disagree", "note": "x"})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()["draft"]["status"], "not_configured")
+        self.assertEqual(len(self.github.calls), calls)
+
+    def test_reviews_are_checked_before_they_are_stored(self):
+        viewer = self.team.member("review-viewer-2", "acme", "viewer")
+        note = {"decision": "agree", "note": "x"}
+        self.assertEqual(viewer.post("/api/v1/reviews", json={**self.item(), **note})
+                         .status_code, 403)
+        for item, status in ((self.item("no-such-run"), 404),
+                             (self.item(None), 404),   # savings has no trials
+                             ({**self.item(), "evaluation_id": "nope"}, 404),
+                             ({**self.item(), "proposed_label": "bad"}, 400),
+                             ({**self.item(None, "underused_flaky", "v1"),
+                               "decision": "disagree", "proposed_label": "bad"}, 400),
+                             ({**self.item(), "verdict": "PASS"}, 400)):
+            with self.subTest(item=item):
+                before = self.audit_rows()
+                response = self.author.post("/api/v1/reviews", json={**note, **item})
+                self.assertEqual(response.status_code, status, response.text)
+                self.assertEqual(self.audit_rows(), before)
+        self.assertEqual(self.author.post("/api/v1/reviews", json={**self.item(), **note,
+                                                                   "note": ""}).status_code, 400)
+
+    def test_the_service_cannot_change_or_delete_a_review(self):
+        grants = {(r["table_name"], r["privilege_type"]) for r in self.team.owner(
+            "SELECT table_name, privilege_type FROM information_schema.role_table_grants "
+            "WHERE grantee = 'evals_app' AND table_name IN ('reviews', 'draft_changes')")}
+        self.assertEqual(grants, {("reviews", "SELECT"), ("reviews", "INSERT"),
+                                  ("draft_changes", "SELECT"), ("draft_changes", "INSERT")})
+        columns = {r["column_name"] for r in self.team.owner(
+            "SELECT column_name FROM information_schema.column_privileges WHERE grantee = "
+            "'evals_app' AND table_name = 'draft_changes' AND privilege_type = 'UPDATE'")}
+        self.assertEqual(columns, {"status", "pr_url", "error", "updated_at"})
 
 
 if __name__ == "__main__":
