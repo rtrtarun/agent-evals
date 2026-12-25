@@ -14,6 +14,9 @@
                                 tenant's limit, or lift it, in Settings
     EVALS_ALLOWED_HOSTS         more Host names to accept, comma-separated (e.g. a health
                                 check by container name); the public URL's host is always in
+    EVALS_PRIVATE_SOURCE_HOSTS  trace source hosts (a self-hosted Langfuse) the worker may
+                                call although they resolve to a private address (SR-7);
+                                comma-separated host names, none by default
 
 local mode serves loopback clients only, as admin of tenant 'local': a developer's laptop.
 """
@@ -36,6 +39,7 @@ class Settings:
     session_max_seconds: int = 7 * 24 * 3600    # and never longer than a week
     extra_hosts: tuple = ()
     default_evaluations_per_hour: Optional[int] = None
+    private_source_hosts: tuple = ()
 
     @property
     def allowed_hosts(self):
@@ -71,6 +75,9 @@ def from_env(**overrides):
         if env.get("EVALS_DEFAULT_EVALUATIONS_PER_HOUR") else None,
         "extra_hosts": tuple(h.strip() for h in (env.get("EVALS_ALLOWED_HOSTS") or "").split(",")
                              if h.strip()),
+        "private_source_hosts": tuple(
+            h.strip().lower() for h in (env.get("EVALS_PRIVATE_SOURCE_HOSTS") or "").split(",")
+            if h.strip()),
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
     if values["auth"] not in ("oidc", "local"):

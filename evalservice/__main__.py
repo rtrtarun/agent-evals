@@ -1,17 +1,19 @@
 """Command line: python -m evalservice {migrate,ingest,serve,openapi,audit-verify,retention,
                                         grant-service-admin,rotate-secret-key,service-login,
-                                        worker}
+                                        worker,import-traces}
 
 Needs requirements-service.txt and EVALS_DATABASE_URL (see deploy/local). These commands
 run on the database host as its owner; they are the operator's tools, not an HTTP route.
 serve may instead use the evals_service login (service-login sets its password), which
 cannot migrate or leave the service's roles (security review SR-1). worker runs queued jobs
-(M3.0) and may use that login too.
+(M3.0) and may use that login too. import-traces stores traces as redacted draft cases
+(M3.2): from an OTLP JSON or run export file, or from the tenant's Langfuse project.
 """
 import argparse
 import sys
 
-from . import audit, config, db, ingest, jobs, retention, scoped, tenants
+from . import (audit, config, db, imports, ingest, jobs, retention, scoped, tenants,
+               vault)
 from .auth.guard import LOOPBACK
 
 
@@ -46,6 +48,20 @@ def _parser():
     wrk = commands.add_parser("worker", help="run queued jobs, each once (M3.0)")
     wrk.add_argument("--once", action="store_true", help="run the ready jobs, then stop")
     wrk.add_argument("--poll", type=float, default=5.0, help="seconds between empty polls")
+    imp = commands.add_parser("import-traces", help="store traces as redacted drafts (PL21)")
+    imp.add_argument("--tenant", default="local", help="tenant to store them in (default local)")
+    where = imp.add_mutually_exclusive_group(required=True)
+    where.add_argument("--otlp", metavar="FILE", help="an OTLP JSON export")
+    where.add_argument("--run-export", metavar="FILE",
+                       help="a run export (agent-evals.run-export/1)")
+    where.add_argument("--langfuse", action="store_true", help="the tenant's Langfuse project")
+    imp.add_argument("--tag", help="only traces with this tag; required for Langfuse (D7)")
+    imp.add_argument("--since", help="Langfuse: 7d, 24h or an ISO 8601 time")
+    imp.add_argument("--until", help="Langfuse: an ISO 8601 time")
+    imp.add_argument("--score-name", help="Langfuse: only traces with this numeric score...")
+    imp.add_argument("--score-min", type=float, help="...at least this")
+    imp.add_argument("--score-max", type=float, help="...at most this (low feedback)")
+    imp.add_argument("--limit", type=int, default=100, help="most traces to import")
     return parser
 
 
@@ -120,11 +136,23 @@ def main(argv=None):
             import logging
             _log_to_stderr(logging)
             db.start()   # migrate as the owner; as evals_service, refuse an old schema
+            imports.install(config.from_env())
             if not jobs.HANDLERS:
                 print("worker: no job kinds are handled yet", file=sys.stderr)
             with db.connect() as conn:
                 ran = jobs.work(conn, once=args.once, poll=args.poll)
             print(f"ran {ran} jobs")
+            return 0
+        if args.command == "import-traces":
+            import logging
+            _log_to_stderr(logging)
+            db.migrate()
+            with db.connect() as conn:
+                counts = imports.cli(conn, scoped.cli(args.tenant), args, config.from_env())
+            print(", ".join(f"{n} {name}" for name, n in counts.items()))
+            if counts["held"]:
+                print(f"warning: {imports.held_message(counts)}", file=sys.stderr)
+                return 1
             return 0
         if args.command == "rotate-secret-key":
             with db.connect() as conn:
@@ -132,7 +160,8 @@ def main(argv=None):
             print(f"re-encrypted {count} tenant secrets with the first key")
             return 0
         settings = config.from_env(auth=args.auth)
-    except (db.MigrationError, ingest.IngestError, ValueError) as error:
+    except (db.MigrationError, ingest.IngestError, ValueError,   # SourceError is a ValueError
+            vault.SecretsOff, vault.SecretUnreadable) as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     if settings.auth == "local" and args.host not in LOOPBACK:

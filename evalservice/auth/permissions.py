@@ -11,6 +11,7 @@ ACTIONS = {
     "evaluation.start": "author",     # start an evaluation
     "review.record": "author",        # record a review (PL11)
     "audit.read": "maintainer",       # read and verify the audit log (PL3)
+    "imports.create": "maintainer",   # queue a trace import from Langfuse (PL21)
     "members.manage": "admin",        # members and roles
     "keys.manage": "admin",           # API keys
     "integrations.manage": "admin",   # Langfuse and GitHub credentials, limits

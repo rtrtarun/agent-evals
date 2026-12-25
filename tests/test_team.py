@@ -365,7 +365,7 @@ def sample_request(route):
               "/api/v1/members": {"email": "nobody@example.com", "role": "viewer"},
               "/api/v1/api-keys": {"name": "probe", "role": "viewer"},
               "/api/v1/me/tenant": {"tenant_id": "acme"},
-              "/api/v1/redaction": {}}
+              "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"}}
     return path, bodies.get(route.path)
 
 
@@ -657,6 +657,8 @@ class AuditLog(unittest.TestCase):
                 **savings_item(), "decision": "agree", "note": "fine as it is"})),
             ("PUT", "/api/v1/redaction", "acme", lambda: admin.put(
                 "/api/v1/redaction", json={"allow_terms": ["acme-prod"]})),
+            ("POST", "/api/v1/imports", "acme", lambda: admin.post(
+                "/api/v1/imports", json={"tag": "eval"})),
             ("POST", "/api/v1/tenants", "audited", lambda: root.post(
                 "/api/v1/tenants", json={"tenant_id": "audited", "name": "Audited",
                                          "admin_email": "audit-root@example.com"})),
@@ -682,9 +684,9 @@ class AuditLog(unittest.TestCase):
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:10]
-        self.assertEqual(actions, ["redaction.set", "review.record", "integration.remove",
-                                   "integration.set", "integration.set",
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:11]
+        self.assertEqual(actions, ["import.queue", "redaction.set", "review.record",
+                                   "integration.remove", "integration.set", "integration.set",
                                    "api_key.revoke", "api_key.create", "member.remove",
                                    "member.add", "evaluation.start"])
         audited = [r["action"] for r in self.team.owner(
@@ -893,10 +895,12 @@ class Tenants(unittest.TestCase):
             "evaluation_id": eid, "case_id": run["case_id"], "version": run["version"],
             "run_id": run["run_id"], "decision": "agree", "note": "theirs"})
         self.assertEqual(review.status_code, 201, review.text)
+        job = theirs.post("/api/v1/imports", json={"tag": "theirs"})
+        self.assertEqual(job.status_code, 202, job.text)
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
                "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
-               "review_id": review.json()["review_id"]}
+               "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"]}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}

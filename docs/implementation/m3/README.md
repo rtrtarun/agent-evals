@@ -7,8 +7,8 @@ The goal of M3: real assistant traffic becomes new test cases, with personal dat
 | Stage | Note | Status |
 |---|---|---|
 | M3.0 Minimal job runner (D18, PL5) | [01-job-runner.md](01-job-runner.md) | Built; one attempt per job until M4 |
-| M3.1 Personal data redaction (PL19) | [02-redaction.md](02-redaction.md) | Built: patterns, the Presidio and spaCy pass, tenant settings. Wired into imports in M3.2 |
-| M3.2 Trace import, all sources (PL21) | 03-trace-import.md | Not started |
+| M3.1 Personal data redaction (PL19) | [02-redaction.md](02-redaction.md) | Built: patterns, the Presidio and spaCy pass, tenant settings. Runs on every import since M3.2 |
+| M3.2 Trace import, all sources (PL21) | [03-trace-import.md](03-trace-import.md) | Built: Langfuse, OTLP JSON (GenAI, OpenInference) and run exports; drafts stored redacted; `POST /api/v1/imports` and `import-traces` |
 | M3.3 Drafts inbox and approval (S10, S11) | 04-drafts.md | Not started |
 | M3.4 Synthetic case drafts (PL17) | 05-synthetic.md | Not started |
 | M3.5 Adversarial cases (PL29) | 06-adversarial.md | Not started. The optional `tags` field is approved (D3, extended) |
@@ -29,4 +29,4 @@ flowchart LR
 
 Drafts never reach grading. An evaluation reads only a merged dataset version, so PL21.T2 holds by construction.
 
-**Owed by M3.5 and M3.6:** the optional fields `tags`, `source` and `versions.json` (D3, extended) must not change grading. Those stages add a test that the 11 sample cases give a byte-identical `report.json`, the same PL4.R1 grading hash and the same stored comparison baselines, with and without the fields.
+**The optional fields must not change grading** (D3, extended). Since M3.2, `test_optional_fields_leave_results_and_hashes_unchanged` shows that the 11 sample cases with `tags` and `source` give the same case hashes, the same case-set hash and a byte-identical report. **Still owed by M3.5 and M3.6:** keep that test passing when the loader learns the fields, and add `versions.json` and the stored comparison baselines to it.

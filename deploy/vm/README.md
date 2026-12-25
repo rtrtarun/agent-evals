@@ -41,7 +41,7 @@ flowchart LR
 | `postgres` | `db` (internal, no route out) | owner password |
 | `migrate` | `db` | owner URL, service password |
 | `service` | `db`, `web` | service URL, OIDC client, `EVALS_SECRET_KEY` |
-| `worker` | `db`, `web` | service password, `EVALS_SECRET_KEY` |
+| `worker` | `db`, `web` (outbound to each tenant's Langfuse, M3.2) | service password, `EVALS_SECRET_KEY` |
 | `caddy` | `web`, ports 80 and 443 | none |
 | `backup` | `db` | owner password, backup passphrase |
 | `offsite` | `web` | object store credentials (`rclone.env`) |

@@ -469,3 +469,48 @@ class RedactionSettingsRequest(BaseModel):
 class RedactionSettings(RedactionSettingsRequest):
     updated_by: Optional[str] = None
     updated_at: Optional[datetime] = None
+
+
+# -- M3.2 trace import (PL21) and jobs (PL5) -------------------------------------------------
+
+class ImportScore(BaseModel):
+    """Only traces with this numeric score in range; user feedback is a score too."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=200)
+    min: Optional[float] = None
+    max: Optional[float] = None
+
+    @model_validator(mode="after")
+    def _bounded(self):
+        if self.min is None and self.max is None:
+            raise ValueError("score: give min, max or both")
+        return self
+
+
+class ImportRequest(BaseModel):
+    """POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."""
+    model_config = ConfigDict(extra="forbid")
+    tag: str = Field(min_length=1, max_length=200)
+    since: Optional[datetime] = Field(None, description="traces that started at or after this")
+    until: Optional[datetime] = Field(None, description="and before this")
+    score: Optional[ImportScore] = None
+    limit: int = Field(100, ge=1, le=1000, description="most traces to read")
+
+
+class Job(BaseModel):
+    """A queued piece of work (PL5). result and last_error name no input text."""
+    job_id: str
+    kind: str
+    status: Literal["queued", "running", "done", "failed"]
+    attempts: int
+    result: Optional[dict[str, Any]] = None
+    last_error: Optional[str] = None
+    created_by: str
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+
+
+class ImportQueued(BaseModel):
+    job: Job
+    queued: bool = Field(description="false: the same import is already queued, running or done")

@@ -123,7 +123,7 @@ The M2 tests also cover the new table: row-level security on every tenant table,
 
 **Totals at M3.0:** 230 tests pass with Postgres (2 skip: DeepEval). Without the optional packages, 96 skip: 87 are service tests, and 81 of those need Postgres.
 
-**Smoke test:** `python -m evalservice worker --once` on a new database applies 0001–0010, prints "no job kinds are handled yet", and exits 0.
+**Smoke test:** `python -m evalservice worker --once` on a new database applies 0001–0010, prints "no job kinds are handled yet", and exits 0. (Since M3.2 the worker registers `trace_import`, so that line no longer prints.)
 
 ## Changes for users
 

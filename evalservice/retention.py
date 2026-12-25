@@ -1,5 +1,6 @@
 """D6 retention (M2.4): runs 1 year, audit events 7 years. Also expired sign-in attempts and
-sessions (SR-5, migration 0009), and jobs finished over a year ago (M3.0, migration 0010).
+sessions (SR-5, migration 0009), jobs finished over a year ago (M3.0, migration 0010) and
+draft cases unchanged for 90 days (M3.2, migration 0012).
 
     python -m evalservice retention [--dry-run]
 
@@ -8,8 +9,9 @@ policies (migration 0005) match only rows past their limit. So the DELETEs below
 WHERE: Postgres decides which rows are old enough, and refuses any other.
 """
 
-TABLES = ("jobs", "draft_changes", "reviews", "comparisons", "judge_results", "check_results",
-          "run_results", "manifests", "evaluations", "audit_events", "sessions", "oidc_logins")
+TABLES = ("draft_cases", "jobs", "draft_changes", "reviews", "comparisons", "judge_results",
+          "check_results", "run_results", "manifests", "evaluations", "audit_events", "sessions",
+          "oidc_logins")
 
 
 def run(conn, dry_run=False):

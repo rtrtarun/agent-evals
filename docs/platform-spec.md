@@ -467,7 +467,7 @@ sequenceDiagram
 | PL21.R7 | Should sample by rule: low feedback, failing online score (PL22), new tool name, or random share. |
 | PL21.R8 | Must accept traces from more than Langfuse: OTLP traces using OpenTelemetry GenAI or OpenInference conventions, and run exports from other tracing tools. Each source goes through the same mapping, redaction and draft rules. |
 
-**Interfaces.** CLI `python -m evalsuite import-traces --since 7d --tag prod`. API `POST /api/v1/imports`, which runs as a job (PL5).
+**Interfaces.** CLI `python -m evalservice import-traces --langfuse --since 7d --tag prod` (built in M3.2 in the service, not `evalsuite`, because it needs the database and the model; it also takes `--otlp` and `--run-export` files). API `POST /api/v1/imports`, which runs as a job (PL5).
 
 **Screens.** S10 Drafts inbox: source, redactions made, fields to confirm, approve or reject.
 

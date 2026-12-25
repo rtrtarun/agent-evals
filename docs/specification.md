@@ -548,7 +548,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is built. The second iteration (section 15) adds the optional model judge. 260 tests pass (108 skip without the optional packages and a test database: 2 need DeepEval, 6 pytest, 1 openapi-spec-validator, 99 the service, 87 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is built. The second iteration (section 15) adds the optional model judge. 293 tests pass (126 skip without the optional packages and a test database: 2 need DeepEval, 6 pytest, 1 openapi-spec-validator, 117 the service, 99 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 Where the code differs from or adds to this document:
 

@@ -1,6 +1,6 @@
 # M3.1 Personal data redaction (PL19)
 
-**Status: built.** Both passes work and are tested, along with the tenant settings. Nothing calls them yet: the trace import (M3.2) will run redaction on every draft before it is stored. Until then, the "held as `redaction pending`" half of PL19.T6 waits for M3.2.
+**Status: built.** Both passes work and are tested, along with the tenant settings. Since M3.2, the trace import runs both on every draft before it is stored, and holds a draft as `redaction pending` when the model cannot run ([03-trace-import.md](03-trace-import.md)).
 
 | | |
 |---|---|
@@ -158,5 +158,5 @@ The M2 suites cover the new route too: PL2.T1 (every role), PL3.T1 (one audit ro
 - **A known miss.** The small model labels some names as organisations. "Lukas Meyer" in "I sent the snapshot to Lukas Meyer" is labelled `ORG`, so it is not redacted. It is recorded under `known_misses` in [names.json](../../../tests/fixtures/traces/names.json). A tenant pattern or the larger model would catch it. Redacting every `ORG` would remove "PermissionDenied", which C6 needs.
 - **Street addresses come from pass 1.** The model finds cities and regions but not "42 Elm Street", so `ADDRESS` is a pattern.
 - **The cache lives in each process,** not the database. spaCy on a CPU is deterministic. Re-imports are skipped anyway by trace id (PL21.R6, M3.2).
-- **PL19.T6 is half done.** `RedactionPending` with no text is tested here. Holding the draft as `redaction pending` and retrying comes with the import job in M3.2.
+- **PL19.T6 was finished in M3.2.** `RedactionPending` with no text is tested here. Holding the draft as `redaction pending`, and completing it when the import is queued again, is tested in [03-trace-import.md](03-trace-import.md).
 - **The model wheel's checksum** was computed from the official HTTPS download on 2026-12-25. GitHub publishes no digest for that release asset.

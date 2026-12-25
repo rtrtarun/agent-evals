@@ -145,7 +145,7 @@
       "id": "PL21",
       "name": "Trace import",
       "milestone": "M3",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl21-trace-import-from-langfuse"
     },
     {

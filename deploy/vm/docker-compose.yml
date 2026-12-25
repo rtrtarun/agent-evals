@@ -77,6 +77,7 @@ services:
     environment:
       EVALS_DATABASE_URL: postgresql://evals_service:${EVALS_SERVICE_PASSWORD}@postgres:5432/${POSTGRES_DB:-evals}
       EVALS_SECRET_KEY: ${EVALS_SECRET_KEY}
+      EVALS_PRIVATE_SOURCE_HOSTS: ${EVALS_PRIVATE_SOURCE_HOSTS:-}   # SR-7; see vm.env.example
     depends_on:
       migrate: {condition: service_completed_successfully}
     networks: [db, web]
