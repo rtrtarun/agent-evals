@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 106 tests (2 skip without DeepEval)
+python -m unittest                  # 112 tests (2 skip without DeepEval, 5 without pytest)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -20,7 +20,7 @@ python -m evalsuite dataset version # dataset version id and split counts
 
 ## Use it from code, HTTP or CI
 
-The same evaluation runs four ways. All four give the same result for the same cases. Checked: the GitHub Action's `report.json` is byte-identical to the committed one, and the HTTP response has the same content.
+The same evaluation runs four ways, plus a pytest plugin. All four give the same result for the same cases. Checked: the GitHub Action's `report.json` is byte-identical to the committed one, and the HTTP response has the same content.
 
 ```python
 from evalsuite import api                       # Python SDK
@@ -39,6 +39,13 @@ curl -X POST localhost:8000/evaluate -d @case.json   # a case with its inventory
 ```
 
 With `comment: "true"` and `permissions: pull-requests: write`, the action also posts one results comment on the pull request and edits it on each push. Inputs are listed in the [platform design](docs/platform-design.md#31-using-it).
+
+```bash
+pip install -r requirements-pytest.txt          # optional pytest plugin
+python -m pytest -p evalsuite.pytest_plugin cases   # one item per run, named case/version/run
+```
+
+A run item fails when its verdict differs from its label; each trial group adds a `C9` consistency item. See [06-pytest-plugin.md](docs/implementation/m1/06-pytest-plugin.md).
 
 Results can also go to a self-hosted [Langfuse](https://langfuse.com), as datasets, dataset runs and scores: `python -m evalsuite run --langfuse`. Setup is in [deploy/langfuse](deploy/langfuse/README.md). Details and what was verified are in the [platform design](docs/platform-design.md).
 

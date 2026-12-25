@@ -1,0 +1,3 @@
+# Optional. Only for the pytest plugin: python -m pytest -p evalsuite.pytest_plugin cases
+# The core suite needs none of this.
+pytest==9.2.0

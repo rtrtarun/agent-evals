@@ -31,7 +31,7 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 ## 4. Standards
 
 - Plan before code, and wait for approval for a new phase.
-- Python 3.10+, standard library only. Two optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`) and the Langfuse export (`requirements-langfuse.txt`, `--langfuse`, Python 3.11+).
+- Python 3.10+, standard library only. Three optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`), the Langfuse export (`requirements-langfuse.txt`, `--langfuse`, Python 3.11+) and the pytest plugin (`requirements-pytest.txt`, `-p evalsuite.pytest_plugin`).
 - One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
 - Test cases are data in `cases/`; never hardcode one in Python.
 - Every check has tests for pass, fail and not applicable. Every bug fix adds a regression test.
@@ -46,7 +46,7 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 106 tests (2 skip without DeepEval)
+python -m unittest                  # 112 tests (2 skip without DeepEval, 5 without pytest)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse

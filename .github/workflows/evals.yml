@@ -22,8 +22,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
+      - name: Install pytest for the plugin tests
+        run: python -m pip install --quiet -r requirements-pytest.txt
       - name: Unit and end-to-end tests
         run: python -m unittest -v
+      - name: The sample cases through the pytest plugin
+        run: python -m pytest -p evalsuite.pytest_plugin -p no:cacheprovider cases -q
       - name: Same input, same report
         run: |
           python -m evalsuite run --out /tmp/a > /dev/null

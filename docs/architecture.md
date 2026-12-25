@@ -7,7 +7,7 @@ A one-page summary. Diagrams for every feature and the low-level design are in [
 ```
 cases/*.json + data/*.json
   -> load and validate        models.py
-  -> checks on each run       checks/c1..c8, c10, c11   (c10 uses the mock environment)
+  -> checks on each run       checks/c1..c8, c10..c12   (c10 uses the mock environment)
   -> checks on each group     checks/c9            (all runs of one case and version; trial cases only)
   -> verdicts and reliability engine.py
   -> optional model judge     judge/               (advisory; only with --judge)
@@ -34,7 +34,9 @@ cases/*.json + data/*.json
 | `evalsuite/__main__.py` | Command line |
 | `evalsuite/api.py` | Python SDK; the CLI, HTTP API and Action all call it |
 | `evalsuite/server.py` | HTTP API (`serve`), standard library, localhost |
-| `evalsuite/ci.py` | GitHub Action entry point: outputs, job summary, gates |
+| `evalsuite/ci.py` | GitHub Action entry point: outputs, job summary, gates, optional pull-request comment |
+| `evalsuite/pr_comment.py` | Pull-request comment (PL24): render with escaping, find by marker, create or edit |
+| `evalsuite/pytest_plugin.py` | Optional pytest plugin (PL25); the only module that imports pytest, and nothing imports it |
 | `evalsuite/langfuse_export.py` | Optional export to self-hosted Langfuse (`--langfuse`) |
 
 ## Verdicts
