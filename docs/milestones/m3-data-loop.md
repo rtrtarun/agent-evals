@@ -1,6 +1,6 @@
 # M3 Data loop: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
+**Status: in progress** on branch `feat/m3-data-loop`. M3.0, the minimal job runner, is built; see [docs/implementation/m3/](../implementation/m3/README.md). What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
 
 | | |
 |---|---|

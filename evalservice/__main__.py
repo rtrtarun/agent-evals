@@ -1,15 +1,17 @@
 """Command line: python -m evalservice {migrate,ingest,serve,openapi,audit-verify,retention,
-                                        grant-service-admin,rotate-secret-key,service-login}
+                                        grant-service-admin,rotate-secret-key,service-login,
+                                        worker}
 
 Needs requirements-service.txt and EVALS_DATABASE_URL (see deploy/local). These commands
 run on the database host as its owner; they are the operator's tools, not an HTTP route.
 serve may instead use the evals_service login (service-login sets its password), which
-cannot migrate or leave the service's roles (security review SR-1).
+cannot migrate or leave the service's roles (security review SR-1). worker runs queued jobs
+(M3.0) and may use that login too.
 """
 import argparse
 import sys
 
-from . import audit, config, db, ingest, retention, scoped, tenants
+from . import audit, config, db, ingest, jobs, retention, scoped, tenants
 from .auth.guard import LOOPBACK
 
 
@@ -41,7 +43,17 @@ def _parser():
                         help="re-encrypt tenant secrets with the first EVALS_SECRET_KEY")
     commands.add_parser("service-login",
                         help="let evals_service log in with EVALS_SERVICE_PASSWORD (SR-1)")
+    wrk = commands.add_parser("worker", help="run queued jobs, each once (M3.0)")
+    wrk.add_argument("--once", action="store_true", help="run the ready jobs, then stop")
+    wrk.add_argument("--poll", type=float, default=5.0, help="seconds between empty polls")
     return parser
+
+
+def _log_to_stderr(logging):
+    handler = logging.StreamHandler()
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logging.getLogger("evalservice").addHandler(handler)
+    logging.getLogger("evalservice").setLevel(logging.INFO)
 
 
 def main(argv=None):
@@ -104,6 +116,16 @@ def main(argv=None):
             print("evals_service can log in; serve with EVALS_DATABASE_URL="
                   "postgresql://evals_service:PASSWORD@HOST:PORT/DB")
             return 0
+        if args.command == "worker":
+            import logging
+            _log_to_stderr(logging)
+            db.start()   # migrate as the owner; as evals_service, refuse an old schema
+            if not jobs.HANDLERS:
+                print("worker: no job kinds are handled yet", file=sys.stderr)
+            with db.connect() as conn:
+                ran = jobs.work(conn, once=args.once, poll=args.poll)
+            print(f"ran {ran} jobs")
+            return 0
         if args.command == "rotate-secret-key":
             with db.connect() as conn:
                 count = tenants.rotate_secrets(conn, config.from_env())
@@ -120,10 +142,7 @@ def main(argv=None):
     import logging
     import uvicorn
     from .app import create_app
-    handler = logging.StreamHandler()   # refused requests, one JSON line each (SR-4)
-    handler.setFormatter(logging.Formatter("%(message)s"))
-    logging.getLogger("evalservice").addHandler(handler)
-    logging.getLogger("evalservice").setLevel(logging.INFO)
+    _log_to_stderr(logging)   # refused requests, one JSON line each (SR-4)
     print(f"sign-in: {settings.auth}", file=sys.stderr)
     uvicorn.run(create_app(web_dir=args.web, settings=settings), host=args.host, port=args.port)
     return 0

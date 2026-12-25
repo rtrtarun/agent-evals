@@ -26,6 +26,7 @@ flowchart LR
     U["browsers, CI"] -->|"443 (80 redirects)"| C["caddy<br/>TLS, HSTS, 6 MB body cap"]
     C --> S["service<br/>evals_service login<br/>read-only, non-root"]
     S --> P[("postgres<br/>no published port")]
+    W["worker<br/>queued jobs, evals_service"] --> P
     S -.->|"sign-in, GitHub"| X["internet"]
     M["migrate (one-shot, owner)"] --> P
     R["retention (daily, owner)"] --> P
@@ -40,6 +41,7 @@ flowchart LR
 | `postgres` | `db` (internal, no route out) | owner password |
 | `migrate` | `db` | owner URL, service password |
 | `service` | `db`, `web` | service URL, OIDC client, `EVALS_SECRET_KEY` |
+| `worker` | `db`, `web` | service password, `EVALS_SECRET_KEY` |
 | `caddy` | `web`, ports 80 and 443 | none |
 | `backup` | `db` | owner password, backup passphrase |
 | `offsite` | `web` | object store credentials (`rclone.env`) |
@@ -98,7 +100,7 @@ That person creates tenants and their first admins under Settings. Tenant admins
 | Task | Command (from `deploy/vm`) |
 |---|---|
 | Status | `docker compose --env-file vm.env ps` |
-| Logs | `docker compose --env-file vm.env logs -f service caddy` |
+| Logs | `docker compose --env-file vm.env logs -f service worker caddy` |
 | Refused requests (SR-4) | `docker compose --env-file vm.env logs service \| grep request.refused` |
 | Stop, keeping all data | `docker compose --env-file vm.env down` |
 | Start | `docker compose --env-file vm.env up -d` |
@@ -136,7 +138,7 @@ docker compose --env-file vm.env up -d --build
 **Restoring over the live database.**
 
 ```bash
-docker compose --env-file vm.env stop service retention caddy
+docker compose --env-file vm.env stop service worker retention caddy
 docker compose --env-file vm.env exec backup bash /scripts/restore.sh restore STAMP
 docker compose --env-file vm.env up -d      # migrate resets the evals_service login
 docker compose --env-file vm.env run --rm tools python -m evalservice audit-verify --tenant TENANT

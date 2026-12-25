@@ -67,6 +67,20 @@ services:
       migrate: {condition: service_completed_successfully}
     networks: [db, web]
 
+  # Queued jobs (M3.0): trace imports and synthetic drafts, each run once, as evals_service.
+  # It needs the web network for the sources it reads (Langfuse, a model provider).
+  worker:
+    <<: [*service-image, *hardened]
+    restart: unless-stopped
+    command: ["python", "-m", "evalservice", "worker"]
+    healthcheck: {disable: true}
+    environment:
+      EVALS_DATABASE_URL: postgresql://evals_service:${EVALS_SERVICE_PASSWORD}@postgres:5432/${POSTGRES_DB:-evals}
+      EVALS_SECRET_KEY: ${EVALS_SECRET_KEY}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [db, web]
+
   # TLS: Let's Encrypt for a public name, its own CA for localhost (a trial run).
   caddy:
     image: caddy:2.10.2

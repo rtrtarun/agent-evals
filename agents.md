@@ -48,7 +48,7 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 221 tests (87 skip without the optional packages and a test database)
+python -m unittest                  # 230 tests (96 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -60,6 +60,7 @@ python -m evalsuite mcp --cases cases   # MCP server over stdio (read-only tools
 python -m pytest -p evalsuite.pytest_plugin cases   # optional; see requirements-pytest.txt
 python -m evalservice ingest reports   # optional service; see deploy/local and requirements-service.txt
 python -m evalservice serve           # read-only API on 127.0.0.1:8001/api/v1, UI at / once web/dist is built
+python -m evalservice worker          # runs queued jobs (M3.0), each once
 cd web && npm ci && npm test && npm run build   # the React UI (Node 24); npm run e2e needs the service, see web/playwright.config.ts
 python -m evalsuite run --langfuse  # optional export; see deploy/langfuse and requirements-langfuse.txt
 ```
