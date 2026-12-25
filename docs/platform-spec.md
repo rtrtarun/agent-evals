@@ -169,8 +169,8 @@ Every later milestone calls `evalsuite.api`. None of them grades in a different 
 
 | Id | Requirement |
 |---|---|
-| PL4.R1 | Must record a manifest for every evaluation: `code_sha` (git commit), `checks_version` (sorted check ids with a hash of their module source), `case_set_hash` (sha256 over sorted case files), `judge_criteria_version` (when the judge ran). |
-| PL4.R2 | Must refuse to compare two evaluations whose `checks_version` differs, unless the caller says `--allow-check-change`. The report then names the changed checks. |
+| PL4.R1 | Must record a manifest for every evaluation: `code_sha` (git commit), `checks_version` (sorted check ids with a hash of their module source, plus a hash of each other module that decides a verdict: the verdict rule, the mock environment, tool classification and case parsing, the text heuristics and the check base; not reports, the CLI, servers or MCP; amended in M1.10), `case_set_hash` (sha256 over sorted case files), `judge_criteria_version` (when the judge ran). |
+| PL4.R2 | Must refuse to compare two evaluations whose `checks_version` differs, unless the caller says `--allow-check-change`. The report then names the changed checks and modules. |
 | PL4.R3 | Must keep the manifest out of `report.json`, so the report stays deterministic. It goes to a sidecar `manifest.json` and the store. |
 | PL4.R4 | Should warn when the working tree has uncommitted changes, and mark the manifest `dirty: true`. |
 
