@@ -65,6 +65,18 @@ class Plugin(unittest.TestCase):
                       out)
         self.assertIn("C4 FAIL (critical)", out)  # PL25.R2: the failing checks are named
 
+    def test_collects_exactly_the_files_the_cli_grades(self):
+        # Regression (safety-guard review): X.JSON was graded by the CLI on Windows but
+        # silently not collected. Both now use the same glob, on every platform.
+        cases = self.copy_cases()
+        (cases / "explanation.json").rename(cases / "explanation.JSON")
+        graded = any(p.name == "explanation.JSON" for p in cases.glob("*.json"))
+        code, out = pytest_on(cases)
+        self.assertEqual(code, 0, out)
+        explanation_runs = 3  # labelled examples: no C9 item
+        expected = RUNS + TRIAL_GROUPS - (0 if graded else explanation_runs)
+        self.assertIn(f"{expected} passed", out)
+
     def test_group_rule_c9_no_worse_than_the_run_labels(self):  # PL25.R3
         from evalsuite.pytest_plugin import group_problem
 

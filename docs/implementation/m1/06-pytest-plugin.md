@@ -29,7 +29,7 @@ The plugin is a thin adapter. It calls `evalsuite.api` and the engine's own `ver
 
 ## Low-level design
 
-**Loading.** `-p evalsuite.pytest_plugin` loads the module. The case folder is `--evals-cases`, else the ini value `evals_cases`, else `cases`, resolved from the directory pytest was started in. Only `.json` files directly in that folder are collected, the same files `api.load` reads, so `data/`, fixtures and reports are never picked up.
+**Loading.** `-p evalsuite.pytest_plugin` loads the module. The case folder is `--evals-cases`, else the ini value `evals_cases`, else `cases`, resolved from the directory pytest was started in. Only `.json` files directly in that folder are collected, matched with the same glob as `api.load`, so pytest collects exactly the files the CLI grades on that platform (`X.JSON` on Windows too; a case-sensitive suffix test missed it, found by the M1 safety-guard review), so `data/`, fixtures and reports are never picked up.
 
 **Evaluating once.** The first `CaseFile.collect` evaluates the whole folder and keeps the groups, keyed by case id, in `config.stash`. Each case file then reads only its own `case_id` and yields that case's items. The folder is evaluated as a whole because `api.load` validates the cases together (for example, duplicate ids).
 

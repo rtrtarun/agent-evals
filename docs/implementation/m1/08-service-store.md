@@ -59,7 +59,7 @@ The role `evals_app` (no login) gets `SELECT` and `INSERT` on the data tables, a
 1. Read `report.json` and `manifest.json` (both required), and `comparison.json` if present.
 2. Load `--cases` through the SDK. Its case-set hash must equal the manifest's, or the report is refused: it was not produced by these cases.
 3. Add `label_mismatches` with `api.label_mismatches`.
-4. Recompute the comparison from the report with `api.compare_results`. Store `comparison.json` only if it matches; a stale one is skipped with a warning.
+4. Recompute the comparison from the report with `api.compare_results`. It picks groups by the exact version names; only its labels get `@base` and `@new` when both names are equal. (Until the M1 safety-guard review it stripped everything after `@`, so `m@a` against `m@b` compared `m` with `m` and could hide a regression; `test_compare_results_uses_the_exact_version_names`.) Store `comparison.json` only if it matches; a stale one is skipped with a warning.
 5. **Evaluation id:** the first 12 hex characters of the sha256 of the canonical manifest. The manifest includes the version filter, code, check hashes and case-set hash.
 6. In one transaction, under an advisory lock on the id:
    - Same id and same report sha256: `exists`, and nothing is written. If the folder brings a verified comparison for a pair not yet stored, that comparison is inserted and the outcome is `comparison added` (fixed in M1.9; see [09-react-ui.md](09-react-ui.md)).

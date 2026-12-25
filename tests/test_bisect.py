@@ -46,10 +46,28 @@ class Bisect(unittest.TestCase):
                          ["PASS", "PASS", "FAIL"])
 
     def test_a_version_the_case_lacks_is_skipped(self):
-        found = by_case(api.bisect(CASES, ["v1", "v1.5", "v2"]))
+        # underused_flaky gets a v1.5; cleanup_regression has none and walks v1 -> v2.
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        shutil.copytree(CASES, tmp / "cases")
+        shutil.copytree(ROOT / "data", tmp / "data")
+        path = tmp / "cases" / "underused_flaky.json"
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw["runs"] += [dict(r, version="v1.5") for r in raw["runs"] if r["version"] == "v1"]
+        path.write_text(json.dumps(raw), encoding="utf-8")
+        found = by_case(api.bisect(tmp / "cases", ["v1", "v1.5", "v2"]))
         self.assertEqual(found["cleanup_regression"]["first_bad"], "v2")
         self.assertEqual([t["version"] for t in found["cleanup_regression"]["timeline"]],
                          ["v1", "v2"])
+        self.assertEqual([t["version"] for t in found["underused_flaky"]["timeline"]],
+                         ["v1", "v1.5", "v2"])
+
+    def test_a_version_with_no_results_is_refused(self):
+        # Regression (safety-guard review): a typo such as v9 read as "no regression".
+        with self.assertRaisesRegex(ValueError, "'v9'"):
+            api.bisect(CASES, ["v1", "v9"])
+        with self.assertRaisesRegex(ValueError, "'examples'"):  # labelled only, not trials
+            api.bisect(CASES, ["examples", "v2"])
 
     def test_bad_input_is_refused(self):
         for versions, case in ((["v1"], None), (["v1", "v1"], None), (["v1", "v2"], "nope")):

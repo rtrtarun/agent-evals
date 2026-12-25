@@ -25,6 +25,10 @@ def bisect(groups, versions, case_id=None):
     if len(set(versions)) != len(versions):
         raise ValueError("each version may appear only once")
     verdicts = _verdicts(groups)
+    known = {v for _, v in verdicts}
+    unknown = [v for v in versions if v not in known]
+    if unknown:  # a typo must not read as "no regression"
+        raise ValueError(f"no trial results for version {', '.join(map(repr, unknown))}")
     cases = sorted({c for c, _ in verdicts} if case_id is None else {case_id})
     if case_id is not None and not any(c == case_id for c, _ in verdicts):
         raise ValueError(f"no trial case {case_id!r}")

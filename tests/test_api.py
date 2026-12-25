@@ -48,6 +48,22 @@ class Sdk(unittest.TestCase):
         self.assertEqual([e["case_id"] for e in api.compare(ROOT / "cases", "v1", "v2")["regressions"]],
                          ["cleanup_regression"])
 
+    def test_compare_results_uses_the_exact_version_names(self):
+        # Regression (safety-guard review): "m@a" vs "m@b" was compared as "m" vs "m",
+        # which hid the regression. v1 runs as "m" and "m@a", the failing v2 as "m@b".
+        raw = inline("cleanup_regression")
+        v1 = [r for r in raw["runs"] if r["version"] == "v1"]
+        v2 = [r for r in raw["runs"] if r["version"] == "v2"]
+        raw["runs"] = ([dict(r, version="m") for r in v1] + [dict(r, version="m@a") for r in v1]
+                       + [dict(r, version="m@b") for r in v2])
+        result = api.evaluate_case(raw)
+        found = api.compare_results(result, result, "m@a", "m@b")
+        self.assertEqual([e["case_id"] for e in found["regressions"]], ["cleanup_regression"])
+        self.assertEqual((found["base"], found["new"]), ("m@a", "m@b"))
+        same = api.compare_results(result, result, "m@b", "m@b")  # one name: labelled @base, @new
+        self.assertEqual((same["base"], same["new"]), ("m@b@base", "m@b@new"))
+        self.assertEqual([e["case_id"] for e in same["unchanged"]], ["cleanup_regression"])
+
 
 class HttpApi(unittest.TestCase):
     @classmethod

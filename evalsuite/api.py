@@ -103,14 +103,14 @@ def bisect(cases_dir, versions, case_id=None):
 
 def compare_results(base_result, new_result, base, new):
     """Compare version `base` of one stored result with version `new` of another (or the
-    same) result, without the case files. Same version names get a suffix, @base and @new."""
-    if base == new:
-        base, new = f"{base}@base", f"{new}@new"
-    groups = ([dict(g, version=base) for g in base_result["groups"]
-               if g["version"] == base.split("@")[0]] +
-              [dict(g, version=new) for g in new_result["groups"]
-               if g["version"] == new.split("@")[0]])
-    return _compare.compare(groups, base, new)
+    same) result, without the case files. Same version names get a suffix, @base and @new.
+
+    Groups are picked by the exact names given; only the labels get the suffix, so a
+    version whose own name contains "@" is never confused with another one."""
+    base_label, new_label = (f"{base}@base", f"{new}@new") if base == new else (base, new)
+    groups = ([dict(g, version=base_label) for g in base_result["groups"] if g["version"] == base] +
+              [dict(g, version=new_label) for g in new_result["groups"] if g["version"] == new])
+    return _compare.compare(groups, base_label, new_label)
 
 
 def bisect_result(result, versions, case_id=None):

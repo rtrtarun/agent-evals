@@ -37,7 +37,8 @@ Bisect adds no verdict logic of its own. It asks `compare.compare` the same ques
 **Errors** are `ValueError`s:
 - fewer than two versions;
 - a version listed twice;
-- a case id that is not a trial case.
+- a case id that is not a trial case;
+- a version with no trial results at all, so a typo such as `bisect v1 v9` is an error, not "no regression" (found by the M1 safety-guard review).
 
 The command line turns them into exit code 2.
 
@@ -71,7 +72,8 @@ underused_prompt_fix: no regression  [v1 BORDERLINE -> v2 PASS]
 | PL13.T1 `test_pl13_t1_cleanup_regression_breaks_at_v2` | First bad `v2`, last good `v1` |
 | PL13.T2 `test_pl13_t2_an_acceptable_variation_is_not_a_regression` | `savings_two_answers` (different answers, both PASS) and an improvement are not reported |
 | `test_the_walk_stops_at_the_first_bad_version` | With v1, v2 PASS and v3 FAIL, first bad is v3 after v2 |
-| `test_a_version_the_case_lacks_is_skipped` | A version with no runs is skipped |
+| `test_a_version_the_case_lacks_is_skipped` | A version another case has, but this case lacks, is skipped in its timeline |
+| `test_a_version_with_no_results_is_refused` | `v9`, and `examples` (labelled only, no trials), are refused |
 | `test_bad_input_is_refused` | One version, a repeated version, an unknown case |
 
 ## Differences from the plan, and limits

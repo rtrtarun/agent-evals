@@ -44,9 +44,15 @@ def _groups(config):
 
 def pytest_collect_file(file_path, parent):
     folder = parent.config.stash[_RESULTS][0]
-    if file_path.suffix == ".json" and file_path.parent.resolve() == folder:
+    # The same glob as models.load_cases, so pytest collects exactly the files the CLI
+    # grades on this platform (Windows matches X.JSON, Linux does not).
+    if file_path.parent.resolve() == folder and file_path.resolve() in _case_files(folder):
         return CaseFile.from_parent(parent, path=file_path)
     return None
+
+
+def _case_files(folder):
+    return {p.resolve() for p in Path(folder).glob("*.json")}
 
 
 class EvalFailure(Exception):
