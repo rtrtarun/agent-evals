@@ -1,6 +1,6 @@
 # M1.6 Pull-request comments (PL24)
 
-**Status: built. Unit tested; the GitHub run (PL24.T1) waits for the next pull request.** Code: [evalsuite/pr_comment.py](../../../evalsuite/pr_comment.py), with the call in [evalsuite/ci.py](../../../evalsuite/ci.py) (`_comment`), and inputs in [action.yml](../../../action.yml). Tests: [tests/test_pr_comment.py](../../../tests/test_pr_comment.py). Spec: [PL24](../../platform-spec.md#pl24-pull-request-comments-f1).
+**Status: built, and verified on GitHub (PL24.T1, pull request #4).** Code: [evalsuite/pr_comment.py](../../../evalsuite/pr_comment.py), with the call in [evalsuite/ci.py](../../../evalsuite/ci.py) (`_comment`), and inputs in [action.yml](../../../action.yml). Tests: [tests/test_pr_comment.py](../../../tests/test_pr_comment.py). Spec: [PL24](../../platform-spec.md#pl24-pull-request-comments-f1).
 
 ## Why
 
@@ -112,7 +112,7 @@ Verdicts and counts are produced by the tool and are not escaped.
 
 The full suite passed (106 tests, 2 skipped without DeepEval). Reports are unchanged: this stage does not touch evaluation.
 
-**Not yet verified: PL24.T1 on GitHub.** This repository's own workflow now runs the action with `comment: "true"`, so the next pull request is the test: after two pushes it should hold exactly one comment, showing the second push's numbers.
+**PL24.T1 on GitHub: passed.** On pull request #4, the first push (merge commit dd80bba) created the comment at 2026-12-25T07:27:53Z as `github-actions[bot]`. The second push (f9e6470) edited it at 07:38:44Z. The pull request had exactly one comment afterwards, so no second one was posted.
 
 ## Changes for users
 
