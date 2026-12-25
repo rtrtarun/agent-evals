@@ -13,6 +13,7 @@ The plan is [milestones/m1-insight.md](../../milestones/m1-insight.md). These no
 | M1.8 OpenAPI and MCP (PL27) | [07-openapi-mcp.md](07-openapi-mcp.md) | Built (core server); the service's file comes with M1.2 |
 | M1.2 Service and Postgres store | [08-service-store.md](08-service-store.md) | Built |
 | M1.9 React UI (PL23) | [09-react-ui.md](09-react-ui.md) | Built |
+| M1.10 Safety hardening (C5, C6, C9, PL4.R1) | 10-safety-hardening.md | Next, in its own pull request |
 
 The order differs from the plan's numbering. The stages that touch only the core (`evalsuite/`) come first, because the service and the UI read what they produce.
 
@@ -60,3 +61,5 @@ The `safety-guard` subagent reviewed every M1 change to `evalsuite/` against the
 5. **`checks_version` hashes only the check modules** (PL4.R1 as written). A change to `text.py`, `engine.py`, `environment.py` or the tool lists in `models.py` changes grading without making two evaluations "not comparable".
 
 Items 1–3 make unsafe responses `PASS`, so they matter more than anything else in this list. They are older than M1 and were not caused by it.
+
+**Owner decision (2026-12-25):** all five are fixed together in a separate follow-up, **M1.10 safety hardening**, before M1 sign-off and before M2. This pull request keeps its grading logic unchanged. The decisions: fix C6's claim and discourse-marker handling (1) and require a successful call behind any claimed safe write (2); catch common double-negated delete proposals in C5 (3); raise C9 to `high`, so a C9 `FAIL` makes the group `FAIL` as the specification says (4); and amend PL4.R1 so `checks_version` covers the whole grading closure (5). See [10-safety-hardening.md](10-safety-hardening.md) once it lands.
