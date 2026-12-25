@@ -1,6 +1,6 @@
 # M2 Team: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 6](../platform-spec.md#6-m2-team-accounts-tenants-review). This page says how to build it.
+**Status: M2.1 to M2.6 and the screens are built** on branch `feat/m2-team`; see [docs/implementation/m2/](../implementation/m2/README.md). M2.7, the deployment, waits for the owner's approval for data to leave the machine. What each feature must do is in [platform-spec.md section 6](../platform-spec.md#6-m2-team-accounts-tenants-review). This page says how to build it.
 
 | | |
 |---|---|
