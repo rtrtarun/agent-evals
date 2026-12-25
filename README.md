@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 112 tests (2 skip without DeepEval, 5 without pytest)
+python -m unittest                  # 131 tests (8 skip without DeepEval, pytest, openapi-spec-validator)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -31,6 +31,8 @@ diff = api.compare("cases", "v1", "v2")         # the comparison.json structure
 ```bash
 python -m evalsuite serve                       # HTTP API on 127.0.0.1:8000
 curl -X POST localhost:8000/evaluate -d @case.json   # a case with its inventory inline
+curl localhost:8000/openapi.json                # OpenAPI 3.1; also: python -m evalsuite openapi
+python -m evalsuite mcp --cases cases           # MCP server over stdio, read-only tools
 ```
 
 ```yaml

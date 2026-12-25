@@ -61,8 +61,8 @@ flowchart TD
 
     subgraph surfaces["Surfaces (thin)"]
         direction LR
-        CLI["__main__<br/>run, compare, serve"]
-        SRV["server<br/>GET /health<br/>POST /evaluate, /compare"]
+        CLI["__main__<br/>run, compare, serve, mcp"]
+        SRV["server<br/>GET /health, /openapi.json<br/>POST /evaluate, /compare"]
         CI["ci<br/>env in, outputs and gates out"]
     end
 
@@ -105,6 +105,8 @@ The existing commands stay as they are. New ones:
 | Command | Does |
 |---|---|
 | `python -m evalsuite serve [--host 127.0.0.1] [--port 8000]` | Starts the HTTP API |
+| `python -m evalsuite openapi` | Prints the HTTP API's OpenAPI 3.1 description |
+| `python -m evalsuite mcp [--cases DIR]` | MCP server over stdio ([section 2.4](#24-mcp-server)) |
 | `python -m evalsuite run --fail-on-regression` | Also compares and exits 1 if a case regressed |
 | `python -m evalsuite run --langfuse [--langfuse-prefix NAME]` | Also exports to Langfuse |
 
@@ -114,7 +116,8 @@ Exit codes stay as in [design.md section 6](design.md#6-errors-and-exit-codes): 
 
 | Route | Body | Response |
 |---|---|---|
-| `GET /health` | none | `{"status": "ok", "checks": ["C1", ..., "C11"]}` |
+| `GET /health` | none | `{"status": "ok", "checks": ["C1", ..., "C12"]}` |
+| `GET /openapi.json` | none | The OpenAPI 3.1 description of these routes |
 | `POST /evaluate` | `{"cases": [case, ...], "version": "v2"?}` | The `report.json` structure |
 | `POST /compare` | `{"cases": [...], "base": "v1", "new": "v2"}` | The `comparison.json` structure |
 
@@ -132,7 +135,16 @@ Safety defaults for the first version:
 - The judge is off over HTTP. A request could otherwise run up a model bill.
 - It uses the standard library `ThreadingHTTPServer`, so it needs no new dependency. A production deployment would put it behind a real WSGI or ASGI server ([section 7](#7-deployment-view)).
 
-An OpenAPI file can be written from the table above once the routes are stable.
+The routes are one table, `evalsuite/routes.py`. The server dispatches from it and `evalsuite/openapi.py` describes it, so the OpenAPI file cannot drift from the server. Request and response schemas are in `evalsuite/schemas.py`. See [07-openapi-mcp.md](implementation/m1/07-openapi-mcp.md).
+
+### 2.4 MCP server
+
+`python -m evalsuite mcp` serves five read-only tools to MCP clients over stdio: `evaluate_case`, `evaluate_cases`, `compare`, `list_checks` and `explain_run`. Each calls the SDK, so results equal the SDK's. There is no judge and no network, and a request never names a file. With `--cases DIR`, tools given no cases use that folder, which the person starting the server chose. Protocol revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 are accepted.
+
+```json
+{"mcpServers": {"infra-agent-evals": {"command": "python",
+  "args": ["-m", "evalsuite", "mcp", "--cases", "cases"], "cwd": "/path/to/agent-evals"}}}
+```
 
 ---
 

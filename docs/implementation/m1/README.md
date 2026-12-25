@@ -10,8 +10,8 @@ The plan is [milestones/m1-insight.md](../../milestones/m1-insight.md). These no
 | M1.5 Trajectory expectations (PL26) | [04-trajectory-check.md](04-trajectory-check.md) | Built |
 | M1.6 Pull-request comments (PL24) | [05-pr-comments.md](05-pr-comments.md) | Built; GitHub run pending |
 | M1.7 pytest plugin (PL25) | [06-pytest-plugin.md](06-pytest-plugin.md) | Built |
-| M1.8 OpenAPI and MCP (PL27) | 07-openapi-mcp.md | Next |
-| M1.2 Service and Postgres store | 08-service-store.md | Planned |
+| M1.8 OpenAPI and MCP (PL27) | [07-openapi-mcp.md](07-openapi-mcp.md) | Built (core server); the service's file comes with M1.2 |
+| M1.2 Service and Postgres store | 08-service-store.md | Next |
 | M1.9 React UI (PL23) | 09-react-ui.md | Planned |
 
 The order differs from the plan's numbering. The stages that touch only the core (`evalsuite/`) come first, because the service and the UI read what they produce.

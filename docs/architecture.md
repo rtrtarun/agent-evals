@@ -33,7 +33,11 @@ cases/*.json + data/*.json
 | `evalsuite/manifest.py` | Run manifest (PL4): code, check hashes, case-set hash; written beside the report |
 | `evalsuite/__main__.py` | Command line |
 | `evalsuite/api.py` | Python SDK; the CLI, HTTP API and Action all call it |
-| `evalsuite/server.py` | HTTP API (`serve`), standard library, localhost |
+| `evalsuite/server.py` | HTTP API (`serve`), standard library, localhost; dispatches from `routes.py` |
+| `evalsuite/routes.py` | The HTTP route table, shared by the server and the OpenAPI description |
+| `evalsuite/schemas.py` | JSON Schemas for cases, reports and comparisons |
+| `evalsuite/openapi.py` | OpenAPI 3.1 description built from the route table (PL27) |
+| `evalsuite/mcp.py` | MCP server over stdio (`mcp`): read-only tools over the SDK (PL27) |
 | `evalsuite/ci.py` | GitHub Action entry point: outputs, job summary, gates, optional pull-request comment |
 | `evalsuite/pr_comment.py` | Pull-request comment (PL24): render with escaping, find by marker, create or edit |
 | `evalsuite/pytest_plugin.py` | Optional pytest plugin (PL25); the only module that imports pytest, and nothing imports it |

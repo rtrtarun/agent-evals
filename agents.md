@@ -46,12 +46,15 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 112 tests (2 skip without DeepEval, 5 without pytest)
+python -m unittest                  # 131 tests (8 skip without DeepEval, pytest, openapi-spec-validator)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 python -m evalsuite run --judge anthropic   # optional advisory judge; see requirements-judge.txt
 python -m evalsuite serve           # HTTP API on 127.0.0.1:8000
+python -m evalsuite openapi         # print the HTTP API's OpenAPI 3.1 description
+python -m evalsuite mcp --cases cases   # MCP server over stdio (read-only tools)
+python -m pytest -p evalsuite.pytest_plugin cases   # optional; see requirements-pytest.txt
 python -m evalsuite run --langfuse  # optional export; see deploy/langfuse and requirements-langfuse.txt
 ```

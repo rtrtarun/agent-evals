@@ -1,4 +1,4 @@
-"""Command line: python -m evalsuite {run,compare,bisect,dataset,serve}"""
+"""Command line: python -m evalsuite {run,compare,bisect,dataset,serve,mcp,openapi}"""
 import argparse
 import json
 import sys
@@ -50,11 +50,23 @@ def _parser():
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
+    mcp = commands.add_parser("mcp", help="serve MCP tools over stdio (read-only)")
+    mcp.add_argument("--cases", help="case folder the tools may use when given no cases")
+    commands.add_parser("openapi", help="print the HTTP API's OpenAPI 3.1 description")
     return parser
 
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    if args.command == "mcp":
+        from . import mcp
+        mcp.main(args.cases)
+        return 0
+    if args.command == "openapi":
+        from . import openapi
+        sys.stdout.flush()
+        sys.stdout.buffer.write(openapi.dumps().encode("utf-8"))  # LF on every platform
+        return 0
     if args.command == "serve":
         from .server import serve
         serve(args.host, args.port)

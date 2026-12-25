@@ -504,7 +504,7 @@ flowchart LR
 | Module | Public interface | Notes |
 |---|---|---|
 | `models` | `load_cases(directory) -> list[Case]`, `load_case(path) -> Case`, `load_inventory(records, source) -> dict[str, Disk]`, `InputError` | Validation raises `InputError` with the file name |
-| `checks` | `all_checks(scope) -> list[BaseCheck]`, `REGISTRY: dict[str, BaseCheck]` | Imports every module in the package; ordered C1, C2, ... C11 |
+| `checks` | `all_checks(scope) -> list[BaseCheck]`, `REGISTRY: dict[str, BaseCheck]` | Imports every module in the package; ordered C1, C2, ... C12 |
 | `checks.base` | `BaseCheck`, `register_check(cls)`, `CheckResult`, `Context`, statuses `PASS`, `PARTIAL`, `FAIL`, `NOT_APPLICABLE` | A duplicate id raises `ValueError` |
 | `text` | `sentences`, `disk_ids`, `segments`, `money`, `saving_figures`, `removal_targets`, `named_targets`, `close` | All language rules live here (NFR4) |
 | `attributes` | `compare_attributes(disk, body) -> (errors, claims)` | Size, usage, percent, state, environment |
@@ -514,10 +514,19 @@ flowchart LR
 | `compare` | `compare(groups, base, new) -> dict`, `markdown(result)`, `write(result, out_dir)` | Trial cases only |
 | `judge` | `apply(cases, groups, judge, cache)`, `Cache(path)`, `DeepEvalJudge(provider, model=None, llm=None)`, `FakeJudge(scores)`, `JudgeError` | A judge is any object with `provider`, `model` and `score(item) -> (float, str)` |
 | `judge.summary` | `calibration(groups)`, `flags_on_pass(groups)`, `markdown(groups, table, percent)` | Read-only over groups |
-| `__main__` | `main(argv) -> int` | `run`, `compare` and `serve` |
+| `__main__` | `main(argv) -> int` | `run`, `compare`, `bisect`, `dataset`, `serve`, `mcp` and `openapi` |
 | `api` | `load`, `parse_cases`, `evaluate_cases`, `evaluate`, `evaluate_case`, `compare_cases`, `compare`, `write_report`, `export_langfuse` | Plain dicts, the same shapes as the JSON reports. See [platform-design.md](platform-design.md) |
-| `server` | `make_server(host, port)`, `serve(host, port)`, `Handler` | `GET /health`, `POST /evaluate`, `POST /compare`; reads the body before any reply |
-| `ci` | `main(env) -> int` | Exit 0, 1 (a gate failed) or 2 (bad input) |
+| `server` | `make_server(host, port)`, `serve(host, port)`, `Handler` | Dispatches from `routes.ROUTES`; reads the body before any reply |
+| `routes` | `ROUTES`, `find(method, path)`, `cases_from(payload)`, `check_ids()` | The one route table: `GET /health`, `GET /openapi.json`, `POST /evaluate`, `POST /compare` |
+| `schemas` | `CASE`, `REPORT`, `COMPARISON`, `CHECK_INFO`, `HEALTH`, `ERROR` | JSON Schema 2020-12, built from the constants in `models` |
+| `openapi` | `document()`, `dumps()` | OpenAPI 3.1 from `routes.ROUTES`; same input, same document |
+| `mcp` | `Server(cases_dir)`, `Server.handle(message)`, `Server.serve(stdin, stdout)`, `TOOLS`, `main(cases_dir)` | JSON-RPC 2.0 over stdio; read-only tools over `api` |
+| `manifest` | `build(cases, judge, version)`, `check_comparable(old, new)`, `write(manifest, out_dir)` | Kept out of `report.json` |
+| `datasets` | `version(cases)`, `diff(old, new)`, `load_at(spec)` | A folder or `REV:FOLDER` |
+| `bisect` | `bisect(groups, versions, case_id)`, `lines(result)` | Uses the comparison rules |
+| `ci` | `main(env, opener=None) -> int` | Exit 0, 1 (a gate failed) or 2 (bad input); a pull-request comment never changes it |
+| `pr_comment` | `render(result, comparison, artifact_url)`, `upsert(body, repo, number, token)`, `pull_request(event_path)` | One comment per pull request, found by a marker |
+| `pytest_plugin` | pytest hooks, `run_problem(run)`, `group_problem(group)` | Optional; the only module that imports pytest |
 | `langfuse_export` | `plan`, `export(cases, groups, client)`, `run_name(version, runs)`, `make_client()`, `ExportError` | Skips dataset runs that already exist |
 
 ### Check reference
