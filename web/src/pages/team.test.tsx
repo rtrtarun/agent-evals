@@ -1,0 +1,231 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { EVALUATION_SUMMARY, ME, fakeApi, renderAt } from "../test-api";
+import { returnPath } from "./SignIn";
+
+const EID = EVALUATION_SUMMARY.evaluation_id;
+const ADMIN = {
+  ...ME,
+  role: "admin",
+  actions: ["read", "evaluation.start", "review.record", "audit.read", "members.manage", "keys.manage",
+    "integrations.manage", "tenant.export"],
+};
+const item = (over: Record<string, unknown>) => ({
+  case_id: "savings", version: "examples", run_id: "no-next-step", verdict: "BORDERLINE",
+  review_reason: "C8 Decision support", kind: "borderline", reviews: [], reviewers: 0, disagreement: false,
+  ...over,
+});
+const QUEUE = {
+  evaluation_id: EID,
+  total: 2,
+  counts: { borderline: 1, non_deterministic: 1, judge_flags: 0 },
+  groups: [
+    { kind: "borderline", title: "Borderline verdicts", items: [item({})] },
+    {
+      kind: "non_deterministic", title: "Non-deterministic trials",
+      items: [item({ case_id: "underused_flaky", version: "v1", run_id: null, review_reason: "NON_DETERMINISTIC_TRIALS",
+        kind: "non_deterministic", reviewers: 2, disagreement: true })],
+    },
+    { kind: "judge_flags", title: "Judge flags on a pass", items: [] },
+  ],
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+
+describe("S9 sign in (PL2.R1)", () => {
+  it("sends a signed-out visitor to /signin, and the button keeps where they were going", async () => {
+    fakeApi({ "/me": json({ error: "sign in", code: "unauthorized" }, 401), "/evaluations": [] });
+    const { router } = renderAt("/review?e=x");
+    const button = await screen.findByRole("link", { name: "Sign in" });
+    expect(router.state.location.pathname).toBe("/signin");
+    expect(button).toHaveAttribute("href", `/api/v1/auth/login?return_to=${encodeURIComponent("/review?e=x")}`);
+  });
+
+  it("explains a failed sign-in, and never returns to another site", async () => {
+    fakeApi({});
+    renderAt("/signin?error=state&return_to=//evil.test");
+    expect(await screen.findByRole("alert")).toHaveTextContent("expired or was already used");
+    expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/api/v1/auth/login?return_to=%2F");
+    expect(returnPath("/\\evil.test")).toBe("/");
+    expect(returnPath("/runs?e=1")).toBe("/runs?e=1");
+  });
+
+  it("asks a person with no tenant chosen to pick one", async () => {
+    let sent: unknown;
+    fakeApi({
+      "/me": { ...ME, tenant_id: null, role: null, actions: [] },
+      "PUT /me/tenant": async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return ME;
+      },
+    });
+    renderAt("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Globex" }));
+    await waitFor(() => expect(sent).toEqual({ tenant_id: "globex" }));
+  });
+});
+
+describe("top bar and navigation (PL1, PL2.R3)", () => {
+  it("shows the tenant switcher and hides screens the role cannot use", async () => {
+    fakeApi({ "/me": ME, "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}`]: new Response("{}", { status: 503 }) });
+    renderAt("/");
+    const tenant = await screen.findByRole("combobox", { name: /Tenant/ });
+    expect(tenant).toHaveValue("acme");
+    const nav = screen.getByRole("navigation", { name: "Screens" });
+    expect(within(nav).getByRole("link", { name: "Review queue" })).toBeInTheDocument();
+    for (const hidden of ["Audit log", "Members", "Settings"]) {
+      expect(within(nav).queryByRole("link", { name: hidden })).toBeNull();
+    }
+    expect(screen.getByText("ada@example.com")).toBeInTheDocument();
+  });
+
+  it("shows the admin screens to an admin", async () => {
+    fakeApi({ "/me": ADMIN, "/evaluations": [] });
+    renderAt("/");
+    const nav = await screen.findByRole("navigation", { name: "Screens" });
+    await within(nav).findByRole("link", { name: "Audit log" });
+    expect(within(nav).getByRole("link", { name: "Members" })).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Settings" })).toBeInTheDocument();
+  });
+});
+
+describe("S8 review queue (PL11)", () => {
+  it("groups the API's items and counts, and links runs to S3", async () => {
+    fakeApi({ "/me": ME, "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}/review-queue`]: QUEUE });
+    renderAt(`/review?e=${EID}`);
+    expect(await screen.findByRole("heading", { name: /Review queue · 2 items/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Borderline verdicts (1)" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Judge flags on a pass (0)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "savings / no-next-step (examples)" })).toHaveAttribute(
+      "href", `/runs/savings/examples/no-next-step?e=${EID}`);
+    expect(screen.getByText(/reviewers disagree/)).toBeInTheDocument();
+  });
+
+  it("records a disagreement with a proposed label, sends the CSRF token, and links the draft", async () => {
+    let sent: { body?: unknown; csrf?: string | null } = {};
+    fakeApi({
+      "/me": ME,
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/review-queue`]: QUEUE,
+      "POST /reviews": async (_url: URL, request: Request) => {
+        sent = { body: await request.json(), csrf: request.headers.get("X-CSRF-Token") };
+        return json({ review_id: "rv_1", ...item({}), evaluation_id: EID, reviewer: "user:u_ada", decision: "disagree",
+          note: "x", proposed_label: "bad", created_at: "2026-12-25T10:00:00Z",
+          draft: { draft_id: "dc_1", status: "opened", pr_url: "https://github.com/o/cases/pull/7", error: null } }, 201);
+      },
+    });
+    renderAt(`/review?e=${EID}`);
+    await userEvent.click(await screen.findByRole("button", { name: /Review savings\/examples\/no-next-step/ }));
+    const form = screen.getByRole("form", { name: "Record a review" });
+    await userEvent.click(within(form).getByRole("radio", { name: "Disagree" }));
+    await userEvent.selectOptions(within(form).getByRole("combobox", { name: /Proposed expected label/ }), "bad");
+    await userEvent.type(within(form).getByRole("textbox", { name: "Note" }), "Needs a next step.");
+    await userEvent.click(within(form).getByRole("button", { name: "Record review" }));
+    expect(await within(form).findByRole("link", { name: "Draft pull request opened" })).toHaveAttribute(
+      "href", "https://github.com/o/cases/pull/7");
+    expect(sent.body).toEqual({ evaluation_id: EID, case_id: "savings", version: "examples", run_id: "no-next-step",
+      decision: "disagree", note: "Needs a next step.", proposed_label: "bad" });
+    expect(sent.csrf).toBe("csrf-from-me");
+  });
+
+  it("offers no label for a trial group, no form to a viewer, and no link that is not https", async () => {
+    const reviewed = item({ reviews: [{ review_id: "rv_2", evaluation_id: EID, case_id: "savings", version: "examples",
+      run_id: "no-next-step", reviewer: "user:u_bo", decision: "disagree", note: "<b>not html</b>", proposed_label: null,
+      created_at: "2026-12-25T10:00:00Z",
+      draft: { draft_id: "dc_2", status: "opened", pr_url: "javascript:alert(1)", error: null } }], reviewers: 1 });
+    fakeApi({
+      "/me": { ...ME, role: "viewer", actions: ["read"] },
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/review-queue`]: { ...QUEUE, groups: [{ ...QUEUE.groups[0], items: [reviewed] }, QUEUE.groups[1], QUEUE.groups[2]] },
+    });
+    renderAt(`/review?e=${EID}`);
+    await userEvent.click(await screen.findByRole("button", { name: /Review savings/ }));
+    expect(screen.getByText("<b>not html</b>")).toBeInTheDocument();
+    expect(screen.getByText("Draft pull request opened").closest("a")).toBeNull();
+    expect(screen.queryByRole("form", { name: "Record a review" })).toBeNull();
+  });
+});
+
+describe("S14 audit log (PL3)", () => {
+  it("lists rows and verifies the chain", async () => {
+    fakeApi({
+      "/me": ADMIN,
+      "/evaluations": [],
+      "/audit": [{ tenant_id: "acme", seq: 3, at: "2026-12-25T10:00:00.000000Z", actor: "user:u_ada",
+        action: "review.record", target: "review:rv_1", input_hash: "a".repeat(64), prev_hash: "b".repeat(64),
+        hash: "c".repeat(64) }],
+      "POST /audit/verify": { valid: false, checked: 3, first_seq: 1, head_seq: 3, broken: { seq: 2, reason: "hash differs" } },
+    });
+    renderAt("/audit");
+    expect(await screen.findByRole("cell", { name: "review:rv_1" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Verify chain" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Chain broken at row 2: hash differs");
+  });
+});
+
+describe("CSRF (M2.3)", () => {
+  it("a write made before /me answers waits for the token", async () => {
+    let csrf: string | null = null;
+    let release!: () => void;
+    const slow = new Promise<void>((resolve) => (release = resolve));
+    fakeApi({
+      "/me": async () => {
+        await slow;
+        return ADMIN;
+      },
+      "/evaluations": [],
+      "/audit": [],
+      "POST /audit/verify": (_url: URL, request: Request) => {
+        csrf = request.headers.get("X-CSRF-Token");
+        return { valid: true, checked: 0, first_seq: null, head_seq: 0, broken: null };
+      },
+    });
+    renderAt("/audit");
+    await userEvent.click(await screen.findByRole("button", { name: "Verify chain" }));
+    release();
+    expect(await screen.findByText(/Chain intact/)).toBeInTheDocument();
+    expect(csrf).toBe("csrf-from-me");
+  });
+});
+
+describe("S15 members and S16 settings (PL1, PL2)", () => {
+  it("adds a member by email and role", async () => {
+    let sent: unknown;
+    fakeApi({
+      "/me": ADMIN,
+      "/evaluations": [],
+      "GET /members": [{ user_id: "u_ada", email: "ada@example.com", name: "Ada", role: "admin", created_at: "2026-12-25T10:00:00Z" }],
+      "POST /members": async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return json({ user_id: "u_bo", email: "bo@example.com", name: "Bo", role: "author", created_at: "2026-12-25T10:00:00Z" }, 201);
+      },
+    });
+    renderAt("/members");
+    expect(await screen.findByText("you")).toBeInTheDocument();
+    const form = screen.getByRole("form", { name: "Add a member" });
+    await userEvent.type(within(form).getByRole("textbox", { name: "Email" }), "bo@example.com");
+    await userEvent.selectOptions(within(form).getByRole("combobox"), "author");
+    await userEvent.click(within(form).getByRole("button", { name: "Add member" }));
+    await waitFor(() => expect(sent).toEqual({ email: "bo@example.com", role: "author" }));
+  });
+
+  it("shows a new API key once, and only the sections the role allows", async () => {
+    fakeApi({
+      "/me": ADMIN,
+      "/evaluations": [],
+      "GET /api-keys": [],
+      "/integrations": [{ name: "github", summary: { app_id: "11", repository: "o/cases" }, updated_by: "user:u_ada",
+        updated_at: "2026-12-25T10:00:00Z" }],
+      "POST /api-keys": json({ key_id: "k1", name: "ci", role: "viewer", created_by: "user:u_ada",
+        created_at: "2026-12-25T10:00:00Z", expires_at: null, revoked_at: null, key: "evk_123456789abc_secret" }, 201),
+    });
+    renderAt("/settings");
+    expect(await screen.findByRole("link", { name: "Export this tenant" })).toHaveAttribute("href", "/api/v1/tenants/acme/export");
+    expect(await screen.findByText(/repository: o\/cases/)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /All tenants/ })).toBeNull();
+    const form = screen.getByRole("form", { name: "Create an API key" });
+    await userEvent.type(within(form).getByRole("textbox", { name: "Name" }), "ci");
+    await userEvent.click(within(form).getByRole("button", { name: "Create key" }));
+    expect(await screen.findByLabelText("New API key")).toHaveTextContent("evk_123456789abc_secret");
+  });
+});

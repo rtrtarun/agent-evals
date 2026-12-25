@@ -78,3 +78,24 @@ button.link { background: none; border: none; color: var(--link); text-decoratio
 .diff dt { font-weight: 600; }
 .manifest dt { font-weight: 600; }
 .manifest dd { margin: 0 0 6px; }
+
+/* M2: sign-in, review, admin screens */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.signin { max-width: 520px; margin: 10vh auto; padding: 0 20px; }
+a.button, button.primary { display: inline-block; background: var(--link); color: var(--bg); border: none; border-radius: 4px; padding: 6px 14px; text-decoration: none; cursor: pointer; }
+.account { margin-left: auto; }
+.choices { list-style: none; padding: 0; }
+.choices li { margin-bottom: 8px; }
+.reviews { padding-left: 1.2em; }
+.reviews li { margin-bottom: 8px; }
+.draft { font-size: 0.9em; }
+form.stack, .review-form { display: flex; flex-direction: column; gap: 8px; max-width: 640px; margin: 8px 0 16px; }
+form.stack label, .review-form label { display: flex; flex-direction: column; gap: 2px; font-size: 0.95em; }
+form.stack label.inline, .review-form label.inline { flex-direction: row; align-items: center; gap: 6px; }
+form.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; margin: 8px 0 16px; }
+form.row label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9em; }
+fieldset { border: 1px solid var(--line); padding: 6px 10px; }
+textarea { font: inherit; padding: 4px 6px; }
+.secret { background: var(--panel); border: 1px solid var(--borderline); padding: 8px; overflow-wrap: anywhere; }
+.danger { color: var(--fail); }
+input[type="radio"], input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }   /* WCAG 2.2 target size */
