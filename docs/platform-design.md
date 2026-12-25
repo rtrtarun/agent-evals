@@ -275,7 +275,7 @@ flowchart LR
         D["Datasets<br/>prefix/examples, prefix/trials"]
         E["Experiments<br/>one per version"]
         T["Traces<br/>one per run"]
-        S["Scores<br/>verdict, C1-C11, label_match, J1 judge"]
+        S["Scores<br/>verdict, C1-C12, label_match, J1 judge"]
     end
     C -->|"items, uuid5 ids"| D
     R -->|"run_experiment"| E

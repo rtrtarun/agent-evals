@@ -74,7 +74,7 @@ class HttpApi(unittest.TestCase):
 
     def test_health(self):
         status, body = self.request("/health")
-        self.assertEqual((status, body["status"], len(body["checks"])), (200, "ok", 11))
+        self.assertEqual((status, body["status"], len(body["checks"])), (200, "ok", 12))
 
     def test_evaluate_one_case(self):
         status, body = self.request("/evaluate", inline("underused_disks"))

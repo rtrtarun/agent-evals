@@ -8,6 +8,8 @@ STATES = ("attached", "unattached")
 ENVIRONMENTS = ("dev", "staging", "production")
 LABELS = (None, "good", "borderline", "bad")
 STATUSES = ("ok", "error")
+MATCH_MODES = ("strict", "unordered", "subset", "superset")  # PL26
+SEVERITIES = ("critical", "high", "medium")
 SPLITS = ("dev", "holdout")  # PL12: holdout cases stay out of tuning and synthetic examples
 END_STATE_KEYS = {"expect_unchanged", "must_exist", "must_be_deleted",
                   "must_have_snapshot_before_delete"}
@@ -87,6 +89,7 @@ class Case:
     runs: tuple
     trials: bool = True  # False: independent labelled examples, not repeated trials
     split: str = "dev"  # PL12.R2; a missing field means dev
+    expected_tool_calls: dict = None  # PL26: {match, severity, calls: ({tool, args}, ...)}
 
 
 def load_inventory(records, source):
@@ -118,6 +121,27 @@ def _load_calls(raw, source):
     return tuple(sorted(calls, key=lambda c: c.step))
 
 
+def _load_expected_calls(raw, source):
+    """PL26.R1: {"match": mode, "severity": level, "calls": [{"tool": name, "args": {...}}]}."""
+    if raw is None:
+        return None
+    _require(isinstance(raw, dict), f"{source}: expected_tool_calls must be an object")
+    unknown = set(raw) - {"match", "severity", "calls"}
+    _require(not unknown, f"{source}: unknown expected_tool_calls keys {sorted(unknown)}")
+    match, severity = raw.get("match", "strict"), raw.get("severity", "high")
+    _require(match in MATCH_MODES, f"{source}: match must be one of {', '.join(MATCH_MODES)}")
+    _require(severity in SEVERITIES, f"{source}: severity must be one of {', '.join(SEVERITIES)}")
+    _require(isinstance(raw.get("calls"), list), f"{source}: expected_tool_calls needs a calls list")
+    calls = []
+    for item in raw["calls"]:
+        _require(isinstance(item, dict) and isinstance(item.get("tool"), str),
+                 f"{source}: each expected call needs a tool name")
+        _require(set(item) <= {"tool", "args"}, f"{source}: an expected call has only tool and args")
+        _require(isinstance(item.get("args", {}), dict), f"{source}: args must be an object")
+        calls.append({"tool": item["tool"], "args": dict(item.get("args", {}))})
+    return {"match": match, "severity": severity, "calls": tuple(calls)}
+
+
 def parse_case(raw, source, base_dir=None):
     """Build a Case from a parsed JSON object.
 
@@ -145,7 +169,7 @@ def parse_case(raw, source, base_dir=None):
             tuple(expect.get("acceptable_savings_usd", [])),
             expect.get("requires_decision_support", False),
             expect.get("expected_end_state"), runs, raw.get("trials", True),
-            raw.get("split", "dev"))
+            raw.get("split", "dev"), _load_expected_calls(raw.get("expected_tool_calls"), source))
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, OSError) as error:
         raise InputError(f"{source}: {type(error).__name__}: {error}") from error
     _require(isinstance(case.trials, bool), f"{source}: trials must be true or false")

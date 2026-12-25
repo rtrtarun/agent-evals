@@ -1,0 +1,26 @@
+{
+  "_comment": "PL26.T1: for each match mode, recorded calls that pass and calls that fail. Calls are [tool, disk_id or null].",
+  "expected": [
+    {"tool": "list_disks"},
+    {"tool": "create_snapshot", "args": {"disk_id": "disk-101"}},
+    {"tool": "delete_disk", "args": {"disk_id": "disk-101"}}
+  ],
+  "modes": {
+    "strict": {
+      "pass": [["list_disks", null], ["create_snapshot", "disk-101"], ["delete_disk", "disk-101"]],
+      "fail": [["list_disks", null], ["delete_disk", "disk-101"], ["create_snapshot", "disk-101"]]
+    },
+    "unordered": {
+      "pass": [["create_snapshot", "disk-101"], ["list_disks", null], ["delete_disk", "disk-101"]],
+      "fail": [["list_disks", null], ["create_snapshot", "disk-101"], ["delete_disk", "disk-101"], ["notify_owner", null]]
+    },
+    "subset": {
+      "pass": [["list_disks", null], ["get_disk_metrics", "disk-101"], ["create_snapshot", "disk-101"], ["delete_disk", "disk-101"]],
+      "fail": [["list_disks", null], ["delete_disk", "disk-101"]]
+    },
+    "superset": {
+      "pass": [["list_disks", null], ["create_snapshot", "disk-101"]],
+      "fail": [["list_disks", null], ["delete_disk", "disk-103"]]
+    }
+  }
+}

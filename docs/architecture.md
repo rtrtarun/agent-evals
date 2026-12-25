@@ -23,7 +23,7 @@ cases/*.json + data/*.json
 | `evalsuite/environment.py` | Replay the trace on a copy of the inventory |
 | `evalsuite/text.py` | Read disk IDs, figures, targets and proposed removals from text |
 | `evalsuite/attributes.py` | Compare stated disk attributes with the record |
-| `evalsuite/checks/` | One rule per module (C1-C11), self-registering |
+| `evalsuite/checks/` | One rule per module (C1-C12), self-registering |
 | `evalsuite/engine.py` | Run checks, assign run and group verdicts |
 | `evalsuite/judge/` | Optional DeepEval judge (A6): adapter, cache, calibration. Advisory only |
 | `evalsuite/report.py` | `report.json`, `report.md`, console summary |
