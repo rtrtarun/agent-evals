@@ -73,9 +73,11 @@ Everything after that runs scoped to the job's tenant.
 | Function | Does |
 |---|---|
 | `handler(kind)` | A decorator that registers the function for one kind. M3.2 registers `trace_import`, and M3.4 `synthetic_drafts` |
-| `enqueue(conn, ctx, kind, payload, key=None)` | Inserts in ctx's tenant, or returns the job already queued with that key. The default key is the sha256 of the kind and the canonical JSON payload. It runs in the caller's transaction, so a route can queue a job and write its audit row together. The caller audits |
+| `enqueue(conn, ctx, kind, payload, key=None)` | Inserts in ctx's tenant, or returns the job already there with that key. A **failed** job with that key is set back to `queued` instead, keeping its attempts and last error, so work can be retried once its cause is fixed. The default key is the sha256 of the kind and the canonical JSON payload. It runs in the caller's transaction, so a route can queue a job and write its audit row together. The caller audits |
 | `get(conn, ctx, job_id)` | One job, in ctx's tenant |
-| `run_one(conn, handlers)` | Claims one job of a kind it has a handler for, and runs it as `TenantContext(tenant, "admin", "job:<id>")`. The handler's writes and the `done` mark commit together. On an exception the transaction rolls back, and a new one marks the job `failed` with `"<type>: <message>"` (at most 2,000 characters). It also logs one JSON `job.failed` line |
+| `run_one(conn, handlers)` | Claims one job of a kind it has a handler for, and runs it as `TenantContext(tenant, "admin", "job:<id>")`. The handler's writes and the `done` mark commit together. On an exception the transaction rolls back, and a new one marks the job `failed`. It also logs one JSON `job.failed` line with ids and the exception type |
+| `JobError` | A failure whose message the handler wrote and knows to be safe. Only its message is stored. Any other exception is stored and logged as its type name alone, because its text could quote the input, such as an unredacted trace |
+| `Incomplete(result, message)` | What a handler returns for work done in part, such as an import that held drafts back because the model could not run. Its writes are kept, and the job ends `failed` with the message, so it can be queued again |
 | `work(conn, once, poll)` | Calls `run_one` until it finds nothing, then sleeps `poll` seconds. With `once`, it returns how many ran |
 
 **A worker takes only the kinds it handles.** So a worker from an older release never takes, and fails, a kind added later.
@@ -105,7 +107,10 @@ It starts like `serve`: as the owner it migrates; as `evals_service` it refuses 
 | `test_m3_0_queueing_the_same_key_twice_gives_one_job` | The same payload in another key order gives the same job. An explicit key wins over the payload. Keys are per tenant |
 | `test_an_unknown_kind_is_refused` | `enqueue` and `handler` refuse a kind outside PL5.R1 |
 | `test_a_job_runs_once_in_its_tenant_and_ends_done` | The handler sees only its tenant's rows. Its audit row has the actor `job:<id>`. The job ends `done` with one attempt and its result, and is not run again |
-| `test_m3_0_a_failing_job_ends_failed_with_its_error_and_no_writes` | `failed`, one attempt, the error kept, the handler's audit row rolled back, and no rerun |
+| `test_m3_0_a_failing_job_ends_failed_with_its_error_and_no_writes` | `failed`, one attempt, the `JobError` message kept, the handler's audit row rolled back, and no rerun |
+| `test_an_unexpected_error_keeps_no_input_text` | A `KeyError` quoting a name and an email is stored as `KeyError`, and neither appears in the log |
+| `test_a_failed_job_can_be_queued_again` | Queueing the same key after a failure sets the job back to `queued`, keeping its last error. It then runs as attempt 2 and ends `done`, and a done job is not queued again |
+| `test_an_incomplete_job_keeps_its_writes_and_can_be_queued_again` | The writes stay, the job is `failed` with the message and result, and it can be queued again |
 | `test_two_workers_never_take_the_same_job` | While one worker holds a claimed job uncommitted, a second takes the other job, then finds none |
 | `test_only_kinds_with_a_handler_are_taken` | A job without a handler stays `queued` |
 | `test_work_once_runs_every_ready_job` | Three jobs, three runs, no sleep |
@@ -116,7 +121,7 @@ The M2 tests also cover the new table: row-level security on every tenant table,
 
 **The Status screen** (`features.json`) now shows PL5 as "in progress". `tests/test_features.py` counts M3 as started, and allows PL5, an M4 feature, to be "in progress" but not "built", naming D18 as the reason.
 
-**Totals:** 230 tests pass with Postgres (2 skip: DeepEval). Without the optional packages, 96 skip: 87 are service tests, and 81 of those need Postgres.
+**Totals at M3.0:** 230 tests pass with Postgres (2 skip: DeepEval). Without the optional packages, 96 skip: 87 are service tests, and 81 of those need Postgres.
 
 **Smoke test:** `python -m evalservice worker --once` on a new database applies 0001–0010, prints "no job kinds are handled yet", and exits 0.
 

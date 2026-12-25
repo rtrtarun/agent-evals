@@ -8,11 +8,18 @@ and a worker runs it. This is the smallest form of PL5: a job runs once and ends
 same table (migration 0010).
 
 - Queueing is idempotent (PL5.R3): a job has a key, by default the sha256 of its kind and
-  payload, and queueing the same key again returns the job already there.
+  payload, and queueing the same key again returns the job already there. A job that
+  failed is the exception: queueing it again sets it back to `queued`, so work can be
+  retried once its cause is fixed. M4's automatic retries build on the same move.
 - A worker takes the oldest ready job through evals_claim_job, the one function that sees
   every tenant. The handler then runs scoped to the job's tenant, with the actor `job:<id>`.
 - The handler's writes and the `done` mark commit together. If the handler raises, its
   writes roll back and the job is marked `failed` in a new transaction.
+- A handler may instead return Incomplete(result, message): its writes are kept and the job
+  ends `failed`, so it can be queued again (an import that held drafts back, PL19.R8).
+- An error message is stored only if the handler chose it (JobError, Incomplete). Any other
+  exception is stored and logged as its type name alone, because its text could quote the
+  input, such as an unredacted trace.
 - Grading is never a job (PL5.R1): it stays in the request.
 """
 import hashlib
@@ -28,6 +35,23 @@ KINDS = ("judge", "langfuse_export", "trace_import", "online_score", "synthetic_
 HANDLERS = {}   # kind -> handler(conn, ctx, payload) -> a small JSON-able result
 ERROR_LIMIT = 2000
 LOG = logging.getLogger("evalservice.jobs")
+
+
+class JobError(Exception):
+    """A failure whose message is safe to store and show: it names no input text."""
+
+
+class Incomplete:
+    """A handler's result for work done in part: keep the writes, end the job `failed`."""
+
+    def __init__(self, result, message):
+        self.result, self.message = result, message
+
+
+def safe_error(error):
+    if isinstance(error, JobError):
+        return str(error)[:ERROR_LIMIT]
+    return type(error).__name__
 
 
 def handler(kind):
@@ -47,8 +71,9 @@ def default_key(kind, payload):
 
 
 def enqueue(conn, ctx, kind, payload, key=None):
-    """Queue a job in ctx's tenant. Returns (job, created): created is False when a job with
-    the same key was already queued, in which case that job is returned unchanged.
+    """Queue a job in ctx's tenant. Returns (job, queued): queued is False when a job with
+    the same key is already queued, running or done, which is returned unchanged. A failed
+    one is queued again (its attempts and last error are kept).
 
     Runs inside the caller's transaction if there is one, so a route can queue a job and
     write its audit row together. The caller audits; enqueue does not."""
@@ -64,6 +89,12 @@ def enqueue(conn, ctx, kind, payload, key=None):
              ctx.actor)).fetchone()
         if made:
             return made, True
+        again = conn.execute(
+            "UPDATE jobs SET status = 'queued', result = NULL, finished_at = NULL "
+            "WHERE tenant_id = %s AND kind = %s AND idempotency_key = %s AND status = 'failed' "
+            "RETURNING *", (ctx.tenant_id, kind, key)).fetchone()
+        if again:
+            return again, True
         return conn.execute(
             "SELECT * FROM jobs WHERE tenant_id = %s AND kind = %s AND idempotency_key = %s",
             (ctx.tenant_id, kind, key)).fetchone(), False
@@ -91,16 +122,25 @@ def run_one(conn, handlers=None):
     try:
         with scoped.tx(conn, ctx):
             result = handlers[claimed["kind"]](conn, ctx, claimed["payload"])
-            conn.execute("UPDATE jobs SET status = 'done', result = %s, finished_at = now() "
-                         "WHERE tenant_id = %s AND job_id = %s",
-                         (json.dumps(result), *where))
+            if isinstance(result, Incomplete):
+                conn.execute("UPDATE jobs SET status = 'failed', result = %s, last_error = %s, "
+                             "finished_at = now() WHERE tenant_id = %s AND job_id = %s",
+                             (json.dumps(result.result), result.message[:ERROR_LIMIT], *where))
+            else:
+                conn.execute("UPDATE jobs SET status = 'done', result = %s, finished_at = now() "
+                             "WHERE tenant_id = %s AND job_id = %s",
+                             (json.dumps(result), *where))
     except Exception as error:   # any failure ends the job; the worker carries on
-        message = f"{type(error).__name__}: {error}"[:ERROR_LIMIT]
         with scoped.tx(conn, ctx):
             conn.execute("UPDATE jobs SET status = 'failed', last_error = %s, "
                          "finished_at = now() WHERE tenant_id = %s AND job_id = %s",
-                         (message, *where))
+                         (safe_error(error), *where))
         LOG.warning(json.dumps({"event": "job.failed", "tenant": ctx.tenant_id,
+                                "job": claimed["job_id"], "kind": claimed["kind"],
+                                "error": type(error).__name__}))
+        return get(conn, ctx, claimed["job_id"])
+    if isinstance(result, Incomplete):
+        LOG.warning(json.dumps({"event": "job.incomplete", "tenant": ctx.tenant_id,
                                 "job": claimed["job_id"], "kind": claimed["kind"]}))
     return get(conn, ctx, claimed["job_id"])
 

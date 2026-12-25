@@ -97,15 +97,64 @@ class Jobs(unittest.TestCase):
 
         def fail(conn, ctx, payload):
             audit.record(conn, ctx, "test.partial", "job:half-done")
-            raise RuntimeError("source answered 503")
+            raise jobs.JobError("source answered 503")
 
         with self.assertLogs("evalservice.jobs", "WARNING"):
             failed = jobs.run_one(conn, {"trace_import": fail})
         self.assertEqual((failed["status"], failed["attempts"], failed["last_error"]),
-                         ("failed", 1, "RuntimeError: source answered 503"))
+                         ("failed", 1, "source answered 503"))
         self.assertEqual(self.owner("SELECT 1 FROM audit_events WHERE action = 'test.partial'"),
                          [], "the handler's writes roll back")
         self.assertIsNone(jobs.run_one(conn, {"trace_import": fail}), "a failed job is not rerun")
+
+    def test_an_unexpected_error_keeps_no_input_text(self):
+        """Only a JobError's message is stored; any other exception could quote the input."""
+        from evalservice import jobs
+        conn = self.connect()
+        jobs.enqueue(conn, self.acme, "trace_import", {"n": 20})
+
+        def leak(conn, ctx, payload):
+            raise KeyError("Maria Gonzalez <maria@example.com>")
+
+        with self.assertLogs("evalservice.jobs", "WARNING") as logged:
+            failed = jobs.run_one(conn, {"trace_import": leak})
+        self.assertEqual(failed["last_error"], "KeyError")
+        self.assertNotIn("maria", "".join(logged.output).lower())
+
+    def test_a_failed_job_can_be_queued_again(self):
+        from evalservice import jobs
+        conn = self.connect()
+        queued, _ = jobs.enqueue(conn, self.acme, "trace_import", {"n": 21})
+
+        def fail(conn, ctx, payload):
+            raise jobs.JobError("the model is not installed")
+
+        with self.assertLogs("evalservice.jobs", "WARNING"):
+            jobs.run_one(conn, {"trace_import": fail})
+        again, queued_again = jobs.enqueue(conn, self.acme, "trace_import", {"n": 21})
+        self.assertEqual((again["job_id"], again["status"], queued_again),
+                         (queued["job_id"], "queued", True))
+        self.assertEqual(again["last_error"], "the model is not installed", "history is kept")
+        done = jobs.run_one(conn, {"trace_import": lambda c, x, p: {"ok": True}})
+        self.assertEqual((done["status"], done["attempts"], done["result"]), ("done", 2, {"ok": True}))
+        same, made = jobs.enqueue(conn, self.acme, "trace_import", {"n": 21})
+        self.assertEqual((same["status"], made), ("done", False), "a done job is not rerun")
+
+    def test_an_incomplete_job_keeps_its_writes_and_can_be_queued_again(self):
+        from evalservice import audit, jobs
+        conn = self.connect()
+        jobs.enqueue(conn, self.acme, "trace_import", {"n": 22})
+
+        def partly(conn, ctx, payload):
+            audit.record(conn, ctx, "test.kept", "job:part")
+            return jobs.Incomplete({"held": 2}, "2 drafts held: redaction model unavailable")
+
+        with self.assertLogs("evalservice.jobs", "WARNING"):
+            ended = jobs.run_one(conn, {"trace_import": partly})
+        self.assertEqual((ended["status"], ended["result"], ended["last_error"]),
+                         ("failed", {"held": 2}, "2 drafts held: redaction model unavailable"))
+        self.assertEqual(len(self.owner("SELECT 1 FROM audit_events WHERE action = 'test.kept'")), 1)
+        self.assertTrue(jobs.enqueue(conn, self.acme, "trace_import", {"n": 22})[1])
 
     def test_two_workers_never_take_the_same_job(self):
         from evalservice import jobs

@@ -28,3 +28,5 @@ flowchart LR
 ```
 
 Drafts never reach grading. An evaluation reads only a merged dataset version, so PL21.T2 holds by construction.
+
+**Owed by M3.5 and M3.6:** the optional fields `tags`, `source` and `versions.json` (D3, extended) must not change grading. Those stages add a test that the 11 sample cases give a byte-identical `report.json`, the same PL4.R1 grading hash and the same stored comparison baselines, with and without the fields.
