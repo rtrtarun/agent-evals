@@ -15,6 +15,7 @@ ACTIONS = {
     "keys.manage": "admin",           # API keys
     "integrations.manage": "admin",   # Langfuse and GitHub credentials, limits
     "tenant.export": "admin",         # export this tenant (PL1.R6)
+    "redaction.manage": "admin",      # allow list, extra patterns, patterns-only mode (PL19)
 }
 
 # Actions no tenant role grants: they need users.service_admin (a person, never an API key).

@@ -1,6 +1,6 @@
 # M3 Data loop: implementation plan
 
-**Status: in progress** on branch `feat/m3-data-loop`. M3.0, the minimal job runner, is built; see [docs/implementation/m3/](../implementation/m3/README.md). What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
+**Status: in progress** on branch `feat/m3-data-loop`. M3.0, the minimal job runner, and M3.1, redaction, are built; see [docs/implementation/m3/](../implementation/m3/README.md). What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
 
 | | |
 |---|---|
@@ -16,12 +16,12 @@
 
 | Item | Needed for | Status |
 |---|---|---|
-| Owner signs off M2 and approves M3 | Everything | |
+| Owner signs off M2 and approves M3 | Everything | **Done 2026-12-25:** M2 merged, M3 started |
 | D7 Which traces may be imported | M3.2 | **Decided: A, only traces tagged for evaluation, from the tenant's own project** |
 | D8 What counts as personal data | M3.1 | **Decided: A and B combined.** Patterns always run; a local named-entity model adds redactions on top. |
-| Dependency: a local named-entity model and its library | M3.1 | Pinned in `requirements-service.txt`, with the model files pinned by checksum. An open-source option such as Microsoft Presidio with a spaCy model fits; pick and approve it at M3 start. |
+| Dependency: a local named-entity model and its library | M3.1 | **Approved 2026-12-25:** Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned in `requirements-service.txt`, with the model files pinned by checksum |
 | D18 Background work before M4 | M3.0 | **Decided: A, a minimal job runner at the start of M3** |
-| D3, extended: case fields `tags`, `source`, and a `versions.json` file per case set | M3.4, M3.5 | Approve as optional fields |
+| D3, extended: case fields `tags`, `source`, and a `versions.json` file per case set | M3.5, M3.6 | **Approved 2026-12-25** as optional fields |
 
 **D18 Background work before M4 (decided: A).** Trace import and draft generation run as jobs (PL5), but the full job queue is in M4. The plan recommends building the PL5 job table and a single-attempt worker at the start of M3 (M3.0). M4 then adds leases, retries and dead letters to the same table. The alternative is to run M4 before M3.
 

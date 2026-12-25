@@ -3297,6 +3297,144 @@
         "x-action": "read",
         "x-minimum-role": "viewer"
       }
+    },
+    "/api/v1/redaction": {
+      "get": {
+        "summary": "Redaction",
+        "operationId": "redaction_api_v1_redaction_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactionSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "redaction.manage",
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "summary": "Set Redaction",
+        "operationId": "set_redaction_api_v1_redaction_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedactionSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactionSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "redaction.manage",
+        "x-minimum-role": "admin"
+      }
     }
   },
   "components": {
@@ -4670,6 +4808,109 @@
           "role"
         ],
         "title": "MemberRequest"
+      },
+      "RedactionPattern": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,30}$",
+            "title": "Type"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Pattern"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "pattern"
+        ],
+        "title": "RedactionPattern",
+        "description": "An extra pattern-pass type for one tenant (PL19.R5)."
+      },
+      "RedactionSettings": {
+        "properties": {
+          "patterns_only": {
+            "type": "boolean",
+            "title": "Patterns Only",
+            "default": false
+          },
+          "allow_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Allow Terms"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/RedactionPattern"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Patterns"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RedactionSettings"
+      },
+      "RedactionSettingsRequest": {
+        "properties": {
+          "patterns_only": {
+            "type": "boolean",
+            "title": "Patterns Only",
+            "default": false
+          },
+          "allow_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Allow Terms"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/RedactionPattern"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Patterns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RedactionSettingsRequest",
+        "description": "What a tenant admin sets: terms never redacted, extra patterns, and patterns-only\nmode, which turns the model pass off (PL19.R4, R5, R8)."
       },
       "Review": {
         "properties": {

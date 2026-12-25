@@ -431,3 +431,41 @@ class ReviewQueue(BaseModel):
     total: int
     counts: dict[QueueKind, int]
     groups: list[ReviewGroup]
+
+
+# -- M3.1 redaction settings (PL19) ---------------------------------------------------------
+
+class RedactionPattern(BaseModel):
+    """An extra pattern-pass type for one tenant (PL19.R5)."""
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(pattern=r"^[A-Z][A-Z0-9_]{0,30}$")
+    pattern: str = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _compiles_safely(self):
+        from .traces.redact import tenant_pattern
+        tenant_pattern(self.type, self.pattern)   # ValueError gives a 400
+        return self
+
+
+class RedactionSettingsRequest(BaseModel):
+    """What a tenant admin sets: terms never redacted, extra patterns, and patterns-only
+    mode, which turns the model pass off (PL19.R4, R5, R8)."""
+    model_config = ConfigDict(extra="forbid")
+    patterns_only: bool = False
+    allow_terms: list[str] = Field(default_factory=list, max_length=200)
+    patterns: list[RedactionPattern] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def _terms(self):
+        for term in self.allow_terms:
+            if not 1 <= len(term.strip()) <= 100 or term != term.strip():
+                raise ValueError("allow_terms: 1 to 100 characters, no outer spaces")
+        if len({p.type for p in self.patterns}) != len(self.patterns):
+            raise ValueError("patterns: each type once")
+        return self
+
+
+class RedactionSettings(RedactionSettingsRequest):
+    updated_by: Optional[str] = None
+    updated_at: Optional[datetime] = None

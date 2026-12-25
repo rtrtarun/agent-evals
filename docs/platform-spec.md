@@ -1141,12 +1141,12 @@ The options behind each recommendation, with their trade-offs, are in [milestone
 |---|---|---|---|
 | D1 | UI technology | M1 | **Decided: C.** A React single-page app over the JSON API, built with Vite and served by the service |
 | D2 | Where M1 stores evaluations | M1 | **Decided: C.** Postgres from M1, in `evalservice/`; the CLI stays file-based |
-| D3 | Case schema changes: `split` (PL12), turns (PL20) | M1 for `split`, M6 for turns | **Decided: A for both.** Optional `split`, default `dev`; optional `turns`, single-turn cases unchanged |
+| D3 | Case schema changes: `split` (PL12), turns (PL20) | M1 for `split`, M6 for turns | **Decided: A for both.** Optional `split`, default `dev`; optional `turns`, single-turn cases unchanged. **Extended for M3:** optional `tags` and `source` on a case, and an optional `versions.json` per case set |
 | D4 | Identity provider | M2 | **Decided: A.** The company OIDC provider |
 | D5 | Where the service and Langfuse run, and who holds keys | M2 | **Decided: A.** One VM for M2–M4, Kubernetes from M5. Data leaves the machine from M2, which needs approval. |
 | D6 | Retention for runs, drafts and audit events | M2 | **Decided: A.** Runs 1 year, drafts 90 days, audit 7 years |
 | D7 | Which traces may be imported | M3 | **Decided: A.** Only traces tagged for evaluation, from the tenant's own project |
-| D8 | What counts as personal data | M3 | **Decided: A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top** (PL19.R6–R9). It fails closed if the model cannot run. |
+| D8 | What counts as personal data | M3 | **Decided: A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top** (PL19.R6–R9). It fails closed if the model cannot run. The model: Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned by version and checksum. |
 | D9 | Alert channels | M4 | **Decided: A.** Email and one generic webhook |
 | D10 | A judge rubric per request type | M4 | **Decided: A.** Yes, each rubric a new criteria version |
 | D11 | Online sampling rate | M5 | **Decided: A.** 5% of traces, at most 10,000 a day per tenant |

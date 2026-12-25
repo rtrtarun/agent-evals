@@ -364,7 +364,8 @@ def sample_request(route):
     bodies = {"/api/v1/evaluations": {"cases": [{"case_id": "x"}]},
               "/api/v1/members": {"email": "nobody@example.com", "role": "viewer"},
               "/api/v1/api-keys": {"name": "probe", "role": "viewer"},
-              "/api/v1/me/tenant": {"tenant_id": "acme"}}
+              "/api/v1/me/tenant": {"tenant_id": "acme"},
+              "/api/v1/redaction": {}}
     return path, bodies.get(route.path)
 
 
@@ -654,6 +655,8 @@ class AuditLog(unittest.TestCase):
              lambda: admin.delete("/api/v1/integrations/github")),
             ("POST", "/api/v1/reviews", "acme", lambda: admin.post("/api/v1/reviews", json={
                 **savings_item(), "decision": "agree", "note": "fine as it is"})),
+            ("PUT", "/api/v1/redaction", "acme", lambda: admin.put(
+                "/api/v1/redaction", json={"allow_terms": ["acme-prod"]})),
             ("POST", "/api/v1/tenants", "audited", lambda: root.post(
                 "/api/v1/tenants", json={"tenant_id": "audited", "name": "Audited",
                                          "admin_email": "audit-root@example.com"})),
@@ -679,8 +682,9 @@ class AuditLog(unittest.TestCase):
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:9]
-        self.assertEqual(actions, ["review.record", "integration.remove", "integration.set", "integration.set",
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:10]
+        self.assertEqual(actions, ["redaction.set", "review.record", "integration.remove",
+                                   "integration.set", "integration.set",
                                    "api_key.revoke", "api_key.create", "member.remove",
                                    "member.add", "evaluation.start"])
         audited = [r["action"] for r in self.team.owner(

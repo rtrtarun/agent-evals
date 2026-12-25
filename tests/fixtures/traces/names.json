@@ -1,0 +1,14 @@
+{
+  "about": "PL19.T3: sentences with planted person names and places, all invented. Each must come out without any of its planted values when the model pass is on.",
+  "sentences": [
+    {"text": "Hi, I'm Maria Gonzalez from the platform team. Please check disk-101.", "planted": ["Maria Gonzalez"]},
+    {"text": "The owner of disk-103 is Priya Raman; she works in London.", "planted": ["Priya Raman", "London"]},
+    {"text": "Ship the report to John Smith at 42 Elm Street, Springfield, Illinois.", "planted": ["John Smith", "42 Elm Street", "Springfield", "Illinois"]},
+    {"text": "Ask Kenji Watanabe in Osaka before deleting anything.", "planted": ["Kenji Watanabe", "Osaka"]},
+    {"text": "Our office is at 1600 Pennsylvania Avenue in Washington.", "planted": ["1600 Pennsylvania Avenue", "Washington"]},
+    {"text": "Thanks, Olivia Brown. I sent the snapshot to Olivia Brown in Berlin.", "planted": ["Olivia Brown", "Berlin"]}
+  ],
+  "known_misses": [
+    {"text": "I sent the snapshot to Lukas Meyer in Berlin.", "missed": "Lukas Meyer", "why": "en_core_web_sm labels this name ORG, and ORG is not redacted: in the sample cases it hits 'Delete' and 'PermissionDenied', which the checks need. A tenant pattern, or the larger model, would catch it."}
+  ]
+}

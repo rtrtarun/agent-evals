@@ -236,12 +236,13 @@ class Service(unittest.TestCase):
         self.assertEqual(next(f for f in features if f["id"] == "PL4")["status"], "built")
 
     def test_the_m1_read_routes_stay_read_only(self):
-        """M1 exit criterion 4, kept for the M1 routes; M2 writes are listed in test_team."""
+        """M1 exit criterion 4, kept for the M1 routes; M2 and M3 writes are listed in test_team."""
         paths = [r.path for r in self.client.app.routes if r.path.startswith("/api/v1")
                  and set(getattr(r, "methods", ())) == {"GET"}
                  and not r.path.startswith(("/api/v1/me", "/api/v1/auth", "/api/v1/audit",
                                             "/api/v1/tenants", "/api/v1/members",
-                                            "/api/v1/api-keys", "/api/v1/integrations"))
+                                            "/api/v1/api-keys", "/api/v1/integrations",
+                                            "/api/v1/redaction"))
                  and "review" not in r.path]
         self.assertGreaterEqual(len(paths), 13)
         writable = {"/api/v1/evaluations"}

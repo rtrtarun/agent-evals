@@ -1,6 +1,6 @@
 # Milestone implementation plans
 
-**Status:** M0 and M1 are built. M2 is built, including the deployment stack (M2.7); running it on a real VM needs the owner's host and credentials. M3 is in progress: the minimal job runner (M3.0) is built. M4 to M6 are plans only. Each page says how one milestone would be built: in what order, in which files, with which tests, and how to prove it is done.
+**Status:** M0 and M1 are built. M2 is built, including the deployment stack (M2.7); running it on a real VM needs the owner's host and credentials. M3 is in progress: the minimal job runner (M3.0) and redaction (M3.1) are built. M4 to M6 are plans only. Each page says how one milestone would be built: in what order, in which files, with which tests, and how to prove it is done.
 
 The three platform documents divide the work:
 

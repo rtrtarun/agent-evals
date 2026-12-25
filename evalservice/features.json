@@ -131,7 +131,7 @@
       "id": "PL19",
       "name": "Redaction",
       "milestone": "M3",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl19-personal-data-redaction"
     },
     {

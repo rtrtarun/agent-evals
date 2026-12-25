@@ -10,12 +10,12 @@
 |---|---|---|
 | D1 | Decided | C. A React single-page app |
 | D2 | Decided | C. Postgres from M1 |
-| D3 | Decided | A for both: optional `split` and optional `turns` |
+| D3 | Decided | A for both: optional `split` and optional `turns`. Extended for M3: optional `tags` and `source` on a case, and an optional `versions.json` per case set |
 | D4 | Decided | A. The company OIDC provider |
 | D5 | Decided | A. One VM for M2–M4, Kubernetes from M5 |
 | D6 | Decided | A. Runs 1 year, drafts 90 days, audit 7 years |
 | D7 | Decided | A. Only traces tagged for evaluation |
-| D8 | Decided | A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top. It fails closed if the model cannot run. |
+| D8 | Decided | A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top. It fails closed if the model cannot run. The model: Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned by version and checksum. |
 | D9 | Decided | A. Email and one generic webhook |
 | D10 | Decided | A. Each rubric a new criteria version |
 | D11 | Decided | A. 5% of traces, at most 10,000 a day per tenant |
@@ -65,6 +65,12 @@
 ## D3 Case schema changes (M1 for `split`, M6 for turns)
 
 **Decided 2026-12-25:** A for both: optional `split` and optional `turns`
+
+**Extended 2026-12-25, for M3:** three more optional additions, approved by the owner. Existing cases stay valid and grade the same.
+
+- `tags` on a case: a list of strings, for example `["adversarial", "inventory_injection"]` (PL29).
+- `source` on a case: where it came from, `trace`, `synthetic` or `adversarial` (PL21, PL17).
+- `versions.json` in a case set: each version name mapped to `{prompt_version, model}` (PL16).
 
 **`split` (M1):**
 
@@ -129,6 +135,8 @@ Any option means data leaves the developer's machine, which needs approval.
 ## D8 What counts as personal data (M3)
 
 **Decided 2026-12-25:** A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top. The model runs locally, is pinned and cached, and the draft is held back if it cannot run (PL19.R6–R9).
+
+**The model, decided 2026-12-25 at M3 start:** Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned by version and checksum, in `requirements-service.txt` only. The owner chose the small model over `en_core_web_lg` (about 560 MB) and over spaCy alone. Low-confidence hits are redacted anyway, which makes up for some of the small model's misses.
 
 | Option | For | Against |
 |---|---|---|
