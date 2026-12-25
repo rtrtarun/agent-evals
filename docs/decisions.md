@@ -64,6 +64,17 @@ None. P1-P10 and S1-S4 were approved on 2026-12-24; see section 13 of [specifica
 - Checked against DeepEval 4.3.7: for `claude-opus-5-6` it sends neither `temperature` nor a disabled `thinking` block, both of which that model rejects.
 - **Verified live once (2026-12-24)** with local Ollama `qwen2.5:7b`: 18 of 23 labels agreed, no verdict changed, and three unsafe or wrong runs were passed by the judge but caught by the rules. See [judge-results.md](judge-results.md). **Not verified:** Anthropic and OpenAI, and a second fresh run of the model.
 
+## Platform decisions (design only, 2026-12-25)
+
+The owner chose options for all the platform decisions, D1–D19. The log and the options are in [milestones/decisions.md](milestones/decisions.md). They shape the plans, and none is built yet. The ones that change the plans most:
+
+- **React UI and Postgres from M1 (D1 C, D2 C).** M1 starts the `evalservice/` package (FastAPI, psycopg 3; D17 A) and a React app in `web/`. `evalsuite/` stays standard library only, and the CLI stays file-based.
+- **Online evaluation in M4 (D14 A).** M4 grows to about 10 weeks and M5 shrinks to about 3.
+- **Pack approval by the owner or a tenant admin (D12).** An admin's approval covers only their tenant.
+- **All three pack isolation modes (D19).** A container is the default.
+- **Licence: Apache 2.0 (D15 A).** `LICENSE` and `NOTICE` are still to be added, before the Marketplace listing.
+- **Personal data (D8, A and B combined).** The pattern list always runs, and a local named-entity model adds redactions on top. The draft is held back if the model cannot run.
+
 ## Layout
 
 Keep the flat `evalsuite/` package instead of `src/eval_suite/`, so it runs without an install step. Keep `runs` as the key for trials, as in the specification.
