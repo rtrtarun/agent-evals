@@ -332,7 +332,7 @@ The same checks could score live traces as they arrive. Each trace's recorded to
 
 ## 5. Enterprise features
 
-Each feature is listed with the smallest design that works and what it depends on. Phases refer to [section 8](#8-roadmap).
+Each feature is listed with the smallest design that works and what it depends on. Phases refer to [section 8](#8-roadmap). The full specification of each feature, by milestone, is in [platform-spec.md](platform-spec.md).
 
 | Feature | Design | Phase | Depends on |
 |---|---|---|---|
@@ -373,7 +373,7 @@ Grading stays synchronous and cheap. Anything slow or networked goes through the
 
 ## 6. Other evaluation-platform features
 
-These are common in evaluation platforms and fit this tool. They are listed by value to this assistant.
+These are common in evaluation platforms and fit this tool. They are listed by value to this assistant. Each is specified in [platform-spec.md](platform-spec.md), together with the platform UI.
 
 | Feature | What it gives | Notes |
 |---|---|---|
@@ -403,6 +403,8 @@ Each stage keeps the one before it working. The CLI on a laptop gives the same v
 ---
 
 ## 8. Roadmap
+
+The milestone plan in [platform-spec.md](platform-spec.md) supersedes this phase table. It splits the work into milestones M0–M6, each with exit criteria, and gives every feature numbered requirements, acceptance tests and UI screens. The table is kept for history.
 
 | Phase | Scope | Exit test |
 |---|---|---|
