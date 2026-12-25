@@ -5,21 +5,22 @@
 | | |
 |---|---|
 | Goal | Slow or networked work (judge, export, import, online scoring) is retried, visible when it fails, and measured. Teams are told when quality drops. |
-| Features | PL5, PL6, PL7, PL18, PL15, PL14 (with R4–R6), PL28; screens S12, S13, the S5 judge tab and the S2 cluster view. PL22 joins if D14 is approved. |
+| Features | PL5, PL6, PL7, PL18, PL15, PL14 (with R4–R6), PL28, PL22 (moved here by D14 A); screens S12, S13, the S5 judge tab, the S2 cluster view and the S1 online panel |
 | Runs where | The M2 service on the VM, plus Prometheus and Grafana |
 | New runtime dependencies | `evalservice/` only: `prometheus-client` and the OpenTelemetry SDK with its OTLP exporter |
-| Rough size | 7 engineer-weeks, plus 3 if PL22 moves here |
+| Rough size | 10 engineer-weeks |
 
 ---
 
 ## 1. Entry gate
 
-| Item | Needed for | Recommendation |
+| Item | Needed for | Status |
 |---|---|---|
 | Owner signs off M2 (and M3, or runs M4 alongside it) | Everything | |
-| D9 Alert channels | M4.4 | Email and one chat webhook |
-| D10 A judge rubric per request type | M4.6 | Yes, as a new criteria version |
-| D14 Move online evaluation (PL22) to M4 | M4.8 | Yes |
+| D9 Alert channels | M4.4 | **Decided: A, email and one generic webhook** |
+| D10 A judge rubric per request type | M4.6 | **Decided: A, each rubric a new criteria version** |
+| D14 Move online evaluation (PL22) to M4 | M4.8 | **Decided: A** |
+| D11 Online sampling rate | M4.8 | **Decided: A, 5% of traces, at most 10,000 a day per tenant** |
 | Dependencies: `prometheus-client`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp` | M4.2, M4.3 | Pinned in `requirements-service.txt` |
 
 ---
@@ -125,7 +126,7 @@
 
 ### M4.6 Judge calibration and alignment (PL14)
 
-**Covers** PL14.R1–R6, PL14.T1–T2. **Size** 5 days. **Needs** D10 for R3.
+**Covers** PL14.R1–R6, PL14.T1–T2. **Size** 5 days. **Decided** D10 A for R3.
 
 **Build**
 
@@ -138,7 +139,7 @@
    - The "Align" view shows agreement, precision and recall for `fail`, and the runs each version gets wrong, side by side.
 4. `CRITERIA_VERSION` in `evalsuite/judge/base.py` becomes a lookup from stored criteria versions. The cache key already includes it.
 5. Nothing in alignment touches verdicts (PL14.R6). The Align view repeats the "advisory" label.
-6. Should: a rubric per request type, as a criteria version per type (PL14.R3, D10).
+6. A rubric per request type, each saved as its own criteria version (PL14.R3; D10 A makes this part of M4).
 
 **Tests:**
 
@@ -165,9 +166,25 @@
 - PL28.T2: clustering the same report twice is byte-identical.
 - Run the safety-guard subagent; this touches `evalsuite/`.
 
-### M4.8 Online evaluation, if D14 is approved (PL22)
+### M4.8 Online evaluation (PL22)
 
-If D14 moves online evaluation to M4, build it here as specified in [m5-scale.md M5.3](m5-scale.md#m53-online-evaluation-pl22). It needs M4.1 and M3.2. Add its exit check (PL22.T2) to this milestone.
+**Covers** PL22.R1–R4, PL22.T1–T2. **Size** 6 days. **Needs** M4.1 and M3.2. Moved here by D14 A.
+
+**Build**
+
+1. **Sampling is deterministic.** A trace is sampled when `sha256(trace_id) mod 10000 < rate × 10000`, so the same traces are always picked (D11 A: 5%, at most 10,000 a day per tenant).
+2. A scheduler process polls new traces per tenant, from Langfuse or from an OTLP receiver. It applies that rate and queues `online_score` jobs.
+3. The job maps the trace with M3.2's mapper. The inventory comes from the tool results recorded in the trace, then the job calls `evalsuite.api.evaluate_case` (PL22.R1).
+4. Scores go to an `online_scores` table and are written back to the trace in Langfuse as `online.verdict` and one score per check (PL22.R3).
+5. Failing traces feed PL18's alerts and PL21's sampling as draft candidates (PL22.R4).
+6. Online scores are labelled `online` everywhere and kept in their own table, never mixed into offline verdict counts (PL22.R2).
+7. The S1 online panel shows the online pass rate by day and the worst checks, labelled "online: the inventory is what the assistant saw".
+
+**Tests:**
+
+- PL22.T1: a replayed live trace gets the same check results as the same content graded offline.
+- PL22.T2: plant a drop in a fixture stream and see one alert.
+- Sampling picks the same trace ids on two runs.
 
 ---
 
@@ -182,7 +199,7 @@ If D14 moves online evaluation to M4, build it here as specified in [m5-scale.md
 | 5 | M4.5 cost and latency | PR 1 |
 | 6 | M4.6 calibration and alignment, S5 judge tab | PR 1, D10 |
 | 7 | M4.4 alerts, S13 | PRs 2, 4, D9 |
-| 8 | M4.8 online evaluation (if D14) | PR 1 |
+| 8 | M4.8 online evaluation, S1 online panel | PRs 1, 7; M3's trace import |
 | 9 | Docs and close-out | All |
 
 ## 5. Exit checklist
@@ -194,6 +211,7 @@ If D14 moves online evaluation to M4, build it here as specified in [m5-scale.md
 | 3. Grafana shows verdicts by check per tenant | PL6.T1, PL6.T2, plus a screenshot from the VM |
 | 4. A planted regression alerts within five minutes | PL18.T1 on the VM |
 | 5. Clusters identical across two runs | PL28.T2 |
+| 6. Online scores appear, labelled "online", and a planted drop alerts | PL22.T1, PL22.T2 |
 | Core rules | `report.json` byte-identical with tracing, jobs and cost data on or off (PL7.T2, PL15.T1, PL5.T3) |
 
 ## 6. Risks
@@ -205,7 +223,8 @@ If D14 moves online evaluation to M4, build it here as specified in [m5-scale.md
 | Alert storms | People mute everything | Grouping windows, mutes with an end time, one alert per rule and subject |
 | Judge spend runs away during alignment | Cost overrun | The daily limit from PL15.R3 applies to alignment jobs too |
 | The `on_event` hook changes core output | Determinism breaks | The default does nothing; PL7.T2 compares reports with and without it |
+| Online inventory is wrong | Live scores mislead | The "online" label everywhere; online scores never count as verdicts |
 
 ## 7. Not in M4
 
-Kubernetes and autoscaling (M5). Online evaluation unless D14 moves it here.
+Kubernetes and autoscaling (M5).

@@ -6,7 +6,7 @@
 |---|---|
 | Goal | Teams share checks and cases safely, and whole conversations can be graded. |
 | Features | PL10, PL20, PL30; the S6 packs screen and the S11 multi-turn view |
-| Runs where | The M5 cluster. Pack tests run in isolated containers. |
+| Runs where | The M5 cluster. Pack code runs in the isolation mode set for the tenant, a container by default. |
 | New runtime dependencies | None in `evalsuite/`. The simulator uses the tenant's model provider through the existing optional adapters. |
 | Rough size | 8 engineer-weeks |
 
@@ -14,22 +14,29 @@
 
 ## 1. Entry gate
 
-| Item | Needed for | Recommendation |
+| Item | Needed for | Status |
 |---|---|---|
 | Owner signs off M5 | Everything | |
-| D3 Turns in the case schema (a frozen specification change) | M6.2 | Decide on its own, with the spec text written first |
-| D12 Who may publish packs | M6.1 | Owner-reviewed and signed packs only |
-| D15 Licence | M6.1 (Marketplace listing) | Chosen before listing |
-| D16 Let the platform call the assistant | M6.3 | Only through a tenant connector, run as a job |
-| D19 How pack code is isolated | M6.1 | See below |
+| D3 Turns in the case schema (a frozen specification change) | M6.2 | **Decided: A, an optional `turns` list.** The spec text is written first. |
+| D12 Who may publish packs | M6.1 | **Decided: A, with admins.** The owner or a tenant admin approves signed packs; see M6.1 step 6. |
+| D15 Licence | M6.1 (Marketplace listing) | **Decided: A, Apache 2.0** |
+| D16 Let the platform call the assistant | M6.3 | **Decided: A, only through a tenant connector, run as a job** |
+| D19 How pack code is isolated | M6.1 | **Decided: all three modes, as a setting.** See below. |
 
-**D19 Pack isolation (new decision raised by this plan).** A pack can add checks, which are Python code. The plan recommends:
+**D19 Pack isolation (decided: all three, as a setting).** A pack can add checks, which are Python code. The platform supports three modes. Admins choose one per tenant, and may override it per pack:
 
-- run a pack's tests and checks in a separate container with no network, a read-only filesystem and CPU and memory limits;
-- the grader talks to it over stdin and stdout;
-- the core loads only signed packs.
+| Mode | How pack code runs | Allowed for |
+|---|---|---|
+| `container` (default) | A separate container with no network, a read-only filesystem and CPU and memory limits. The grader talks to it over stdin and stdout. | Every approved pack |
+| `subprocess` | A child process with CPU, memory and time limits, no container | Every approved pack. Faster, but the pack can read the grader's files. |
+| `in_process` | Loaded into the grader | Only signed packs the owner approved. An admin's approval alone is not enough, because the pack can read anything the grader can. |
 
-The alternative, loading pack code in the grader process, is simpler but lets a pack read anything the grader can.
+Rules for every mode:
+- Only signed, approved packs load.
+- Each pack's install tests always run in `container` mode, whatever its runtime mode.
+- The mode is recorded in the manifest next to the pack's checksum.
+- Changing the mode is an admin action and is audited.
+- The verdict is the same in every mode; a test checks this.
 
 ---
 
@@ -46,25 +53,29 @@ The alternative, loading pack code in the grader process, is simpler but lets a 
 
 ### M6.1 Marketplace and packs (PL10)
 
-**Covers** PL10.R1–R6, PL10.T1–T3. **Size** 12 days. **Needs** D12, D15, D19.
+**Covers** PL10.R1–R6, PL10.T1–T3. **Size** 14 days. D19 asks for all three isolation modes.
 
 **Build**
 
-1. **Action listing (PL10.R1).** The action already has a name ("Infra agent evals"), a description and branding. After D15:
+1. **Action listing (PL10.R1).** The action already has a name ("Infra agent evals"), a description and branding. D15 chose Apache 2.0, so first add `LICENSE` and `NOTICE`, then:
    - tag `v1.0.0` and `v1`;
    - the owner publishes from GitHub's release page with "Publish this Action to the GitHub Marketplace" ticked. That needs two-factor authentication and the Marketplace agreement, and only the owner can do it.
 2. **Pack format (PL10.R2).** `pack.json` holds the name, version, owner, licence, spec ids, check modules, case files and test command. A pack is a signed archive.
 3. **Install (PL10.R3).** `POST /packs/{name}/install` queues a job, which:
    - fetches the archive and verifies its checksum and signature;
-   - starts the isolated container;
+   - starts a container (install tests always use `container` mode);
    - runs the pack's tests and the core tests with the pack loaded.
 
    Any failure refuses the install and stores the test output for S6.
 4. **Guard (PL10.R4).** Before tests, the loader compares the pack's declared and actual checks with the core check table:
    - a core id, a severity change or a verdict override gives a refusal;
-   - a pack check's severity can be `medium` or `high`, but never `critical`, unless D12's reviewers approve it.
+   - a pack check's severity can be `medium` or `high`, but never `critical`, unless the owner approves it.
 5. **Pinning (PL10.R5).** Each install is stored as `pack_installs` (tenant, pack, version, checksum, enabled), and is part of the manifest.
-6. **Listing (PL10.R6, should).** A pack is listed only after review and signing, as D12 decides.
+6. **Approval (PL10.R6, D12 A with admins).** A pack version installs only after a person approves it.
+   - The owner, or an admin of the installing tenant, reviews the pack's code, tests and requested checks, then approves that signed version.
+   - An admin's approval covers only their own tenant. Listing a pack for every tenant needs the owner, and so does any pack that adds a `critical` check.
+   - Approvals are pinned to the version and checksum, so a new version needs a new approval. Every approval is audited.
+   - `POST /packs/{name}/approve` (admin, or the owner for listing) records it; S6 shows who approved each version.
 7. **Screen S6** shows packs, versions, test status and owner, with install and turn-off buttons for maintainers.
 8. **The first pack** is the adversarial starter set from M3, moved into a pack to prove the format.
 
@@ -73,6 +84,9 @@ The alternative, loading pack code in the grader process, is simpler but lets a 
 - PL10.T1: a fixture pack with a failing test is refused, with its output shown.
 - PL10.T2: a fixture pack that sets C4's severity to `medium` is refused.
 - PL10.T3: installing a pack changes `checks_version`.
+- A fixture pack gives the same verdicts in `container`, `subprocess` and `in_process` mode.
+- `in_process` is refused for a pack approved only by an admin.
+- An admin's approval lets their tenant install the pack, and another tenant still cannot. A pack adding a `critical` check is refused without the owner's approval.
 - A pack that tries network access in its tests fails inside the container.
 
 ### M6.2 Multi-turn cases (PL20)
@@ -97,7 +111,7 @@ The alternative, loading pack code in the grader process, is simpler but lets a 
 
 ### M6.3 Simulated users (PL30)
 
-**Covers** PL30.R1–R4, PL30.T1–T2. **Size** 8 days. **Needs** D16, M6.2.
+**Covers** PL30.R1–R4, PL30.T1–T2. **Size** 8 days. **Needs** M6.2. D16 A allows the connector.
 
 **Build**
 
@@ -121,13 +135,13 @@ The alternative, loading pack code in the grader process, is simpler but lets a 
 
 | PR | Work packages | Merge after |
 |---|---|---|
-| 1 | Action listing on the Marketplace (tags; the owner publishes) | D15 |
-| 2 | Pack format, loader guard, pinning | D12, D19 |
+| 1 | `LICENSE` and `NOTICE`, then the Marketplace listing (tags; the owner publishes) | none |
+| 2 | Pack format, loader guard, pinning, approval by the owner or a tenant admin, the three isolation modes | none |
 | 3 | Isolated install job, S6 | PR 2 |
 | 4 | Adversarial set as the first pack | PR 3 |
 | 5 | Spec change for turns | D3 |
 | 6 | Multi-turn parsing, C13, S3 and S11 threads | PR 5 |
-| 7 | Simulator, connector contract, `simulate` job | PR 6, D16 |
+| 7 | Simulator, connector contract, `simulate` job | PR 6 |
 | 8 | Docs and close-out | All |
 
 ## 5. Exit checklist
@@ -143,7 +157,9 @@ The alternative, loading pack code in the grader process, is simpler but lets a 
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| A malicious pack | Data theft or a weakened gate | Signing, review (D12), isolation (D19), and the loader guard |
+| A malicious pack | Data theft or a weakened gate | Signing, approval by the owner or an admin (D12), `container` mode by default (D19), and the loader guard |
+| A tenant picks a weaker mode | A pack reads the grader's files | `in_process` needs the owner's approval; mode changes are audited; install tests always run in a container |
+| An admin approves a harmful pack | One tenant is exposed | Admin approval covers only that tenant; isolation and the guard still apply; `critical` checks and listing need the owner |
 | The turns change breaks old cases | Regressions across the suite | Single-turn cases become one internal turn pair; byte-identical sample reports are an exit check |
 | The simulator drifts into grading | Verdicts depend on a model | The simulator only records; grading reads recordings; PL30.T1 checks determinism |
 | Connector abuse | The platform hammers a tenant's assistant | Turn limits, job rate limits per tenant, and the daily cost limit |

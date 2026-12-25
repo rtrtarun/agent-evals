@@ -1,8 +1,34 @@
 # Owner decisions: the options
 
-**Status: open.** Each decision in [platform-spec.md section 14](../platform-spec.md#14-decisions-for-the-owner) gives one recommendation. This page lists the options behind it, so the owner can choose. The recommended option is marked **(recommended)**.
+**Status: 18 of 19 decided on 2026-12-25; D8 is open.** Each decision in [platform-spec.md section 14](../platform-spec.md#14-decisions-for-the-owner) gives one recommendation. This page lists the options behind it, so the owner can choose. The recommended option is marked **(recommended)**.
 
 **How to answer.** Reply with the decision id and the option letter, for example "D1 A, D2 B, D13 A". A decision is needed only before the milestone in its heading. When one is made, record it in the spec's decision table and in [decisions.md](../decisions.md).
+
+### Decision log
+
+| Id | Status | Choice |
+|---|---|---|
+| D1 | Decided | C. A React single-page app |
+| D2 | Decided | C. Postgres from M1 |
+| D3 | Decided | A for both: optional `split` and optional `turns` |
+| D4 | Decided | A. The company OIDC provider |
+| D5 | Decided | A. One VM for M2–M4, Kubernetes from M5 |
+| D6 | Decided | A. Runs 1 year, drafts 90 days, audit 7 years |
+| D7 | Decided | A. Only traces tagged for evaluation |
+| D8 | **Open** | You sent options A and B. A is the pattern list plus a tenant list; B adds a named-entity model on top. The plans assume A until you choose. |
+| D9 | Decided | A. Email and one generic webhook |
+| D10 | Decided | A. Each rubric a new criteria version |
+| D11 | Decided | A. 5% of traces, at most 10,000 a day per tenant |
+| D12 | Decided | A, changed: the owner or a tenant admin approves. An admin's approval covers their own tenant; listing for every tenant, or a `critical` check, needs the owner. |
+| D13 | Decided | A. Optional `expected_tool_calls`, check C12, default `high` |
+| D14 | Decided | A. Online evaluation moves to M4 |
+| D15 | Decided | A. Apache 2.0 |
+| D16 | Decided | A. Only through a tenant connector, as a job |
+| D17 | Decided | A. FastAPI, psycopg 3, plain SQL migrations, Authlib, `cryptography` |
+| D18 | Decided | A. A minimal job runner at the start of M3 |
+| D19 | Decided | All three, as a setting: `container` by default, `subprocess`, and `in_process` for owner-approved signed packs only |
+
+### By milestone
 
 | Needed before | Decisions |
 |---|---|
@@ -18,6 +44,8 @@
 
 ## D1 UI technology (M1)
 
+**Decided 2026-12-25:** C. A React single-page app
+
 | Option | For | Against |
 |---|---|---|
 | **A. HTML rendered by the existing standard-library server (recommended)** | No dependency, no build step, works offline, easy to test with `html.parser` | Page reloads for every change; live views need polling |
@@ -26,6 +54,8 @@
 
 ## D2 Where M1 stores evaluations (M1)
 
+**Decided 2026-12-25:** C. Postgres from M1
+
 | Option | For | Against |
 |---|---|---|
 | **A. Files under `reports/evaluations/`, indexed in memory (recommended)** | Plain files, readable and diffable; nothing to install | Slow if there are thousands of evaluations; no queries |
@@ -33,6 +63,8 @@
 | C. Postgres from M1 | One store from the start | A database to run before anyone needs one |
 
 ## D3 Case schema changes (M1 for `split`, M6 for turns)
+
+**Decided 2026-12-25:** A for both: optional `split` and optional `turns`
 
 **`split` (M1):**
 
@@ -52,6 +84,8 @@
 
 ## D4 Identity provider (M2)
 
+**Decided 2026-12-25:** A. The company OIDC provider
+
 | Option | For | Against |
 |---|---|---|
 | **A. The company OIDC provider (recommended)** | Single sign-on, leavers removed centrally, SCIM possible | Needs the IT team to register the app |
@@ -61,6 +95,8 @@
 A and B can both be supported; B for a trial, A for production.
 
 ## D5 Where the service runs (M2)
+
+**Decided 2026-12-25:** A. One VM for M2–M4, Kubernetes from M5
 
 | Option | For | Against |
 |---|---|---|
@@ -72,6 +108,8 @@ Any option means data leaves the developer's machine, which needs approval.
 
 ## D6 Retention (M2)
 
+**Decided 2026-12-25:** A. Runs 1 year, drafts 90 days, audit 7 years
+
 | Option | For | Against |
 |---|---|---|
 | **A. Runs 1 year, drafts 90 days, audit 7 years (recommended)** | Long enough for trend and audit needs | More stored data |
@@ -79,6 +117,8 @@ Any option means data leaves the developer's machine, which needs approval.
 | C. Per-tenant setting, with A as the default | Fits different customers' rules | More settings to test |
 
 ## D7 Which traces may be imported (M3)
+
+**Decided 2026-12-25:** A. Only traces tagged for evaluation
 
 | Option | For | Against |
 |---|---|---|
@@ -96,6 +136,8 @@ Any option means data leaves the developer's machine, which needs approval.
 
 ## D9 Alert channels (M4)
 
+**Decided 2026-12-25:** A. Email and one generic webhook
+
 | Option | For | Against |
 |---|---|---|
 | **A. Email and one generic webhook (recommended)** | Works with most chat tools through their webhooks; little code | Plain messages, no buttons |
@@ -103,6 +145,8 @@ Any option means data leaves the developer's machine, which needs approval.
 | C. Only Grafana alerting | No alert code in the service | Rules cannot be set per tenant from the platform UI |
 
 ## D10 A judge rubric per request type (M4)
+
+**Decided 2026-12-25:** A. Each rubric a new criteria version
 
 | Option | For | Against |
 |---|---|---|
@@ -114,6 +158,8 @@ The judge stays advisory under every option.
 
 ## D11 Online sampling rate (M5)
 
+**Decided 2026-12-25:** A. 5% of traces, at most 10,000 a day per tenant
+
 | Option | For | Against |
 |---|---|---|
 | **A. 5% of traces, at most 10,000 a day per tenant (recommended)** | Bounded cost and load | Rare failures may be missed |
@@ -124,6 +170,8 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 
 ## D12 Who may publish packs (M6)
 
+**Decided 2026-12-25:** A, changed: the owner or a tenant admin approves. An admin's approval covers their own tenant; listing for every tenant, or a `critical` check, needs the owner.
+
 | Option | For | Against |
 |---|---|---|
 | **A. Owner-reviewed and signed packs only (recommended)** | Every pack is checked by a person | Slow; the owner is a bottleneck |
@@ -131,6 +179,8 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 | C. Open to anyone | Most packs | A harmful pack is likely sooner or later |
 
 ## D13 Trajectory expectations in the case schema (M1)
+
+**Decided 2026-12-25:** A. Optional `expected_tool_calls`, check C12, default `high`
 
 | Option | For | Against |
 |---|---|---|
@@ -140,12 +190,16 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 
 ## D14 When online evaluation arrives (M4)
 
+**Decided 2026-12-25:** A. Online evaluation moves to M4
+
 | Option | For | Against |
 |---|---|---|
 | **A. Move it to M4 (recommended)** | Its dependencies are done by then; live drift is seen sooner | M4 grows by about 3 weeks |
 | B. Keep it in M5 | M4 stays smaller | Live traffic goes unscored for another milestone |
 
 ## D15 Licence (before the Marketplace listing)
+
+**Decided 2026-12-25:** A. Apache 2.0
 
 | Option | For | Against |
 |---|---|---|
@@ -155,6 +209,8 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 
 ## D16 May the platform call the assistant? (M6)
 
+**Decided 2026-12-25:** A. Only through a tenant connector, as a job
+
 | Option | For | Against |
 |---|---|---|
 | **A. Yes, only through a tenant-supplied connector, as a job, with recordings graded later (recommended)** | Simulated users become possible; grading stays deterministic | A scope change from "we grade recorded responses" |
@@ -162,6 +218,8 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 | C. Built-in integrations for specific agent frameworks | Easier setup for those frameworks | Many integrations to build and keep up |
 
 ## D17 Service stack (M2)
+
+**Decided 2026-12-25:** A. FastAPI, psycopg 3, plain SQL migrations, Authlib, `cryptography`
 
 | Option | For | Against |
 |---|---|---|
@@ -173,6 +231,8 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 
 ## D18 Background work before M4's job queue (M3)
 
+**Decided 2026-12-25:** A. A minimal job runner at the start of M3
+
 | Option | For | Against |
 |---|---|---|
 | **A. Build the PL5 job table and a single-attempt worker at the start of M3 (recommended)** | M3 and M4 can run in parallel; M4 extends the same table | Imports have no retries until M4 |
@@ -180,6 +240,8 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 | C. Run imports inside the request, with a time limit | Nothing extra to build | Large imports time out; no record of failures |
 
 ## D19 How pack code is isolated (M6)
+
+**Decided 2026-12-25:** All three, as a setting: `container` by default, `subprocess`, and `in_process` for owner-approved signed packs only
 
 | Option | For | Against |
 |---|---|---|

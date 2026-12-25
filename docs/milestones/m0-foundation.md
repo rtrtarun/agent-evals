@@ -13,7 +13,7 @@
 | Version comparison | `evalsuite/compare.py` | Bisect (M1), alerts (M4) |
 | Advisory judge and cache | `evalsuite/judge/` | Judge jobs (M4), alignment (M4), synthetic drafts (M3) reuse its provider adapters |
 | SDK | `evalsuite/api.py` | The only way later code grades. The service in M2 calls it and nothing else. |
-| HTTP API | `evalsuite/server.py` | M1 adds a route table, `/api/v1` and the UI |
+| HTTP API | `evalsuite/server.py` | Stays for the M0 routes. M1 adds a route table for its OpenAPI file; the `/api/v1` routes and the React UI live in the new service. |
 | GitHub runner | `action.yml`, `evalsuite/ci.py` | Pull-request comments (M1), releases (M5), Marketplace (M6) |
 | Langfuse export | `evalsuite/langfuse_export.py`, `deploy/langfuse/` | Per-tenant projects (M2), trace import (M3), online write-back (M5) |
 

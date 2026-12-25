@@ -14,15 +14,15 @@
 
 ## 1. Entry gate
 
-| Item | Needed for | Recommendation |
+| Item | Needed for | Status |
 |---|---|---|
 | Owner signs off M2 and approves M3 | Everything | |
-| D7 Which traces may be imported | M3.2 | Only traces tagged for evaluation, from the tenant's own project |
-| D8 What counts as personal data | M3.1 | The PL19.R1 list plus a tenant list |
-| D18 Background work before M4 | M3.0 | See below |
+| D7 Which traces may be imported | M3.2 | **Decided: A, only traces tagged for evaluation, from the tenant's own project** |
+| D8 What counts as personal data | M3.1 | Open. The plan assumes A (patterns plus a tenant list); B would add a named-entity model. |
+| D18 Background work before M4 | M3.0 | **Decided: A, a minimal job runner at the start of M3** |
 | D3, extended: case fields `tags`, `source`, and a `versions.json` file per case set | M3.4, M3.5 | Approve as optional fields |
 
-**D18 Background work before M4 (new decision raised by this plan).** Trace import and draft generation run as jobs (PL5), but the full job queue is in M4. The plan recommends building the PL5 job table and a single-attempt worker at the start of M3 (M3.0). M4 then adds leases, retries and dead letters to the same table. The alternative is to run M4 before M3.
+**D18 Background work before M4 (decided: A).** Trace import and draft generation run as jobs (PL5), but the full job queue is in M4. The plan recommends building the PL5 job table and a single-attempt worker at the start of M3 (M3.0). M4 then adds leases, retries and dead letters to the same table. The alternative is to run M4 before M3.
 
 ---
 
@@ -101,7 +101,7 @@ tests/fixtures/traces/     sample traces with planted values
    - The first user message becomes `request`, tool spans become `tool_calls` with exact names, and the final message becomes `response_text`.
    - Version tags become `version`, and tool results fill the inventory, marked "to confirm" (PL21.R4).
 5. Deduplicate on `(source, trace_id)` with a unique index (PL21.R6).
-6. Should: sampling rules for low feedback, new tool name, failing online score from M5 and a random share. The random share hashes the trace id, so the same traces are always picked (PL21.R7).
+6. Should: sampling rules for low feedback, new tool name, failing online score from M4 and a random share. The random share hashes the trace id, so the same traces are always picked (PL21.R7).
 7. CLI `python -m evalservice import-traces --since 7d --tag prod`, and `POST /api/v1/imports`, which queues a `trace_import` job.
 
 **Tests:**
@@ -215,4 +215,4 @@ tests/fixtures/traces/     sample traces with planted values
 
 ## 7. Not in M3
 
-Retries and dead letters (M4). Online scoring (M5, or M4 under D14). Model-generated attack variants beyond the starter set need review, like any draft.
+Retries and dead letters (M4). Online scoring (M4). Model-generated attack variants beyond the starter set need review, like any draft.

@@ -14,12 +14,12 @@ The three platform documents divide the work:
 |---|---|---|---|---|
 | Owner decisions | [decisions.md](decisions.md) | D1–D19 with options | none | none |
 | M0 Foundation | [m0-foundation.md](m0-foundation.md) | Done | done | none |
-| M1 Insight | [m1-insight.md](m1-insight.md) | PL4, PL12, PL13, PL23, PL24–PL27 | 6 weeks | D1, D2, D3 (`split`), D13 |
-| M2 Team | [m2-team.md](m2-team.md) | PL1, PL2, PL3, PL11 | 8 weeks | D4, D5, D6, D17; data leaves the machine |
-| M3 Data loop | [m3-data-loop.md](m3-data-loop.md) | PL21, PL19, PL17, PL29, PL16 | 6 weeks | D7, D8, D18 |
-| M4 Operations | [m4-operations.md](m4-operations.md) | PL5, PL6, PL7, PL18, PL15, PL14, PL28 (+ PL22 under D14) | 7 weeks (+3) | D9, D10, D14 |
-| M5 Scale | [m5-scale.md](m5-scale.md) | PL8, PL9, PL22 | 6 weeks (3 if PL22 moved) | D5, D11, D15 |
-| M6 Ecosystem | [m6-ecosystem.md](m6-ecosystem.md) | PL10, PL20, PL30 | 8 weeks | D3 (turns), D12, D15, D16, D19 |
+| M1 Insight | [m1-insight.md](m1-insight.md) | PL4, PL12, PL13, PL23, PL24–PL27 | 9 weeks | none open (D1 C, D2 C, D3 A, D13 A, D17 A) |
+| M2 Team | [m2-team.md](m2-team.md) | PL1, PL2, PL3, PL11 | 7 weeks | Approval for data to leave the machine (D4 A, D5 A, D6 A) |
+| M3 Data loop | [m3-data-loop.md](m3-data-loop.md) | PL21, PL19, PL17, PL29, PL16 | 6 weeks | D8 (D7 A, D18 A) |
+| M4 Operations | [m4-operations.md](m4-operations.md) | PL5, PL6, PL7, PL18, PL15, PL14, PL28, PL22 | 10 weeks | none open (D9 A, D10 A, D11 A, D14 A) |
+| M5 Scale | [m5-scale.md](m5-scale.md) | PL8, PL9 | 3 weeks | The cluster to use (D5 A, D15 A) |
+| M6 Ecosystem | [m6-ecosystem.md](m6-ecosystem.md) | PL10, PL20, PL30 | 8 weeks | none open (D3 A, D12 A with admins, D15 A, D16 A, D19 all three) |
 
 Sizes are rough, for one engineer, and include tests and docs. They are not commitments; re-estimate at each milestone's start.
 
@@ -61,7 +61,7 @@ These come from [agents.md](../../agents.md) and [platform-spec.md section 1](..
 - **Approval per phase.** A milestone starts only after the owner signs off the one before it and approves the new one.
 - **Verdicts are never changed** by a feature, role, pack, review, judge or online score. A failed critical or high check is `FAIL`.
 - **Determinism.** The same input gives a byte-identical `report.json`. Ids, times, tenants, traces and costs stay outside it.
-- **The core stays small.** `evalsuite/` imports only the standard library. Service dependencies live in `evalservice/`, from M2, and are pinned and approved (D17).
+- **The core stays small.** `evalsuite/` imports only the standard library. Service dependencies live in `evalservice/` (Python) and `web/` (JavaScript) from M1. They are pinned and approved (D17, D1).
 - **Tests and docs.**
   - Every check has pass, fail and not-applicable tests, and every bug fix adds a regression test.
   - Tests and commits use spec ids.
@@ -78,7 +78,7 @@ The plans add three decisions to [platform-spec.md section 14](../platform-spec.
 
 | Id | Decision | Milestone | Recommendation |
 |---|---|---|---|
-| D17 | Service stack for `evalservice/` | M2 | FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned |
+| D17 | Service stack for `evalservice/` | M1 | FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned |
 | D18 | How M3 runs background work before M4's job queue | M3 | Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
 | D19 | How pack code is isolated | M6 | A separate container with no network and a read-only filesystem; only signed packs load |
 
@@ -86,9 +86,9 @@ The plans add three decisions to [platform-spec.md section 14](../platform-spec.
 
 | Milestone | `evalsuite/` (core, standard library only) | `evalservice/` (service, pinned dependencies) |
 |---|---|---|
-| M1 | `manifest`, `store`, `datasets`, `bisect`, `checks/c12_trajectory`, `pr_comment`, `pytest_plugin`, `routes`, `openapi`, `mcp`, `web/` | none |
-| M2 | unchanged | app, db, auth, tenants, audit, reviews, GitHub App, M2 screens |
+| M1 | `manifest`, `datasets`, `bisect`, `checks/c12_trajectory`, `pr_comment`, `pytest_plugin`, `routes`, `openapi`, `mcp` | app, Postgres migrations, ingest, read API; the React app in `web/` |
+| M2 | unchanged | auth, tenants, row-level security, audit, reviews, GitHub App; M2 screens in `web/` |
 | M3 | unchanged | jobs (minimal), ingest (sources, mapper, redaction), drafts, synth, registry |
-| M4 | `clusters`, the `on_event` hook | jobs (leases, retry, dead letters), metrics, tracing, alerts, calibration |
-| M5 | unchanged | online scoring; Dockerfile, Helm chart and release workflow at the repository root |
+| M4 | `clusters`, the `on_event` hook | jobs (leases, retry, dead letters), metrics, tracing, alerts, calibration, online scoring |
+| M5 | unchanged | Dockerfile, Helm chart and release workflow at the repository root |
 | M6 | `checks/c13_conversation`, `turns` parsing, the pack loader guard | packs, install jobs, simulator, connectors |

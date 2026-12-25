@@ -7,23 +7,23 @@
 | Goal | Several teams share one service. Each sees only its own data. People sign in, have roles and record reviews. Every write is in a tamper-evident audit log. |
 | Features | PL1, PL2, PL3, PL11; screens S8, S9, S14, S15, S16 and the tenant switcher |
 | Runs where | One VM (D5), behind TLS. This is the first time data leaves the developer's machine. |
-| New runtime dependencies | Yes, in a new `evalservice/` package only (D17). `evalsuite/` stays standard library only. |
-| Rough size | 8 engineer-weeks |
+| New runtime dependencies | Sign-in and encryption libraries in `evalservice/` (D17). The service, Postgres and the React app already exist from M1. `evalsuite/` stays standard library only. |
+| Rough size | 7 engineer-weeks |
 
 ---
 
 ## 1. Entry gate
 
-| Item | Needed for | Recommendation |
+| Item | Needed for | Status |
 |---|---|---|
 | Owner signs off M1 and approves M2 | Everything | |
 | Approval for data to leave the machine | Deploy (M2.7) | Required by [agents.md](../../agents.md) section 1 |
-| D4 Identity provider | M2.3 | The company OIDC provider; GitHub OIDC for a team trial |
-| D5 Where the service runs, who holds keys | M2.7 | One VM for M2–M4 |
-| D6 Retention for runs, drafts, audit | M2.4, M2.5 | Runs 1 year, drafts 90 days, audit 7 years |
-| D17 Service stack | M2.1 | See below |
+| D4 Identity provider | M2.3 | **Decided: A, the company OIDC provider.** The IT team must register the app. |
+| D5 Where the service runs, who holds keys | M2.7 | **Decided: A, one VM for M2–M4** |
+| D6 Retention for runs, drafts, audit | M2.4, M2.5 | **Decided: A, runs 1 year, drafts 90 days, audit 7 years** |
+| D17 Service stack | M1 and M2 | **Decided: A** |
 
-**D17 Service stack (new decision raised by this plan).** The service needs a web framework, a Postgres driver, OIDC and migrations. The plan recommends:
+**D17 Service stack (decided: A).** Because D2 put Postgres in M1, the stack is in place from M1:
 
 - **Web:** FastAPI on uvicorn. It produces OpenAPI 3.1 itself, so PL27.R1 stays checked.
 - **Postgres:** psycopg 3, with plain SQL migrations applied by a small runner. There is no ORM, so tenant filters stay visible in the SQL.
@@ -38,7 +38,8 @@ All pinned in `requirements-service.txt`. The core never imports them.
 
 - **Two packages.**
   - `evalsuite/` is the tenant-blind grading core (PL1.R4), unchanged in behaviour.
-  - `evalservice/` holds everything multi-user: storage, auth, tenants, audit, review and the M2 screens. It calls only `evalsuite.api`.
+  - `evalservice/`, started in M1 with Postgres and the read API, gains everything multi-user: auth, tenants, audit and review. It calls only `evalsuite.api`.
+  - `web/`, the React app from M1, gains the M2 screens.
 - **Tenant scoping in one place.** Every query goes through `evalservice/db/scoped.py`, which takes a `TenantContext` and adds `tenant_id = %s`. Routes never build tenant filters themselves (PL1.R1). Postgres row-level security is the second guard: each transaction runs `SET LOCAL app.tenant_id`, and the policies compare against it.
 - **The tenant comes from the credential.** It comes from the session cookie or API key, never from the body or URL alone (PL1.R2).
 - **Another tenant's id gives 404.** A row from another tenant is never revealed by a 403.
@@ -49,38 +50,35 @@ Layout:
 
 ```
 evalservice/
-  app.py                 FastAPI app, routers, error shape
+  app.py                 from M1; M2 adds sign-in, the role guard and the error shape
   config.py              settings from environment
-  db/                    connection pool, migrations runner, scoped queries
-  db/migrations/0001_init.sql …
+  db/                    from M1; M2 adds scoped queries
+  db/migrations/0002_team.sql …
   auth/                  oidc.py, sessions.py, api_keys.py, permissions.py
   tenants.py             PL1 routes, export, delete
   audit.py               PL3 chain, verify
   reviews.py             PL11 queue and reviews, draft pull requests
   github_app.py          opens draft pull requests (PL11.R3)
-  web/                   S8, S9, S14, S15, S16, tenant switcher
-  importer.py            loads M1 file-store evaluations into Postgres
 deploy/vm/               docker compose: service, postgres, caddy (TLS)
+web/                     React app from M1: adds S8, S9, S14, S15, S16 and the tenant switcher
 ```
 
 ---
 
 ## 3. Work packages
 
-### M2.1 Service skeleton and schema
+### M2.1 Tenant scoping on the M1 service
 
-**Covers** the shared model in [spec section 3](../platform-spec.md#3-shared-model) for tenants, users, memberships, datasets, evaluations, run, check and judge results, reviews and audit events. **Size** 6 days.
+**Covers** the team half of the shared model in [spec section 3](../platform-spec.md#3-shared-model): users, memberships, sessions, API keys, reviews, audit events and tenant secrets. It builds on the M1 service, which already has Postgres, migrations, `tenant_id` on every table and a `local` tenant. **Size** 3 days.
 
 **Build**
 
-1. The `evalservice/app.py` skeleton, with the error shape `{"error", "code"}` and `GET /health`.
-2. `0001_init.sql`: tables with `tenant_id NOT NULL`, foreign keys, and RLS policies on every tenant table.
-3. A migration runner: an ordered list of SQL files and a `schema_migrations` table. It runs at start-up, inside a lock.
-4. `scoped.py`: `select`, `insert` and `get_or_404`, each taking a `TenantContext`.
-5. `POST /api/v1/evaluations` (author) calls `evalsuite.api.evaluate_cases` in the request and stores the result and the manifest. Grading stays synchronous; jobs come in M4.
-6. `importer.py` loads M1 `reports/evaluations/*` into a chosen tenant.
+1. `0002_team.sql`: the new tables, and row-level security policies on every tenant table, old and new.
+2. `scoped.py`: `select`, `insert` and `get_or_404`, each taking a `TenantContext`. Each transaction runs `SET LOCAL app.tenant_id` from the caller's credential.
+3. `POST /api/v1/evaluations` (author), the first write route. It calls `evalsuite.api.evaluate_cases` in the request and stores the result and the manifest. Grading stays synchronous; jobs come in M4.
+4. The M1 `local` tenant becomes the first real tenant by renaming it, so no data moves.
 
-**Tests:** migrations apply on an empty database and again with no change. Every table has RLS on (a test queries `pg_policies`). An evaluation stored and read back gives a `report.json` byte-identical to the CLI's.
+**Tests:** the migration applies on an M1 database with data and keeps every row. Every table has RLS on (a test queries `pg_policies`). An evaluation stored and read back gives a `report.json` byte-identical to the CLI's.
 
 ### M2.2 Multi-tenancy (PL1)
 
@@ -108,7 +106,7 @@ deploy/vm/               docker compose: service, postgres, caddy (TLS)
 **Build**
 
 1. OIDC sign-in (authorization code with PKCE) through Authlib. A user is created on first sign-in from `sub`, email and name. No passwords are stored (PL2.R1).
-2. Sessions: a server-side session row, with an HttpOnly, Secure, SameSite=Lax cookie that expires after 8 hours of inactivity. POST routes check a CSRF token.
+2. Sessions: the service runs the OIDC flow and sets the session, so the React app never holds a token. The session is a server-side row with an HttpOnly, Secure, SameSite=Lax cookie that expires after 8 hours of inactivity. Write routes check a CSRF token, which the app sends in a header.
 3. API keys (PL2.R2):
    - A key is a prefix plus 32 random bytes, shown once.
    - Only the prefix and a sha256 of the key are stored. Lookup is by prefix, and the comparison is constant-time.
@@ -191,12 +189,12 @@ deploy/vm/               docker compose: service, postgres, caddy (TLS)
 
 | PR | Work packages | Merge after |
 |---|---|---|
-| 1 | M2.1 skeleton, schema, scoped queries, importer | Entry gate, D17 |
+| 1 | M2.1 tenant scoping, row-level security, first write route | Entry gate |
 | 2 | M2.3 auth and roles (the guard is needed by every later route) | PR 1, D4 |
 | 3 | M2.2 tenants, export, delete, limits | PR 2 |
 | 4 | M2.4 audit log | PR 2 |
 | 5 | M2.5 review and draft pull requests | PRs 3, 4 |
-| 6 | Screens S8, S9, S14, S15, S16 | PRs 2–5 |
+| 6 | React screens S8, S9, S14, S15, S16 and the tenant switcher | PRs 2–5 |
 | 7 | M2.7 VM deploy and runbook | PR 6, approval |
 | 8 | M2.6 fixes, docs and close-out | PR 7 |
 

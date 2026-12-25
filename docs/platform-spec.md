@@ -16,7 +16,7 @@ Contents:
 6. [M2 Team: accounts, tenants, review](#6-m2-team-accounts-tenants-review)
 7. [M3 Data loop: traces into cases](#7-m3-data-loop-traces-into-cases)
 8. [M4 Operations: jobs, telemetry, alerts](#8-m4-operations-jobs-telemetry-alerts)
-9. [M5 Scale: release, Kubernetes, online evaluation](#9-m5-scale-release-kubernetes-online-evaluation)
+9. [M5 Scale: release and Kubernetes](#9-m5-scale-release-and-kubernetes)
 10. [M6 Ecosystem: marketplace and multi-turn](#10-m6-ecosystem-marketplace-and-multi-turn)
 11. [Platform UI](#11-platform-ui)
 12. [API summary](#12-api-summary)
@@ -52,8 +52,8 @@ flowchart LR
     M0["M0 Foundation<br/>done"] --> M1["M1 Insight<br/>read-only UI, versioning"]
     M1 --> M2["M2 Team<br/>accounts, tenants, review"]
     M2 --> M3["M3 Data loop<br/>traces into cases"]
-    M2 --> M4["M4 Operations<br/>jobs, telemetry, alerts"]
-    M3 --> M5["M5 Scale<br/>release, Kubernetes, online"]
+    M2 --> M4["M4 Operations<br/>jobs, telemetry, alerts, online"]
+    M3 --> M5["M5 Scale<br/>release, Kubernetes"]
     M4 --> M5
     M5 --> M6["M6 Ecosystem<br/>marketplace, multi-turn"]
 ```
@@ -64,11 +64,11 @@ flowchart LR
 | **M1 Insight** | See results in a browser, pin what produced them, and meet developers where they work | PL4 workflow versioning, PL12 dataset versions and splits, PL13 regression bisect, PL23 UI shell, PL24 pull-request comments, PL25 pytest plugin, PL26 trajectory expectations, PL27 OpenAPI and MCP server | S1–S7, S17 | A local user can browse any run and find where a case broke; a pull request shows its results |
 | **M2 Team** | Several people and teams share one service safely | PL1 multi-tenancy, PL2 accounts and roles, PL3 audit log, PL11 human review | S8, S9, S14, S15, S16 | Two tenants share a server and cannot see each other's data |
 | **M3 Data loop** | Real traffic becomes reviewed test cases | PL21 trace import, PL19 redaction, PL17 synthetic drafts, PL16 prompt and model registry, PL29 adversarial cases | S10, S11 | A trace becomes a merged case only after a person approves it |
-| **M4 Operations** | Slow or networked work is reliable and observable | PL5 jobs, retry and dead letters, PL6 metrics and Grafana, PL7 OpenTelemetry, PL18 alerts, PL15 cost and latency, PL14 judge calibration and alignment, PL28 failure clustering | S12, S13, S5 (judge tab), S2 (clusters) | A killed worker loses no job, and every failure is visible |
-| **M5 Scale** | Run as an organisation-wide service | PL8 CI/CD and release, PL9 Kubernetes, PL22 online evaluation | S1 (online panel) | A signed release deploys by Helm and scores live traces |
+| **M4 Operations** | Slow or networked work is reliable and observable | PL5 jobs, retry and dead letters, PL6 metrics and Grafana, PL7 OpenTelemetry, PL18 alerts, PL15 cost and latency, PL14 judge calibration and alignment, PL28 failure clustering, PL22 online evaluation | S12, S13, S5 (judge tab), S2 (clusters), S1 (online panel) | A killed worker loses no job, every failure is visible, and live traces are scored |
+| **M5 Scale** | Run as an organisation-wide service | PL8 CI/CD and release, PL9 Kubernetes | none | A signed release deploys by Helm and scales under load |
 | **M6 Ecosystem** | Teams share checks and cases; conversations are graded | PL10 marketplace, PL20 multi-turn cases, PL30 simulated users | S6 (packs), S11 | A pack installs with passing tests and cannot change a verdict rule |
 
-M3 and M4 can run in parallel after M2. [future-features.md](future-features.md) recommends moving PL22 online evaluation from M5 to M4 (decision D14). This plan keeps it in M5 until the owner decides.
+M3 and M4 can run in parallel after M2. The owner moved PL22 online evaluation from M5 to M4 (D14 A). It needs trace import from M3, so in M4 it is built last.
 
 ---
 
@@ -117,7 +117,7 @@ erDiagram
 | Alert rule | `id`, `tenant_id`, `metric`, `condition`, `channel` | PL18. |
 | Pack install | `tenant_id`, `pack`, `version`, `enabled` | PL10. |
 
-Storage: Postgres for everything above, plus object storage for large report files. The CLI keeps working with files only; the store is used only by the service.
+Storage: Postgres for everything above from M1 (D2), plus object storage for large report files. The CLI keeps working with files only; the store is used only by the service.
 
 ---
 
@@ -161,7 +161,7 @@ Every later milestone calls `evalsuite.api`. None of them grades in a different 
 6. `pytest` runs the sample cases, and fails exactly the runs whose verdict differs from their label (PL25.T1).
 7. The OpenAPI file validates, and an MCP client can grade a case and read the report (PL27.T1, PL27.T2).
 
-**Depends on:** M0. **Owner decisions:** D1 (UI technology), D2 (where evaluations are stored in M1).
+**Depends on:** M0. **Owner decisions:** D1 (decided: React), D2 (decided: Postgres), D3 (decided: `split`), D13 and D17.
 
 ### PL4 Workflow versioning (run manifest)
 
@@ -273,7 +273,7 @@ The full UI specification is in [section 11](#11-platform-ui). M1 delivers the s
 | PL26.R3 | Must match `args` on the keys given only. Missing keys are ignored, extra expected keys fail. |
 | PL26.R4 | Must not replace the safety checks: an unknown tool still counts as destructive in C3, C4 and C10, whatever the expectation says. |
 
-This adds a case field and a check, so the owner must decide it (D13).
+This adds a case field and a check. The owner approved it (D13 A).
 
 **Acceptance tests**
 
@@ -357,7 +357,8 @@ This adds a case field and a check, so the owner must decide it (D13).
 | Record a review (PL11) | | ✓ | ✓ | ✓ |
 | Approve a draft case (PL17, PL21) | | | ✓ | ✓ |
 | Set CI gates and alert rules | | | ✓ | ✓ |
-| Install or turn off a pack (PL10) | | | ✓ | ✓ |
+| Install or turn off an approved pack (PL10) | | | ✓ | ✓ |
+| Approve a pack for the tenant (PL10, D12) | | | | ✓ |
 | Read the audit log | | | ✓ | ✓ |
 | Manage members, roles, API keys, integrations | | | | ✓ |
 | Edit a check or a verdict | | | | |
@@ -553,7 +554,7 @@ sequenceDiagram
 
 **Goal.** Anything slow or networked (the judge, export, import, online scoring) is retried, visible when it fails, and measured. Teams are told when quality drops.
 
-**Scope:** PL5, PL6, PL7, PL18, PL15, PL14, PL28, and screens S12, S13, the S5 judge tab and the S2 cluster view.
+**Scope:** PL5, PL6, PL7, PL18, PL15, PL14, PL28, PL22, and screens S12, S13, the S5 judge tab, the S2 cluster view and the S1 online panel.
 
 **Exit criteria**
 
@@ -562,8 +563,9 @@ sequenceDiagram
 3. Grafana dashboards show verdicts by check, per tenant, from live metrics (PL6.T1).
 4. A planted regression fires an alert within five minutes (PL18.T1).
 5. Failure clusters are identical across two runs of the same report (PL28.T2).
+6. Online scores appear for live traces, labelled "online", and an alert fires on a planted drop (PL22.T2).
 
-**Depends on:** M2. **Owner decisions:** D9 (alert channels).
+**Depends on:** M2, and M3 for online evaluation (PL22 needs trace import). **Owner decisions:** D9, D10, D11 and D14, all decided.
 
 ### PL5 Job queue, retry and dead-letter queue
 
@@ -706,21 +708,38 @@ stateDiagram-v2
 - PL28.T1: Two failures whose reasons differ only in the disk id (a fixture with `disk-101` and `disk-103`) fall in one cluster.
 - PL28.T2: Clustering the same report twice gives identical output.
 
+### PL22 Online evaluation
+
+**Purpose.** Score live traces with the same checks, to spot drift early.
+
+| Id | Requirement |
+|---|---|
+| PL22.R1 | Must score a sampled share of new traces (D11) with `evaluate_case`, using the tool results recorded in the trace as the inventory. |
+| PL22.R2 | Must label these scores `online` everywhere, and keep them apart from offline verdicts. The inventory is whatever the assistant saw, which may itself be wrong. |
+| PL22.R3 | Must write scores back to Langfuse on the trace. |
+| PL22.R4 | Must feed PL18 alerts and PL21 sampling (failing traces become draft candidates). |
+
+**Screens.** S1 Overview, Online panel: online pass rate by day and the worst checks.
+
+**Acceptance tests**
+
+- PL22.T1: A replayed live trace gets the same check results as the same content graded offline.
+- PL22.T2: A planted drop in online pass rate fires an alert.
+
 ---
 
-## 9. M5 Scale: release, Kubernetes, online evaluation
+## 9. M5 Scale: release and Kubernetes
 
-**Goal.** Release safely, run as an organisation-wide service, and score live traffic.
+**Goal.** Release safely and run as an organisation-wide service.
 
-**Scope:** PL8, PL9, PL22, and the online panel on S1.
+**Scope:** PL8 and PL9. Online evaluation moved to M4 (D14 A).
 
 **Exit criteria**
 
 1. A tagged release builds a signed image with an SBOM, and deploys to a staging cluster by Helm (PL8.T1).
 2. The API scales from 2 to 6 pods under load and back, and no request fails during the change (PL9.T1).
-3. Online scores appear for live traces, labelled "online", and an alert fires on a planted drop (PL22.T2).
 
-**Depends on:** M3 and M4. **Owner decisions:** D5 (cluster), D11 (online sampling rate).
+**Depends on:** M3 and M4. **Owner decisions:** D5 (decided: Kubernetes from M5; the cluster is still to pick).
 
 ### PL8 CI/CD and release
 
@@ -756,23 +775,6 @@ stateDiagram-v2
 - PL9.T1: A load test drives `api` from 2 to 6 pods and back, with zero failed requests.
 - PL9.T2: An `api` pod cannot open a connection to the model provider.
 
-### PL22 Online evaluation
-
-**Purpose.** Score live traces with the same checks, to spot drift early.
-
-| Id | Requirement |
-|---|---|
-| PL22.R1 | Must score a sampled share of new traces (D11) with `evaluate_case`, using the tool results recorded in the trace as the inventory. |
-| PL22.R2 | Must label these scores `online` everywhere, and keep them apart from offline verdicts. The inventory is whatever the assistant saw, which may itself be wrong. |
-| PL22.R3 | Must write scores back to Langfuse on the trace. |
-| PL22.R4 | Must feed PL18 alerts and PL21 sampling (failing traces become draft candidates). |
-
-**Screens.** S1 Overview, Online panel: online pass rate by day and the worst checks.
-
-**Acceptance tests**
-
-- PL22.T1: A replayed live trace gets the same check results as the same content graded offline.
-- PL22.T2: A planted drop in online pass rate fires an alert.
 
 ---
 
@@ -800,7 +802,7 @@ stateDiagram-v2
 | PL10.R3 | Must run a pack's tests and the core tests before install. A failing pack does not install. |
 | PL10.R4 | Must let a pack add checks, but never remove, weaken or re-rank a core check, or change the verdict rule. |
 | PL10.R5 | Must pin installs to a version and checksum, and record them in the manifest (PL4). |
-| PL10.R6 | Should require review and signing before a pack is listed (D12). |
+| PL10.R6 | Must require review, approval and signing before a pack installs (D12). The owner or a tenant admin may approve. An admin's approval covers only their tenant; listing for every tenant, or adding a `critical` check, needs the owner. Every approval is audited. |
 
 **Screens.** S6 Marketplace: packs, versions, test status, install and turn off.
 
@@ -840,7 +842,7 @@ This changes the frozen specification, so the owner must decide it first (D3).
 | PL30.R3 | Must keep the simulator outside grading: it runs as a job (PL5) that produces recordings. The assistant under test is called through a connector the tenant supplies. |
 | PL30.R4 | Must label simulated runs `simulated`, apart from recorded production runs. |
 
-This calls the assistant, which today's tool does not do ([agents.md](../agents.md) section 2). The owner must agree to that scope change first (D16).
+This calls the assistant, which today's tool does not do ([agents.md](../agents.md) section 2). The owner agreed to that scope change (D16 A).
 
 **Acceptance tests**
 
@@ -1045,7 +1047,7 @@ The verdicts, counts, check reasons and queue items in these wireframes are the 
 
 ### 11.6 Technology (decision D1)
 
-The recommended option is a server-rendered UI from the existing standard-library server for M1. It needs no new dependency and works offline. Move to a single-page app only if M2–M4 need live updates beyond what page refresh gives. The owner decides (D1).
+The owner chose a React single-page app (D1 C, 2026-12-25). It is built with Vite and TypeScript and takes its types from the service's OpenAPI file. The service serves it as static files with no CDN, so it still works offline. It shows only what the API returns and never recomputes a verdict or a count. The build plan is in [m1-insight.md](milestones/m1-insight.md#m19-platform-ui-in-react-pl23).
 
 ---
 
@@ -1078,8 +1080,9 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `POST /judge/alignments`, `GET /judge/alignments/{id}` | PL14.R4 | M4 | maintainer |
 | `GET /evaluations/{id}/clusters` | PL28 | M4 | viewer |
 | `GET /metrics` (Prometheus, no `/api/v1`) | PL6 | M4 | scraper token |
-| `GET /online/summary` | PL22 | M5 | viewer |
+| `GET /online/summary` | PL22 | M4 | viewer |
 | `GET /packs`, `POST /packs/{name}/install`, `POST /packs/{name}/disable` | PL10 | M6 | maintainer |
+| `POST /packs/{name}/approve` | PL10.R6 | M6 | admin (own tenant); owner (listing) |
 
 Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "invalid" | "conflict" | "limit"}`. A row from another tenant is `404`, never `403`, so ids cannot be probed.
 
@@ -1110,7 +1113,7 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 | PL19 | Redaction | M3 | none | S10 | D8 |
 | PL20 | Multi-turn cases | M6 | spec change | S3, S11 | D3 |
 | PL21 | Trace import | M3 | PL5, PL19, PL11 | S10 | D7 |
-| PL22 | Online evaluation | M5 | PL5, PL21 | S1 | D11 |
+| PL22 | Online evaluation | M4 | PL5, PL21 | S1 | D11, D14 |
 | PL23 | Platform UI | M1–M6 | the API in each milestone | S1–S17 | D1 |
 | PL24 | Pull-request comments | M1 | M0 action | none (on GitHub) | |
 | PL25 | pytest plugin | M1 | M0 SDK | none | |
@@ -1126,24 +1129,24 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 
 The options behind each recommendation, with their trade-offs, are in [milestones/decisions.md](milestones/decisions.md).
 
-| Id | Decision | Needed before | Recommendation |
+| Id | Decision | Needed before | Recommendation or decision |
 |---|---|---|---|
-| D1 | UI technology | M1 | Server-rendered from the existing standard-library server; revisit in M4 |
-| D2 | Where M1 stores evaluations | M1 | Files under `reports/`, indexed in memory; Postgres from M2 |
-| D3 | Case schema changes: `split` (PL12), turns (PL20) | M1 for `split`, M6 for turns | Approve `split` as optional; decide turns separately |
-| D4 | Identity provider | M2 | The company OIDC provider; GitHub OIDC for a team trial |
-| D5 | Where the service and Langfuse run, and who holds keys | M2 | One VM for M2–M4, Kubernetes from M5. Data leaves the machine from M2, which needs approval. |
-| D6 | Retention for runs, drafts and audit events | M2 | Runs 1 year, drafts 90 days, audit 7 years |
-| D7 | Which traces may be imported | M3 | Only traces tagged for evaluation, from the tenant's own project |
+| D1 | UI technology | M1 | **Decided: C.** A React single-page app over the JSON API, built with Vite and served by the service |
+| D2 | Where M1 stores evaluations | M1 | **Decided: C.** Postgres from M1, in `evalservice/`; the CLI stays file-based |
+| D3 | Case schema changes: `split` (PL12), turns (PL20) | M1 for `split`, M6 for turns | **Decided: A for both.** Optional `split`, default `dev`; optional `turns`, single-turn cases unchanged |
+| D4 | Identity provider | M2 | **Decided: A.** The company OIDC provider |
+| D5 | Where the service and Langfuse run, and who holds keys | M2 | **Decided: A.** One VM for M2–M4, Kubernetes from M5. Data leaves the machine from M2, which needs approval. |
+| D6 | Retention for runs, drafts and audit events | M2 | **Decided: A.** Runs 1 year, drafts 90 days, audit 7 years |
+| D7 | Which traces may be imported | M3 | **Decided: A.** Only traces tagged for evaluation, from the tenant's own project |
 | D8 | What counts as personal data | M3 | The PL19.R1 list, plus a tenant-defined list |
-| D9 | Alert channels | M4 | Email and one chat webhook |
-| D10 | A judge rubric per request type | M4 | Yes, versioned as a new criteria version |
-| D11 | Online sampling rate | M5 | 5% of traces, at most 10,000 a day per tenant |
-| D12 | Who may publish packs | M6 | Owner-reviewed and signed packs only |
-| D13 | Add `expected_tool_calls` to the case schema, graded by a new check (PL26) | M1 | Yes, optional, default severity `high` |
-| D14 | Move online evaluation (PL22) from M5 to M4 | M4 | Yes. Online evaluation is a core platform feature, and its dependencies (PL5, PL21) are done by the end of M4. |
-| D15 | Licence for the repository and the action | Before the Marketplace listing | A permissive licence such as Apache 2.0 or MIT. Without one, others have no right to use the action. |
-| D16 | Allow the platform to call the assistant, for simulated users (PL30) | M6 | Only through a tenant-supplied connector, run as a job, with recordings graded like any other run |
-| D17 | Service stack for `evalservice/` ([m2-team.md](milestones/m2-team.md)) | M2 | FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned. `evalsuite/` stays standard library only. |
-| D18 | Background work in M3 before M4's job queue ([m3-data-loop.md](milestones/m3-data-loop.md)) | M3 | Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
-| D19 | How pack code is isolated ([m6-ecosystem.md](milestones/m6-ecosystem.md)) | M6 | A separate container with no network and a read-only filesystem; only signed packs load |
+| D9 | Alert channels | M4 | **Decided: A.** Email and one generic webhook |
+| D10 | A judge rubric per request type | M4 | **Decided: A.** Yes, each rubric a new criteria version |
+| D11 | Online sampling rate | M5 | **Decided: A.** 5% of traces, at most 10,000 a day per tenant |
+| D12 | Who may publish packs | M6 | **Decided: A, with admins.** Signed packs only, approved by the owner or a tenant admin. An admin's approval covers their own tenant; listing for every tenant, or a pack that adds a `critical` check, needs the owner. |
+| D13 | Add `expected_tool_calls` to the case schema, graded by a new check (PL26) | M1 | **Decided: A.** Optional, new check C12, default severity `high` |
+| D14 | Move online evaluation (PL22) from M5 to M4 | M4 | **Decided: A.** Moved to M4; built last there, after PL5 and PL21. |
+| D15 | Licence for the repository and the action | Before the Marketplace listing | **Decided: A.** Apache 2.0, with a `LICENSE` and a `NOTICE` file added before the first public release |
+| D16 | Allow the platform to call the assistant, for simulated users (PL30) | M6 | **Decided: A.** Only through a tenant-supplied connector, run as a job, with recordings graded like any other run |
+| D17 | Service stack for `evalservice/` ([m1-insight.md](milestones/m1-insight.md)) | M1, because D2 brings Postgres into M1 | **Decided: A.** FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned. `evalsuite/` stays standard library only. |
+| D18 | Background work in M3 before M4's job queue ([m3-data-loop.md](milestones/m3-data-loop.md)) | M3 | **Decided: A.** Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
+| D19 | How pack code is isolated ([m6-ecosystem.md](milestones/m6-ecosystem.md)) | M6 | **Decided: all three, as a setting.** `container` (default), `subprocess`, or `in_process` for owner-approved signed packs only. Install tests always run in a container. |

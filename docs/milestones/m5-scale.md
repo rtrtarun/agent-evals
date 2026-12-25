@@ -1,25 +1,24 @@
 # M5 Scale: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 9](../platform-spec.md#9-m5-scale-release-kubernetes-online-evaluation). This page says how to build it.
+**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 9](../platform-spec.md#9-m5-scale-release-and-kubernetes). This page says how to build it.
 
 | | |
 |---|---|
-| Goal | Release safely, run as an organisation-wide service, and score live traffic. |
-| Features | PL8, PL9, PL22 (unless D14 moved it to M4); the S1 online panel |
+| Goal | Release safely and run as an organisation-wide service. |
+| Features | PL8, PL9. Online evaluation (PL22) moved to M4 by D14 A. |
 | Runs where | A Kubernetes cluster (D5), with staging and production namespaces |
 | New tools | Container build, signing (cosign), SBOM (syft), Helm, a load-test tool (k6). These are build and deploy tools, not runtime dependencies of `evalsuite/`. |
-| Rough size | 6 engineer-weeks (3 if PL22 was done in M4) |
+| Rough size | 3 engineer-weeks |
 
 ---
 
 ## 1. Entry gate
 
-| Item | Needed for | Recommendation |
+| Item | Needed for | Status |
 |---|---|---|
 | Owner signs off M3 and M4 | Everything | |
-| D5 The cluster, registry and secret store | M5.2 | Managed Kubernetes, with managed Postgres, Redis and object storage |
-| D11 Online sampling rate | M5.3 | 5% of traces, at most 10,000 a day per tenant |
-| D15 Licence | M5.1 (images and the Marketplace) | A permissive licence, chosen before the first public release |
+| D5 The cluster, registry and secret store | M5.2 | **Decided: A, Kubernetes from M5.** Which managed cluster, registry and secret store is still to pick. |
+| D15 Licence | M5.1 (images and the Marketplace) | **Decided: A, Apache 2.0.** `LICENSE` and `NOTICE` are added before the first public release. |
 | GitHub environment protection for `production` | M5.1 | Owner as the required reviewer |
 
 ---
@@ -29,8 +28,6 @@
 - **One image, three roles.** The same image runs `api`, `worker` or `scheduler`, chosen by its command, so every role is the same build.
 - **Base images are pinned by digest**, and the build is reproducible from the tag.
 - **Production deploys only from a signed tag, with owner approval** (PL8.R4). Staging deploys from `main` automatically.
-- **Online sampling is deterministic.** A trace is sampled when `sha256(trace_id) mod 10000 < rate × 10000`, so the same traces are always picked, and a re-run scores the same set.
-- **Online scores are labelled `online` everywhere**, kept in their own table, and never mixed into offline verdict counts (PL22.R2).
 
 ---
 
@@ -43,7 +40,7 @@
 **Build**
 
 1. PL8.R1 already runs on every pull request in M0 (tests on 3.10 and 3.13, determinism, current reports, the action). Extend it with the service tests and the adversarial suite from M3.
-2. `Dockerfile`: a multi-stage build on a digest-pinned slim Python base. It runs as a non-root user with a read-only root filesystem.
+2. `Dockerfile`: a multi-stage build on a digest-pinned slim Python base. A Node stage builds `web/`, and only its `dist/` output is copied into the image. It runs as a non-root user with a read-only root filesystem.
 3. `.github/workflows/release.yml`, triggered by a `v*.*.*` tag:
    - build and push to the registry;
    - make an SBOM with syft and attach it;
@@ -80,24 +77,6 @@
 - PL9.T2: from an `api` pod, a connection to the model provider times out.
 - `helm lint` and `helm template` run in CI, and the rendered manifests are checked with a policy tool for probes, limits and non-root.
 
-### M5.3 Online evaluation (PL22)
-
-**Covers** PL22.R1–R4, PL22.T1–T2. **Size** 6 days. Skip if D14 moved it to M4.
-
-**Build**
-
-1. The scheduler polls new traces per tenant, from Langfuse or from an OTLP receiver. It applies D11's rate with the deterministic hash and queues `online_score` jobs.
-2. The job maps the trace with M3.2's mapper. The inventory comes from the tool results recorded in the trace, then the job calls `evalsuite.api.evaluate_case` (PL22.R1).
-3. Scores go to an `online_scores` table and are written back to the trace in Langfuse as `online.verdict` and one score per check (PL22.R3).
-4. Failing traces feed PL18's alerts and PL21's sampling as draft candidates (PL22.R4).
-5. The S1 online panel shows the online pass rate by day and the worst checks, labelled "online: the inventory is what the assistant saw".
-
-**Tests:**
-
-- PL22.T1: a replayed live trace gets the same check results as the same content graded offline.
-- PL22.T2: plant a drop in a fixture stream and see one alert.
-- Sampling picks the same trace ids on two runs.
-
 ---
 
 ## 4. Order and pull requests
@@ -107,16 +86,14 @@
 | 1 | Dockerfile and release workflow (M5.1), on a test registry | Entry gate, D15 |
 | 2 | Helm chart, network policy, probes (M5.2) | PR 1, D5 |
 | 3 | Autoscaling and load test | PR 2 |
-| 4 | Online evaluation (M5.3), if not done in M4 | D11 |
-| 5 | Production environment, runbooks, docs and close-out | All |
+| 4 | Production environment, runbooks, docs and close-out | All |
 
 ## 5. Exit checklist
 
-| Exit criterion ([spec](../platform-spec.md#9-m5-scale-release-kubernetes-online-evaluation)) | How it is shown |
+| Exit criterion ([spec](../platform-spec.md#9-m5-scale-release-and-kubernetes)) | How it is shown |
 |---|---|
 | 1. A tagged release builds a signed image with an SBOM and deploys to staging by Helm | PL8.T1 |
 | 2. The API scales from 2 to 6 pods and back with no failed request | PL9.T1 report from k6 |
-| 3. Online scores appear, labelled "online", and a planted drop alerts | PL22.T1, PL22.T2 |
 | Core rules | The release image's `report.json` for the samples is byte-identical to CI's |
 
 ## 6. Risks
@@ -124,7 +101,6 @@
 | Risk | Effect | Mitigation |
 |---|---|---|
 | Scheduler runs twice | Nightly jobs duplicated | Leader election by advisory lock, and idempotent job keys |
-| Online inventory is wrong | Live scores mislead | The "online" label everywhere; online scores never count as verdicts |
 | Network policy too strict | Workers cannot reach providers | Test every allowed path in staging; PL9.T2 tests a denied one |
 | Signing keys or OIDC misconfigured | Releases unsigned | Keyless signing; the release fails if `cosign verify` fails |
 | Cost of a cluster for a small team | Waste | Keep the VM deploy from M2 as a supported option |
