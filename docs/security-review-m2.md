@@ -4,10 +4,10 @@ A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4
 
 | | |
 |---|---|
-| Scope | Branch `feat/m2-team` up to M2.6: migrations 0003–0008, `evalservice/`, `web/src/` |
+| Scope | Branch `feat/m2-team` up to M2.7: migrations 0003–0009, `evalservice/`, `web/src/`, `deploy/vm/` |
 | Method | Code reading against the ASVS chapters below, then a test for each finding that could be fixed. Two findings came from writing those tests. No external scanner, fuzzer or penetration test was run |
-| Not yet covered | The deployed VM (M2.7): TLS, firewall, Caddy, the secret store and backups. The plan asks for the cross-tenant suite (PL1.T1) and the role suite (PL2.T1) to run again there |
-| Result | **No open high findings.** One high (SR-1) and one medium (SR-2) were found and fixed in this stage. Four lower findings are open, each with a plan |
+| Not yet covered | A real VM: Let's Encrypt on a public name, the provider's firewall, a real identity provider and object storage. The `deploy/vm` stack ran as a trial on the developer's machine (see the last section). The plan asks for the cross-tenant suite (PL1.T1) and the role suite (PL2.T1) to run again on the VM |
+| Result | **No open high findings.** SR-1 (high) and SR-2 (medium) were fixed in M2.6. SR-4 and SR-5 were fixed in M2.7, and SR-3 got its default limit. What stays open: rate limits at the proxy, `pip-audit`, and the accepted SR-6 and SR-7 |
 
 ## Findings
 
@@ -15,9 +15,9 @@ A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4
 |---|---|---|---|
 | SR-1 | High | **Fixed** (migration 0008, `db.start`) | The service logged in to Postgres as the database owner |
 | SR-2 | Medium | **Fixed** (`app.KnownHost`) | No check of the Host header: DNS rebinding could reach a local-mode service through the developer's browser |
-| SR-3 | Medium | Open, accepted until M4 | `POST /evaluations` grades in the request; one call can hold a worker for seconds |
-| SR-4 | Low | Open: M2.7 | Failed sign-ins and refused requests are not recorded beyond the web server's access log |
-| SR-5 | Low | Open: M2.7 | Unauthenticated `GET /auth/login` writes a row; abandoned sessions are deleted only when presented |
+| SR-3 | Medium | **Mitigated** (M2.7: a default hourly limit); the rest waits for M4 | `POST /evaluations` grades in the request; one call can hold a worker for seconds |
+| SR-4 | Low | **Fixed** (M2.7: `app.refused`) | Failed sign-ins and refused requests are not recorded beyond the web server's access log |
+| SR-5 | Low | **Fixed** (M2.7: migration 0009, `retention`) | Unauthenticated `GET /auth/login` writes a row; abandoned sessions are deleted only when presented |
 | SR-6 | Low | Accepted | `evals_service` may become `evals_platform`, so a SQL injection, if one existed, could reach every tenant |
 | SR-7 | Info | Note for later | The Langfuse host is stored but never called. When it is, block private addresses (SSRF) |
 
@@ -72,9 +72,15 @@ The 400 carries the usual security headers. **Test:** `WebServing.test_sr2_only_
 - An API key's role and tenant limit what it can do.
 - The per-tenant hourly limit (PL1.R5). It is off unless a service admin sets it.
 
-**Plan.**
+**Done in M2.7.**
 
-- **M2.7:** set a default hourly limit for every tenant, and rate-limit `/api/v1/evaluations` at Caddy.
+- `EVALS_DEFAULT_EVALUATIONS_PER_HOUR` applies to every tenant without its own limit. `deploy/vm` sets it to 60.
+- A service admin can still set a tenant's own limit, or lift it with `null`. A lifted limit beats the default.
+- **Test:** `Tenants.test_sr3_a_default_limit_covers_tenants_without_their_own`.
+
+**Still open.**
+
+- **A rate limit at the proxy.** The standard Caddy build has no rate-limit module. The runbook says to use the provider's load balancer or WAF, or a Caddy build with one.
 - **M4:** grading moves to jobs, with a queue per tenant.
 
 ### SR-4 Low, open: failed authentication is not recorded
@@ -84,10 +90,16 @@ The 400 carries the usual security headers. **Test:** `WebServing.test_sr2_only_
 - The audit log records every change (PL3), but not refused requests: a bad API key (401), a missing CSRF token (403) or a role refusal (403).
 - uvicorn's access log has the status code and path, but no actor. ASVS 7.1.3 and 7.2.1 ask for authentication decisions to be logged.
 
-**Plan (M2.7).**
+**Done in M2.7.**
 
-- A structured log line for every 401 and 403: time, path, the credential type, the key id or user id when known, and the client address. Never the key or the cookie.
-- Ship it with the Caddy logs.
+- Every 401 and 403 writes one JSON line to the `evalservice.security` logger: `event` (`request.refused`), `status`, `method`, `path`, `credential` and `client`.
+- `credential` is one of these, and never the key or the cookie:
+  - `key:<key id>`;
+  - `malformed authorization header`;
+  - `session cookie`;
+  - `none`.
+- `serve` prints these lines to stderr, so `docker compose logs service` shows them next to Caddy's JSON access log.
+- **Test:** `Accounts.test_sr4_a_refused_request_is_logged_without_its_secret`. It covers a revoked key, no credential, and a role refusal, and checks that the key's secret is in no line.
 
 ### SR-5 Low, open: rows that grow without a sign-in
 
@@ -96,10 +108,15 @@ The 400 carries the usual security headers. **Test:** `WebServing.test_sr2_only_
 - Each unauthenticated `GET /auth/login` stores one sign-in attempt. Each call first deletes attempts older than 10 minutes, but a flood can still add rows faster.
 - A session that is never presented again is not deleted until someone presents it.
 
-**Plan (M2.7).**
+**Done in M2.7.**
 
-- A rate limit on `/api/v1/auth/` at Caddy.
-- A `sessions` sweep in the `retention` command.
+- Migration 0009 gives `evals_retention` policies on `sessions` and `oidc_logins` that match only dead rows:
+  - sessions idle for 8 hours or older than 7 days;
+  - sign-in attempts older than 10 minutes.
+- `retention` sweeps both, and `deploy/vm` runs it daily.
+- **Test:** `AuditLog.test_sr5_retention_sweeps_dead_sessions_and_sign_in_attempts`. Old and idle sessions and a stale attempt go; a live session and a fresh attempt stay.
+
+**Still open:** a rate limit on `/api/v1/auth/` at the proxy, as for SR-3. Between sweeps, a flood can still add rows.
 
 ### SR-6 Low, accepted: `evals_service` can become `evals_platform`
 
@@ -183,7 +200,7 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 - **Every change** writes an audit row in the same transaction, in a hash chain per tenant that detects changed, removed and truncated rows (PL3).
 - **Secret fields** are masked before hashing.
 - **Retention** is enforced by Postgres policies (D6).
-- **The gap is SR-4.**
+- **Refused requests** are logged since M2.7 (SR-4).
 
 ### V8 Data protection
 
@@ -194,7 +211,7 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 ### V9 Communications
 
 - `Secure` cookies when the public URL is https.
-- TLS itself is M2.7 (Caddy).
+- TLS is Caddy's in `deploy/vm`: automatic certificates, HTTP redirected to HTTPS, and HSTS.
 - Outbound calls to the identity provider must use https.
 
 ### V12 Files
@@ -212,10 +229,45 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 
 - **Headers:** CSP with `default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'` and `form-action 'none'`; `nosniff`; `Referrer-Policy: no-referrer`.
 - **Local mode** refuses to listen on anything but loopback.
-- **Dependencies:** exact pins in `requirements-service.txt` and `package-lock.json`. CI runs `npm audit --audit-level=high`. **No Python dependency audit (`pip-audit`) was run;** add it to CI in M2.7.
+- **Dependencies:** exact pins in `requirements-service.txt` and `package-lock.json`. CI runs `npm audit --audit-level=high`. **No Python dependency audit (`pip-audit`) was run.** It is still open: adding it to CI is a new tool for the owner to approve.
 
-## Re-run on the VM (M2.7)
+## Deployment (M2.7)
+
+### The `deploy/vm` stack
+
+| Area | What `deploy/vm` does |
+|---|---|
+| Database login | The service connects as `evals_service` (SR-1). Only the one-shot `migrate`, `retention`, `backup` and the on-demand `tools` get the owner's password |
+| Network | Postgres and the jobs sit on an internal Docker network with no route out. Only Caddy publishes ports |
+| TLS | Caddy: automatic certificates, HTTP→HTTPS, HSTS, `Server` header removed, request bodies capped at 6 MB |
+| Host names | Caddy serves only `EVALS_DOMAIN`, and the service checks it again (SR-2) |
+| Containers | The service runs as uid 10001, with a read-only root file system, no capabilities and `no-new-privileges`. `.dockerignore` is an allow-list |
+| Secrets | `vm.env` and `rclone.env`, outside git. Each container gets only the variables it needs |
+| Backups | Nightly `pg_dump` and a roles dump, encrypted with gpg AES256, with a SHA-256 per file. Copied hourly to any rclone backend. Files are mode 600 |
+| Restore | `restore.sh check` restores into a scratch database and compares row counts. `restore.sh restore` replaces the live one |
+
+### Trial run on the developer's machine (2026-12-25)
+
+Run with `EVALS_DOMAIN=localhost` and Caddy's own CA; nothing left the machine.
+
+| Checked | Result |
+|---|---|
+| `migrate` applies 0001–0009 and sets the `evals_service` login | Pass |
+| Health over HTTPS, as `evals_service` (`canlogin`, not `inherit`) | Pass |
+| CSP, HSTS and `nosniff` headers | Pass |
+| 401 without sign-in, and its `request.refused` line | Pass |
+| HTTP redirects to HTTPS (308) | Pass |
+| A wrong SNI fails TLS. A right SNI with `Host: evil.test` never reaches the service | Pass |
+| Only Caddy publishes ports | Pass |
+| The service runs as uid 10001 on a read-only root | Pass |
+| Encrypted backup; `restore.sh check` with equal counts | Pass |
+| Full restore drill: service stopped, restore, start, `audit-verify` intact | Pass |
+| Off-site copy through rclone's local backend | Pass |
+
+### Still to run on a real VM
 
 - The full test suite.
 - PL1.T1 and PL2.T1 against the deployed service.
-- A check that the service's database login is `evals_service`, and that the Host check rejects the VM's IP address.
+- Sign-in through the real identity provider.
+- A certificate from Let's Encrypt.
+- An off-site copy to the chosen bucket, and one restore from it.

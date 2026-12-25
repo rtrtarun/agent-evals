@@ -9,6 +9,9 @@
     EVALS_PUBLIC_URL            where people reach the service, e.g. https://evals.example.com
     EVALS_SECRET_KEY            Fernet key for tenant secrets (Langfuse, GitHub App)
     EVALS_MAX_BODY_BYTES        largest request body, default 5 MB
+    EVALS_DEFAULT_EVALUATIONS_PER_HOUR   the limit for a tenant with no limit of its own
+                                (SR-3); unset means none. A service admin can still set any
+                                tenant's limit, or lift it, in Settings
     EVALS_ALLOWED_HOSTS         more Host names to accept, comma-separated (e.g. a health
                                 check by container name); the public URL's host is always in
 
@@ -32,6 +35,7 @@ class Settings:
     session_idle_seconds: int = 8 * 3600        # M2 plan: 8 hours of inactivity
     session_max_seconds: int = 7 * 24 * 3600    # and never longer than a week
     extra_hosts: tuple = ()
+    default_evaluations_per_hour: Optional[int] = None
 
     @property
     def allowed_hosts(self):
@@ -63,6 +67,8 @@ def from_env(**overrides):
         "public_url": (env.get("EVALS_PUBLIC_URL") or "http://127.0.0.1:8001").rstrip("/"),
         "secret_key": env.get("EVALS_SECRET_KEY") or None,
         "max_body_bytes": int(env.get("EVALS_MAX_BODY_BYTES") or 5_000_000),
+        "default_evaluations_per_hour": int(env["EVALS_DEFAULT_EVALUATIONS_PER_HOUR"])
+        if env.get("EVALS_DEFAULT_EVALUATIONS_PER_HOUR") else None,
         "extra_hosts": tuple(h.strip() for h in (env.get("EVALS_ALLOWED_HOSTS") or "").split(",")
                              if h.strip()),
     }

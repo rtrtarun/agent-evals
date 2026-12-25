@@ -8,6 +8,8 @@ of the tests and of the docs come from the app itself. Errors have one shape:
 | "too_large" | "unavailable"}.
 """
 import json
+import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -108,7 +110,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         """Grade the cases now, in the request (jobs come in M4), and store the result.
         The same cases and code give the same evaluation id, so a repeat stores nothing."""
         try:
-            tenants.check_limits(c, ctx)
+            tenants.check_limits(c, ctx, default=settings.default_evaluations_per_hour)
         except tenants.LimitReached as error:
             raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
         try:
@@ -222,6 +224,8 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
+        if response.status_code in (401, 403):
+            refused(request, response.status_code)
         response.headers.update(SECURITY_HEADERS)
         if request.url.path.startswith("/api/"):
             response.headers["Cache-Control"] = "no-store"   # credentials and tenant data
@@ -233,6 +237,29 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     if web_dir and Path(web_dir, "index.html").is_file():
         _serve_web(app, Path(web_dir).resolve())
     return app
+
+
+SECURITY_LOG = logging.getLogger("evalservice.security")
+logging.getLogger("evalservice").addHandler(logging.NullHandler())   # serve adds an output
+
+
+def refused(request, status):
+    """One JSON line per refused request (SR-4): who tried, never their secret. An API key
+    is named by its public id; a session only by the fact that there was one."""
+    header = request.headers.get("authorization", "")
+    key = re.match(r"(?i)bearer\s+evk_([0-9a-f]{12})_", header)
+    if key:
+        credential = f"key:{key.group(1)}"
+    elif header:
+        credential = "malformed authorization header"
+    elif any(name.endswith("evals_session") for name in request.cookies):
+        credential = "session cookie"
+    else:
+        credential = "none"
+    SECURITY_LOG.warning(json.dumps({
+        "event": "request.refused", "status": status, "method": request.method,
+        "path": request.url.path, "credential": credential,
+        "client": request.client.host if request.client else None}, sort_keys=True))
 
 
 # Route modules of later stages: register(app, auth, conn).

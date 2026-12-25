@@ -507,6 +507,20 @@ class Accounts(unittest.TestCase):
         wrong.headers["Authorization"] = "Bearer " + made["key"][:-1] + "x"
         self.assertEqual(wrong.get("/api/v1/evaluations").status_code, 401)
 
+    def test_sr4_a_refused_request_is_logged_without_its_secret(self):
+        client, made = self.team.key(self.admin, "viewer", "logged")
+        self.admin.delete(f"/api/v1/api-keys/{made['key_id']}")
+        with self.assertLogs("evalservice.security", "WARNING") as logged:
+            self.assertEqual(client.get("/api/v1/evaluations").status_code, 401)
+            self.assertEqual(self.team.client().get("/api/v1/me").status_code, 401)
+            viewer = self.team.member("sr4-viewer", "acme", "viewer")
+            self.assertEqual(viewer.get("/api/v1/audit").status_code, 403)
+        lines = [json.loads(r.getMessage()) for r in logged.records]
+        self.assertEqual([(l["status"], l["credential"]) for l in lines],
+                         [(401, f"key:{made['key_id']}"), (401, "none"), (403, "session cookie")])
+        self.assertEqual(lines[2]["path"], "/api/v1/audit")
+        self.assertNotIn(made["key"].split("_")[-1], "".join(logged.output))
+
     def test_pl2_t2_a_revoked_key_stops_on_the_next_request(self):
         client, made = self.team.key(self.admin, "author", "revoked")
         self.assertEqual(client.get("/api/v1/evaluations").status_code, 200)
@@ -770,6 +784,28 @@ class AuditLog(unittest.TestCase):
         self.assertEqual(deleted["audit_events"], 0, "audit rows are kept for 7 years")
         self.assertEqual(self.admin.get(f"/api/v1/evaluations/{eid}").status_code, 404)
 
+    def test_sr5_retention_sweeps_dead_sessions_and_sign_in_attempts(self):
+        from evalservice import db, retention
+        user = self.admin.user_id
+        self.team.owner(
+            "INSERT INTO sessions (token_sha256, user_id, csrf_token, created_at, last_seen) "
+            "VALUES ('sr5-old', %s, 'c', now() - interval '8 days', now()), "
+            "('sr5-idle', %s, 'c', now() - interval '1 day', now() - interval '9 hours'), "
+            "('sr5-live', %s, 'c', now() - interval '1 day', now())", (user, user, user))
+        self.team.owner(
+            "INSERT INTO oidc_logins (state_sha256, code_verifier, nonce, return_to, created_at) "
+            "VALUES ('sr5-stale', 'v', 'n', '/', now() - interval '11 minutes'), "
+            "('sr5-fresh', 'v', 'n', '/', now())")
+        with db.connect(self.team.database.url) as conn:
+            swept = retention.run(conn)
+        left = {r["token_sha256"] for r in self.team.owner(
+            "SELECT token_sha256 FROM sessions WHERE token_sha256 LIKE 'sr5-%%'")}
+        logins = {r["state_sha256"] for r in self.team.owner(
+            "SELECT state_sha256 FROM oidc_logins WHERE state_sha256 LIKE 'sr5-%%'")}
+        self.assertEqual((left, logins), ({"sr5-live"}, {"sr5-fresh"}))
+        self.assertGreaterEqual(swept["sessions"], 2)
+        self.assertEqual(self.admin.get("/api/v1/me").status_code, 200, "live sessions stay")
+
     def test_a_chain_trimmed_by_retention_still_verifies(self):
         from evalservice import audit, db
         self.team.owner("INSERT INTO tenants VALUES ('old', 'Old') ON CONFLICT DO NOTHING")
@@ -996,6 +1032,26 @@ class Tenants(unittest.TestCase):
         self.root.put("/api/v1/tenants/capped/limits", json={"evaluations_per_hour": None})
         self.assertLess(admin.post("/api/v1/evaluations",
                                    json={"cases": one_case()}).status_code, 300)
+
+    def test_sr3_a_default_limit_covers_tenants_without_their_own(self):
+        from evalservice import app as service
+        from fastapi.testclient import TestClient
+        self.team.owner("INSERT INTO tenants VALUES ('defaulted', 'Defaulted')")
+        admin = self.team.member("defaulted-admin", "defaulted", "admin")
+        capped = TestClient(service.create_app(
+            self.team.database.url, migrate_on_start=False, http=self.team.idp.http(),
+            settings=self.team.settings.with_(default_evaluations_per_hour=1)),
+            base_url=PUBLIC_URL)
+        self.addCleanup(capped.close)
+        capped.cookies = admin.cookies
+        capped.headers["X-CSRF-Token"] = admin.headers["X-CSRF-Token"]
+        post = lambda: capped.post("/api/v1/evaluations", json={"cases": one_case()})
+        self.assertLess(post().status_code, 300)
+        self.assertEqual(post().status_code, 429)
+        lifted = self.root.put("/api/v1/tenants/defaulted/limits",
+                               json={"evaluations_per_hour": None})
+        self.assertEqual(lifted.status_code, 200)
+        self.assertLess(post().status_code, 300, "a lifted limit beats the default")
 
     def test_granting_service_admin_is_an_owner_command(self):
         import psycopg

@@ -1,6 +1,6 @@
 # Milestone implementation plans
 
-**Status:** M0 and M1 are built. M2 is built up to its deployment (M2.7), which waits for the owner's approval. M3 to M6 are plans only. Each page says how one milestone would be built: in what order, in which files, with which tests, and how to prove it is done.
+**Status:** M0 and M1 are built. M2 is built, including the deployment stack (M2.7); running it on a real VM needs the owner's host and credentials. M3 to M6 are plans only. Each page says how one milestone would be built: in what order, in which files, with which tests, and how to prove it is done.
 
 The three platform documents divide the work:
 

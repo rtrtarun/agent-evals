@@ -102,12 +102,15 @@ def set_limits(conn, principal, tenant_id, evaluations_per_hour):
     return {"tenant_id": tenant_id, "evaluations_per_hour": evaluations_per_hour}
 
 
-def check_limits(conn, ctx, now=None):
+def check_limits(conn, ctx, now=None, default=None):
     """Raise LimitReached if ctx's tenant started its hourly quota of evaluations (PL1.R5).
-    Counted from the audit log, so repeats of the same cases count too."""
+    Counted from the audit log, so repeats of the same cases count too. A tenant without a
+    limit row gets default (EVALS_DEFAULT_EVALUATIONS_PER_HOUR, SR-3); a row whose limit is
+    null was lifted on purpose by a service admin."""
     found = scoped.row(conn, ctx, "SELECT evaluations_per_hour FROM tenant_limits "
                        "WHERE tenant_id = %s", (ctx.tenant_id,))
-    if not found or not found["evaluations_per_hour"]:
+    found = found or {"evaluations_per_hour": default}
+    if not found["evaluations_per_hour"]:
         return
     since = ((now or datetime.now(timezone.utc)) - timedelta(hours=1)).strftime(
         "%Y-%m-%dT%H:%M:%S.%fZ")

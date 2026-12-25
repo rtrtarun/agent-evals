@@ -1,6 +1,6 @@
 # M2.6 Security review
 
-**Status: done for the code; the VM part waits for M2.7.** The review itself, with every finding, is [docs/security-review-m2.md](../../security-review-m2.md). This note records what changed in the code because of it.
+**Status: done for the code.** SR-3, SR-4 and SR-5 were then dealt with in [M2.7](08-deploy.md); the re-run on a real VM is still to do. The review itself, with every finding, is [docs/security-review-m2.md](../../security-review-m2.md). This note records what changed in the code because of it.
 
 | | |
 |---|---|
@@ -63,13 +63,12 @@ This closes DNS rebinding against local mode, where a page on another site could
 
 Totals: 218 tests. Without the optional packages and a database, 84 skip: 75 of them are service tests, and 69 of those need Postgres. Vitest (33) and Playwright (22) are unchanged by this stage.
 
-## Open, with a plan
+## Left for M2.7
 
-These are SR-3, SR-4 and SR-5 in the review:
+These were SR-3, SR-4 and SR-5 in the review. [M2.7](08-deploy.md) added:
 
-- A default hourly limit and Caddy rate limits on `/api/v1/evaluations` and `/api/v1/auth/`.
-- A structured log line for each 401 and 403.
-- A `sessions` sweep in `retention`.
-- `pip-audit` in CI.
+- a default hourly limit;
+- a JSON log line for each 401 and 403;
+- a sweep of `sessions` and `oidc_logins` in `retention`.
 
-They belong to M2.7, the deployment, which waits for the owner's approval.
+Still open: rate limits at the proxy, and `pip-audit` in CI.

@@ -1,6 +1,6 @@
 # M2 Team: implementation plan
 
-**Status: M2.1 to M2.6 and the screens are built** on branch `feat/m2-team`; see [docs/implementation/m2/](../implementation/m2/README.md). M2.7, the deployment, waits for the owner's approval for data to leave the machine. What each feature must do is in [platform-spec.md section 6](../platform-spec.md#6-m2-team-accounts-tenants-review). This page says how to build it.
+**Status: M2.1 to M2.7 and the screens are built** on branch `feat/m2-team`; see [docs/implementation/m2/](../implementation/m2/README.md). The deployment, [deploy/vm](../../deploy/vm/README.md), runs on any Linux VM and was tried on the developer's machine. Deploying it to a real VM needs the owner's host and credentials; that is when data first leaves the machine. What each feature must do is in [platform-spec.md section 6](../platform-spec.md#6-m2-team-accounts-tenants-review). This page says how to build it.
 
 | | |
 |---|---|

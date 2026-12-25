@@ -1,0 +1,180 @@
+# Deploy on one VM (D5, M2.7)
+
+The service, Postgres, TLS, backups and retention on a single Linux VM, with Docker Compose. It is not tied to a provider: it runs the same on a VM at any cloud provider and on your own hardware. Backups go to any object store that rclone supports.
+
+**This sends evaluation data to the VM, and encrypted backups to the object store.** That needs the owner's approval (agents.md section 1).
+
+Tested on 2026-12-25 on this machine as a trial run, with Docker 28.3 and `EVALS_DOMAIN=localhost`; nothing left the machine. The trial covered:
+
+- the build;
+- start-up: migrations, then the service as `evals_service`;
+- TLS through Caddy's own CA, the security headers and HSTS;
+- 401 without sign-in, and the log line for it;
+- a host name the service does not serve never reaching it;
+- only Caddy publishing ports;
+- a read-only, non-root service container;
+- retention;
+- an encrypted backup, the restore check, a full restore drill, and the audit chain after it;
+- the off-site copy through rclone's local backend.
+
+**Not tested:** a public domain with Let's Encrypt, sign-in through a real identity provider, and real S3, GCS or Azure buckets. Those need your VM, your provider and your credentials.
+
+## What runs
+
+```mermaid
+flowchart LR
+    U["browsers, CI"] -->|"443 (80 redirects)"| C["caddy<br/>TLS, HSTS, 6 MB body cap"]
+    C --> S["service<br/>evals_service login<br/>read-only, non-root"]
+    S --> P[("postgres<br/>no published port")]
+    S -.->|"sign-in, GitHub"| X["internet"]
+    M["migrate (one-shot, owner)"] --> P
+    R["retention (daily, owner)"] --> P
+    B["backup (nightly)<br/>pg_dump | gpg AES256"] --> P
+    B --> V[("backups volume")]
+    O["offsite (hourly)<br/>rclone copy"] --> V
+    O -.-> OS["object storage<br/>S3, GCS, Azure, ..."]
+```
+
+| Container | Network | Secrets it gets |
+|---|---|---|
+| `postgres` | `db` (internal, no route out) | owner password |
+| `migrate` | `db` | owner URL, service password |
+| `service` | `db`, `web` | service URL, OIDC client, `EVALS_SECRET_KEY` |
+| `caddy` | `web`, ports 80 and 443 | none |
+| `backup` | `db` | owner password, backup passphrase |
+| `offsite` | `web` | object store credentials (`rclone.env`) |
+| `retention` | `db` | owner URL |
+| `tools` (on demand) | `db` | owner URL, `EVALS_SECRET_KEY` |
+
+## Choose a VM
+
+Any 64-bit Linux VM with Docker Engine 24 or newer and the Compose plugin will do.
+
+**Size.** 2 vCPU, 4 GB of memory and 40 GB of disk are enough for M2. Grading runs in the request until M4, so add CPUs before memory.
+
+| Where | VM | Firewall | Object storage for backups (`rclone.env`) |
+|---|---|---|---|
+| AWS | EC2 (for example `t3.medium`), Ubuntu 24.04 | Security group: 80 and 443 from anywhere, 22 from your admin addresses | S3 bucket; an IAM user or role allowed `s3:PutObject` on that bucket only |
+| Google Cloud | Compute Engine (`e2-medium`) | VPC firewall rules, as above | Cloud Storage bucket; a service account with Storage Object Creator on it |
+| Azure | Virtual Machine (`B2s`) | Network security group, as above | Blob Storage container; an account key, or a SAS limited to that container |
+| Others and on-premises | Any VM or server | Your firewall, as above | Any S3-compatible store (MinIO, Cloudflare R2, Backblaze B2, ...), or skip off-site copies |
+
+On every provider:
+
+- Point a DNS A (or AAAA) record for `EVALS_DOMAIN` at the VM before the first start, so Caddy can get its certificate.
+- Turn on the provider's disk encryption.
+- Keep SSH to admin addresses, with keys only.
+
+## First start
+
+On the VM, as root or a member of the `docker` group:
+
+```bash
+git clone https://github.com/rtrtarun/agent-evals.git && cd agent-evals/deploy/vm
+cp vm.env.example vm.env && cp rclone.env.example rclone.env
+chmod 600 vm.env rclone.env
+# Edit both files and replace every CHANGEME. Keep BACKUP_PASSPHRASE and
+# EVALS_SECRET_KEY in your password manager as well: they are not recoverable.
+docker compose --env-file vm.env up -d --build
+docker compose --env-file vm.env ps          # service healthy, migrate exited 0
+curl https://$EVALS_DOMAIN/api/v1/health     # {"status":"ok","auth":"oidc"}
+```
+
+**Identity provider (D4).**
+
+- Register a confidential OIDC client with redirect URI `https://EVALS_DOMAIN/api/v1/auth/callback`, scopes `openid email profile`, and the authorization code flow with PKCE.
+- Put its issuer, client id and secret in `vm.env`.
+
+**The first service admin.** Sign in once in the browser, then:
+
+```bash
+docker compose --env-file vm.env run --rm tools python -m evalservice grant-service-admin you@example.com
+```
+
+That person creates tenants and their first admins under Settings. Tenant admins then add members, keys and the GitHub App.
+
+## Day to day
+
+| Task | Command (from `deploy/vm`) |
+|---|---|
+| Status | `docker compose --env-file vm.env ps` |
+| Logs | `docker compose --env-file vm.env logs -f service caddy` |
+| Refused requests (SR-4) | `docker compose --env-file vm.env logs service \| grep request.refused` |
+| Stop, keeping all data | `docker compose --env-file vm.env down` |
+| Start | `docker compose --env-file vm.env up -d` |
+| Verify a tenant's audit chain | `docker compose --env-file vm.env run --rm tools python -m evalservice audit-verify --tenant TENANT` |
+| What retention would delete (it runs daily) | `docker compose --env-file vm.env run --rm tools python -m evalservice retention --dry-run` |
+
+**Upgrade.**
+
+```bash
+git pull
+docker compose --env-file vm.env exec backup bash /scripts/backup.sh now   # a backup first
+docker compose --env-file vm.env up -d --build
+```
+
+`migrate` applies new migrations before the service starts. A service built from new code refuses to start on an old schema (SR-1).
+
+**Never run `docker compose down -v`.** It deletes the database and the local backups.
+
+## Backups and restore
+
+- **Nightly** at `BACKUP_HOUR` (UTC), `backup` writes `evals-<time>.dump.gpg` (the database) and `roles-<time>.sql.gpg` (the roles, without passwords), each with a `.sha256`.
+- **Encryption:** gpg, AES256, under `BACKUP_PASSPHRASE`.
+- **Retention:** files older than `BACKUP_KEEP_DAYS` are removed from the VM.
+- **Off-site:** `offsite` copies new files to `BACKUP_REMOTE` every hour. Set a lifecycle rule on the bucket to match D6, keeping each backup at least as long as you need it.
+
+| Task | Command |
+|---|---|
+| Back up now | `docker compose --env-file vm.env exec backup bash /scripts/backup.sh now` |
+| List backups | `docker compose --env-file vm.env exec backup ls -l /backups` |
+| **Test a restore** (scratch database; the live one is untouched) | `docker compose --env-file vm.env exec backup bash /scripts/restore.sh check [STAMP]` |
+| Restore over the live database | see below |
+
+**Test the restore once before going live, and then monthly.** The plan's exit criterion asks for one tested restore.
+
+**Restoring over the live database.**
+
+```bash
+docker compose --env-file vm.env stop service retention caddy
+docker compose --env-file vm.env exec backup bash /scripts/restore.sh restore STAMP
+docker compose --env-file vm.env up -d      # migrate resets the evals_service login
+docker compose --env-file vm.env run --rm tools python -m evalservice audit-verify --tenant TENANT
+```
+
+**On a new VM**, for example after losing the old one:
+
+1. Do the first start with the same `vm.env` and `rclone.env`. The backup passphrase must be the one the backups were made with.
+2. Copy the backups from object storage into the `backups` volume:
+
+   ```bash
+   docker run --rm --env-file rclone.env -v agent-evals_backups:/backups --entrypoint sh \
+     rclone/rclone:1.71.2 -c 'rclone copy "$BACKUP_REMOTE" /backups'
+   ```
+
+3. Run the restore as above.
+
+## Keys and passwords
+
+| Secret | How to rotate |
+|---|---|
+| `EVALS_SECRET_KEY` (tenant secrets) | Set `EVALS_SECRET_KEY=NEW,OLD` and run `up -d`. Then run `tools python -m evalservice rotate-secret-key`, set `EVALS_SECRET_KEY=NEW`, and run `up -d` again |
+| `EVALS_SERVICE_PASSWORD` | Change it in `vm.env`, then `up -d`: `migrate` sets the new password before the service restarts |
+| `POSTGRES_PASSWORD` (owner) | Run `docker compose --env-file vm.env exec postgres psql -U evals -c "ALTER ROLE evals PASSWORD '...'"`, then change `vm.env` and run `up -d` |
+| OIDC client secret | Rotate at the provider, change `vm.env`, then `up -d` |
+| `BACKUP_PASSPHRASE` | Change `vm.env` and run `up -d`. **Keep the old passphrase** as long as backups made with it exist |
+| Object store credentials | Change `rclone.env`, then `up -d offsite` |
+
+API keys and sessions are managed in the app (S16, and sign-out).
+
+## Security notes
+
+These follow [docs/security-review-m2.md](../../docs/security-review-m2.md):
+
+- **The service never has the owner's password,** and it logs in as `evals_service` (SR-1). Only `migrate`, `retention`, `backup` and `tools` use the owner.
+- **The service answers only to `EVALS_DOMAIN`** (SR-2). A request for any other name does not reach it.
+- **Each tenant gets `EVALS_DEFAULT_EVALUATIONS_PER_HOUR`** unless a service admin sets its own limit (SR-3).
+- **Every 401 and 403 is one JSON log line,** with the key id or "session cookie", never a secret (SR-4).
+- **Old sessions and sign-in attempts are swept daily** by `retention` (SR-5).
+- **Caddy has no request rate limit.** The standard Caddy build lacks the plugin. If you need one, put the VM behind your provider's load balancer or WAF, or build Caddy with a rate-limit module.
+- **Containers:** the service image runs as uid 10001, with a read-only root file system, no Linux capabilities and `no-new-privileges`. `.dockerignore` is an allow-list, so env files and the private PDF never enter the image.

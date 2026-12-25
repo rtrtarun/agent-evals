@@ -117,8 +117,13 @@ def main(argv=None):
         print(f"error: local mode signs everyone in as admin; it serves 127.0.0.1 only, "
               f"not {args.host}. Set EVALS_OIDC_ISSUER for sign-in.", file=sys.stderr)
         return 2
+    import logging
     import uvicorn
     from .app import create_app
+    handler = logging.StreamHandler()   # refused requests, one JSON line each (SR-4)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logging.getLogger("evalservice").addHandler(handler)
+    logging.getLogger("evalservice").setLevel(logging.INFO)
     print(f"sign-in: {settings.auth}", file=sys.stderr)
     uvicorn.run(create_app(web_dir=args.web, settings=settings), host=args.host, port=args.port)
     return 0

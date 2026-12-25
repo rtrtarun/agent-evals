@@ -1,0 +1,161 @@
+# The service on one Linux VM (D5, M2.7): any cloud provider or your own hardware.
+#   cp vm.env.example vm.env && cp rclone.env.example rclone.env   # then replace CHANGEME
+#   docker compose --env-file vm.env up -d --build
+# See README.md for the runbook. Only Caddy publishes ports (80, 443). Postgres sits on an
+# internal network with no route out; each container gets only the secrets it needs.
+
+name: agent-evals
+
+x-service-image: &service-image
+  image: agent-evals-service:${EVALS_IMAGE_TAG:-local}
+
+x-hardened: &hardened
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-owner-url: &owner-url postgresql://${POSTGRES_USER:-evals}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in vm.env}@postgres:5432/${POSTGRES_DB:-evals}
+
+services:
+  postgres:
+    image: postgres:17.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-evals}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in vm.env}
+      POSTGRES_DB: ${POSTGRES_DB:-evals}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # One-shot, as the owner: apply migrations, then (re)set the evals_service login (SR-1).
+  migrate:
+    <<: [*service-image, *hardened]
+    build:
+      context: ../..
+      dockerfile: deploy/vm/Dockerfile
+    command: ["sh", "-c", "python -m evalservice migrate && python -m evalservice service-login"]
+    healthcheck: {disable: true}   # the image's check is for the web service
+    environment:
+      EVALS_DATABASE_URL: *owner-url
+      EVALS_SERVICE_PASSWORD: ${EVALS_SERVICE_PASSWORD:?set EVALS_SERVICE_PASSWORD in vm.env}
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [db]
+    restart: "no"
+
+  # The API and the UI, as evals_service: no owner rights, no migrations.
+  service:
+    <<: [*service-image, *hardened]
+    restart: unless-stopped
+    environment:
+      EVALS_DATABASE_URL: postgresql://evals_service:${EVALS_SERVICE_PASSWORD}@postgres:5432/${POSTGRES_DB:-evals}
+      EVALS_AUTH: oidc
+      EVALS_PUBLIC_URL: https://${EVALS_DOMAIN:?set EVALS_DOMAIN in vm.env}
+      EVALS_OIDC_ISSUER: ${EVALS_OIDC_ISSUER:?set EVALS_OIDC_ISSUER in vm.env}
+      EVALS_OIDC_CLIENT_ID: ${EVALS_OIDC_CLIENT_ID:?set EVALS_OIDC_CLIENT_ID in vm.env}
+      EVALS_OIDC_CLIENT_SECRET: ${EVALS_OIDC_CLIENT_SECRET:?set EVALS_OIDC_CLIENT_SECRET in vm.env}
+      EVALS_SECRET_KEY: ${EVALS_SECRET_KEY:?set EVALS_SECRET_KEY in vm.env}
+      EVALS_DEFAULT_EVALUATIONS_PER_HOUR: ${EVALS_DEFAULT_EVALUATIONS_PER_HOUR:-60}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [db, web]
+
+  # TLS: Let's Encrypt for a public name, its own CA for localhost (a trial run).
+  caddy:
+    image: caddy:2.10.2
+    restart: unless-stopped
+    ports:
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
+    environment:
+      EVALS_DOMAIN: ${EVALS_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in vm.env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      service: {condition: service_healthy}
+    networks: [web]
+
+  # A nightly encrypted dump into the backups volume (pg_dump | gpg AES256).
+  backup:
+    image: postgres:17.6
+    restart: unless-stopped
+    entrypoint: ["bash", "/scripts/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:-evals}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB:-evals}
+      BACKUP_PASSPHRASE: ${BACKUP_PASSPHRASE:?set BACKUP_PASSPHRASE in vm.env}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+      BACKUP_HOUR: ${BACKUP_HOUR:-02}
+    volumes:
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ./restore.sh:/scripts/restore.sh:ro
+      - backups:/backups
+    depends_on:
+      postgres: {condition: service_healthy}
+    networks: [db]
+
+  # Copies the encrypted dumps to object storage, hourly. Any rclone backend: S3 and
+  # S3-compatible stores, Google Cloud Storage, Azure Blob, ... (rclone.env).
+  offsite:
+    image: rclone/rclone:1.71.2
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        while true; do
+          if [ -n "$${BACKUP_REMOTE:-}" ]; then
+            rclone copy /backups "$${BACKUP_REMOTE}" --include '*.gpg' --include '*.gpg.sha256'
+              --no-update-modtime || echo "offsite copy failed; will retry";
+          fi;
+          sleep 3600;
+        done
+    env_file: [rclone.env]
+    volumes:
+      - backups:/backups:ro
+    networks: [web]
+
+  # D6 retention and the SR-5 sweep, daily, as the owner (it works as evals_retention).
+  retention:
+    <<: [*service-image, *hardened]
+    restart: unless-stopped
+    command: ["sh", "-c", "while true; do python -m evalservice retention; sleep 86400; done"]
+    healthcheck: {disable: true}
+    environment:
+      EVALS_DATABASE_URL: *owner-url
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    networks: [db]
+
+  # Operator commands, as the owner. Not started by `up`:
+  #   docker compose --env-file vm.env run --rm tools python -m evalservice grant-service-admin you@example.com
+  tools:
+    <<: [*service-image, *hardened]
+    profiles: [tools]
+    healthcheck: {disable: true}
+    environment:
+      EVALS_DATABASE_URL: *owner-url
+      EVALS_SECRET_KEY: ${EVALS_SECRET_KEY}
+    networks: [db]
+
+networks:
+  db:
+    internal: true    # Postgres, the jobs and the service; no route out
+  web:                # Caddy, the service and offsite: outbound for TLS, sign-in, GitHub, storage
+
+volumes:
+  pgdata:
+  backups:
+  caddy_data:
+  caddy_config:
