@@ -1,9 +1,10 @@
-"""Command line: python -m evalsuite {run,compare,serve}"""
+"""Command line: python -m evalsuite {run,compare,dataset,serve}"""
 import argparse
+import json
 import sys
 from pathlib import Path
 
-from . import api, compare, manifest, report
+from . import api, compare, datasets, manifest, report
 from .judge import JudgeError
 from .langfuse_export import ExportError
 from .models import load_cases
@@ -33,6 +34,13 @@ def _parser():
     cmp.add_argument("new")
     cmp.add_argument("--fail-on-regression", action="store_true",
                      help="exit 1 if any case regressed (for CI)")
+    data = commands.add_parser("dataset", help="dataset version id, or the cases changed between two")
+    actions = data.add_subparsers(dest="action", required=True)
+    ver = actions.add_parser("version", help="print the dataset version id and split counts")
+    ver.add_argument("--cases", default="cases", help="a folder, or REV:FOLDER at a git revision")
+    dif = actions.add_parser("diff", help="cases added, removed or changed")
+    dif.add_argument("old", help="a folder, or REV:FOLDER, for example main:cases")
+    dif.add_argument("new", help="a folder, or REV:FOLDER")
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -44,6 +52,17 @@ def main(argv=None):
     if args.command == "serve":
         from .server import serve
         serve(args.host, args.port)
+        return 0
+    if args.command == "dataset":
+        try:
+            if args.action == "version":
+                out = datasets.version(datasets.load_at(args.cases))
+            else:
+                out = datasets.diff(datasets.load_at(args.old), datasets.load_at(args.new))
+        except ValueError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps(out, indent=2))
         return 0
     try:
         cases = load_cases(args.cases)

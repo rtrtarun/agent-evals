@@ -40,6 +40,12 @@ Choose one per case with the `trials` field:
 
 Use `false` to show that the checks tell good, bad and borderline answers apart. Use `true` for recorded model output that you want to compare across versions. Mixing the two in one case makes C9 compare a deliberately bad answer with good ones, which says nothing about the model.
 
+## Holdout cases
+
+Add `"split": "holdout"` to keep a case out of prompt tuning and synthetic examples (PL12). It is graded like any other case, and reports and comparisons then show a table per split. Leave the field out for `dev`, the default.
+
+`python -m evalsuite dataset version` prints the dataset version id, a hash of the parsed cases, with the count per split. `python -m evalsuite dataset diff main:cases cases` lists the cases added, removed or changed since a git revision. If you change a sample case on purpose, update `tests/fixtures/sample_dataset_version.txt` with the new version id.
+
 ## Add a check
 
 Create a module in `evalsuite/checks/` with a `BaseCheck` subclass marked `@register_check`. The package imports every module, so existing checks stay untouched.

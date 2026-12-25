@@ -5,8 +5,8 @@ The plan is [milestones/m1-insight.md](../../milestones/m1-insight.md). These no
 | Stage | Note | Status |
 |---|---|---|
 | M1.1 Run manifest (PL4) | [01-run-manifest.md](01-run-manifest.md) | Built |
-| M1.3 Dataset versions and splits (PL12) | 02-dataset-splits.md | Next |
-| M1.4 Regression bisect (PL13) | 03-bisect.md | Planned |
+| M1.3 Dataset versions and splits (PL12) | [02-dataset-splits.md](02-dataset-splits.md) | Built |
+| M1.4 Regression bisect (PL13) | 03-bisect.md | Next |
 | M1.5 Trajectory expectations (PL26) | 04-trajectory-check.md | Planned |
 | M1.6 Pull-request comments (PL24) | 05-pr-comments.md | Planned |
 | M1.7 pytest plugin (PL25) | 06-pytest-plugin.md | Planned |

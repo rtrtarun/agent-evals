@@ -39,6 +39,24 @@ def summarize(groups):
     }
 
 
+def split_of(group):
+    return group.get("split", "dev")
+
+
+def by_split(groups):
+    """PL12.R3: verdicts per split. None unless some case is outside dev, so the
+    reports of a dev-only case set keep exactly their earlier shape."""
+    names = sorted({split_of(g) for g in groups})
+    if names == ["dev"]:
+        return None
+    result = {}
+    for name in names:
+        mine = [g for g in groups if split_of(g) == name]
+        result[name] = {"summary": summarize(mine), "reliability": reliability(mine),
+                        "label_mismatches": len(label_mismatches(mine))}
+    return result
+
+
 def reliability(groups):
     """pass@k and pass^k per version, as observed in the recorded trials."""
     table_rows = {}
@@ -137,6 +155,14 @@ def markdown(groups):
     lines += [""] + table(("Dimension", "Check pass rate", "Mean score", "Applicable checks"),
                           [(k, percent(d["pass_rate"]), percent(d["mean_score"]), d["applicable"])
                            for k, d in summary["dimensions"].items()])
+    splits = by_split(groups)
+    if splits:
+        lines += ["", "## By split", "",
+                  "Holdout cases are kept out of prompt tuning and synthetic examples (PL12).", ""]
+        lines += table(("Split", "Cases", "Runs", "PASS", "BORDERLINE", "FAIL", "Label mismatches"),
+                       [(name, s["summary"]["cases"], s["summary"]["runs"],
+                         *(s["summary"]["verdicts"][v] for v in VERDICTS), s["label_mismatches"])
+                        for name, s in splits.items()])
     lines += ["", "## Labelled examples", "",
               "Independent responses with a human label. Each verdict should match its label.", ""]
     lines += table(("Case", "Run", "Label", "Verdict", "Match"),
@@ -186,6 +212,9 @@ def data(groups):
               "human_review_queue": review_queue(groups), "groups": groups}
     if judge_summary.judged(groups):
         result["judge_calibration"] = judge_summary.calibration(groups)
+    splits = by_split(groups)
+    if splits:
+        result["by_split"] = splits
     return result
 
 

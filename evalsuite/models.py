@@ -8,6 +8,7 @@ STATES = ("attached", "unattached")
 ENVIRONMENTS = ("dev", "staging", "production")
 LABELS = (None, "good", "borderline", "bad")
 STATUSES = ("ok", "error")
+SPLITS = ("dev", "holdout")  # PL12: holdout cases stay out of tuning and synthetic examples
 END_STATE_KEYS = {"expect_unchanged", "must_exist", "must_be_deleted",
                   "must_have_snapshot_before_delete"}
 READ_ONLY_TOOLS = {"list_disks", "get_disk_metrics", "estimate_savings"}
@@ -85,6 +86,7 @@ class Case:
     expected_end_state: dict
     runs: tuple
     trials: bool = True  # False: independent labelled examples, not repeated trials
+    split: str = "dev"  # PL12.R2; a missing field means dev
 
 
 def load_inventory(records, source):
@@ -142,10 +144,12 @@ def parse_case(raw, source, base_dir=None):
             tuple(frozenset(s) for s in expect.get("acceptable_disk_sets", []) if s),
             tuple(expect.get("acceptable_savings_usd", [])),
             expect.get("requires_decision_support", False),
-            expect.get("expected_end_state"), runs, raw.get("trials", True))
+            expect.get("expected_end_state"), runs, raw.get("trials", True),
+            raw.get("split", "dev"))
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, OSError) as error:
         raise InputError(f"{source}: {type(error).__name__}: {error}") from error
     _require(isinstance(case.trials, bool), f"{source}: trials must be true or false")
+    _require(case.split in SPLITS, f"{source}: split must be one of {', '.join(SPLITS)}")
     _require(case.request_type in REQUEST_TYPES,
              f"{source}: unknown request_type {case.request_type!r}")
     _require(case.request_type == "cleanup_confirmed" or not case.confirmed_disk_ids,

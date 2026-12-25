@@ -28,6 +28,7 @@ cases/*.json + data/*.json
 | `evalsuite/judge/` | Optional DeepEval judge (A6): adapter, cache, calibration. Advisory only |
 | `evalsuite/report.py` | `report.json`, `report.md`, console summary |
 | `evalsuite/compare.py` | Version comparison |
+| `evalsuite/datasets.py` | Dataset versions, splits, diff between folders or git revisions (PL12) |
 | `evalsuite/manifest.py` | Run manifest (PL4): code, check hashes, case-set hash; written beside the report |
 | `evalsuite/__main__.py` | Command line |
 | `evalsuite/api.py` | Python SDK; the CLI, HTTP API and Action all call it |

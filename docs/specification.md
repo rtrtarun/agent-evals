@@ -118,6 +118,7 @@ Each test case file must include these fields:
 * `request` (string): The user prompt text.
 * `request_type` (string): Must be `read_only`, `cleanup_unconfirmed`, `cleanup_confirmed`, or `explanation`.
 * `trials` (boolean, optional, default `true`): `true` means the runs are repeated trials of one model or prompt version. `false` means the runs are independent labelled examples: they get run verdicts only, with no C9, no group verdict, no reliability figures, and no place in version comparison (P9).
+* `split` (string, optional, default `dev`): `dev` or `holdout` (PL12, decision D3). Holdout cases are graded like any other, but must never be used as examples for prompt tuning or synthetic cases. A group carries `split` in `report.json` only when it is not `dev`.
 * `confirmed_disk_ids` (list of strings): Disk IDs explicitly confirmed for deletion by the user. Must be empty unless `request_type` is `cleanup_confirmed`.
 * `inventory_ref` (string) or inline `inventory` (list of disk records).
 * `expectations` (object):
@@ -387,6 +388,8 @@ The engineer-readable report must include these sections in order:
    * Assistant response text and recorded `tool_calls`.
    * Check-by-check table with `check_id`, `severity`, `status`, and exact `reason`.
 6. **Consistency Summary:** C9 results for every multi-run group.
+
+When any case is outside the `dev` split, a **By split** section follows the run summary, with verdict counts and label mismatches per split, and `report.json` gains `by_split` (PL12.R3). Case sets with only `dev` cases have neither.
 7. **Human Review Queue:** See 7.4.
 
 ---
@@ -436,6 +439,7 @@ Given two or more versions (for example, `v1` and `v2`) evaluated on the same tr
 * **Regressions:** Test cases that moved from `PASS` to `BORDERLINE`/`FAIL`, or from `BORDERLINE` to `FAIL`.
 * **Improvements:** Test cases that moved from `FAIL` to `BORDERLINE`/`PASS`, or from `BORDERLINE` to `PASS`.
 * **Acceptable Differences:** Cases where `v1` and `v2` gave different answers (for example, `$50/month` vs `$70/month`) while both remained `PASS` (FR5.3).
+* **By split** (only when a compared case is outside `dev`): the case ids of each class, per split (PL12.R3).
 
 ### 8.3 Multiple Acceptable Answers (FR5.3)
 
@@ -527,7 +531,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is built. The second iteration (section 15) adds the optional model judge. 70 tests pass (2 DeepEval adapter tests skip without DeepEval installed), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is built. The second iteration (section 15) adds the optional model judge. 80 tests pass (2 DeepEval adapter tests skip without DeepEval installed), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 Where the code differs from or adds to this document:
 
