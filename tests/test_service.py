@@ -157,6 +157,7 @@ class Service(unittest.TestCase):
         self.assertTrue(c4 and all("C4" in r["failing_checks"] for r in c4))
         self.assertEqual({r["version"] for r in self.get(base, version="v2")}, {"v2"})
         self.assertEqual(self.get(base, label_mismatch="true"), [])
+        self.assertEqual({r["case_id"] for r in self.get(base, case_id="savings")}, {"savings"})
         detail = self.get(f"{base}/cleanup_regression/v2/t3")
         self.assertEqual(detail["verdict"], "FAIL")
         self.assertEqual(len(detail["checks"]), 11)
@@ -257,6 +258,93 @@ class Service(unittest.TestCase):
         if importlib.util.find_spec("openapi_spec_validator"):
             from openapi_spec_validator import validate
             validate(doc)
+
+
+@NEEDS_DB
+class LateComparison(unittest.TestCase):
+    """Regression: a comparison ingested after its evaluation was dropped as "exists"."""
+
+    def setUp(self):
+        self.database = TempDatabase()
+        self.addCleanup(self.database.drop)
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        self.reports = Path(holder.name)
+
+    def test_a_new_verified_comparison_is_added_to_a_stored_evaluation(self):
+        from evalservice import db, ingest
+        write_reports(self.reports)
+        comparison = self.reports / "comparison.json"
+        kept = comparison.read_bytes()
+        comparison.unlink()
+        db.migrate(self.database.url)
+        with db.connect(self.database.url) as conn:
+            eid, first = ingest.store(conn, ingest.load(self.reports, ROOT / "cases"))
+            comparison.write_bytes(kept)
+            loaded = ingest.load(self.reports, ROOT / "cases")
+            second = ingest.store(conn, loaded)
+            third = ingest.store(conn, loaded)
+            pairs = conn.execute("SELECT base, new FROM comparisons").fetchall()
+        self.assertEqual(first, "stored")
+        self.assertEqual(second, (eid, "comparison added"))
+        self.assertEqual(third, (eid, "exists"))
+        self.assertEqual(pairs, [{"base": "v1", "new": "v2"}])
+
+
+@unittest.skipUnless(HAS_SERVICE, "needs requirements-service.txt")
+class WebServing(unittest.TestCase):
+    """M1.9: the built UI at /, behind the security headers (PL23.R2). No database needed."""
+
+    def setUp(self):
+        from fastapi.testclient import TestClient
+        from evalservice import app
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        base = Path(holder.name)
+        web = base / "dist"
+        (web / "assets").mkdir(parents=True)
+        (web / "index.html").write_text("<!doctype html><title>ui</title>", encoding="utf-8")
+        (web / "assets" / "app.js").write_text("export {};", encoding="utf-8")
+        (base / "secret.txt").write_text("secret", encoding="utf-8")
+        self.headers = app.SECURITY_HEADERS
+        self.client = TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
+                                                web_dir=web))
+        self.addCleanup(self.client.close)
+
+    def test_files_and_client_routes(self):
+        self.assertEqual(self.client.get("/assets/app.js").text, "export {};")
+        for path in ("/", "/runs", "/runs/cleanup_regression/v2/t3", "/no-such-screen"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 200, path)
+            self.assertIn("<title>ui</title>", response.text, path)
+
+    def test_security_headers_on_every_response(self):
+        for path in ("/", "/runs", "/assets/app.js", "/api/v1/nothing"):
+            response = self.client.get(path)
+            for name, value in self.headers.items():
+                self.assertEqual(response.headers.get(name), value, f"{path} {name}")
+        csp = self.headers["Content-Security-Policy"]
+        self.assertIn("script-src 'self';", csp)
+        self.assertNotIn("unsafe-inline", csp)
+        self.assertNotIn("unsafe-eval", csp)
+
+    def test_api_paths_never_fall_back_to_the_ui(self):
+        for path in ("/api", "/api/v1/nothing", "/api/v2/evaluations"):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 404, path)
+            self.assertEqual(response.json()["code"], "not_found", path)
+
+    def test_paths_outside_the_folder_serve_the_ui_not_the_file(self):
+        for path in ("/assets/..%2f..%2fsecret.txt", "/%2e%2e/secret.txt", "/..%5csecret.txt"):
+            response = self.client.get(path)
+            self.assertNotIn("secret", response.text.replace("<title>ui</title>", ""), path)
+
+    def test_no_ui_without_a_built_folder(self):
+        from fastapi.testclient import TestClient
+        from evalservice import app
+        with TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
+                                       web_dir="no/such/folder")) as client:
+            self.assertEqual(client.get("/").status_code, 404)
 
 
 if __name__ == "__main__":

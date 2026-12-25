@@ -91,9 +91,10 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None):
     def list_runs(eid: str, version: Optional[str] = None,
                   verdict: Optional[schemas.Verdict] = None, check: Optional[str] = None,
                   split: Optional[str] = None, label_mismatch: Optional[bool] = None,
-                  c=Depends(conn)):
+                  case_id: Optional[str] = None, c=Depends(conn)):
         evaluation_or_404(c, eid)
-        return store.runs(c, TENANT, eid, version, verdict, check, split, label_mismatch)
+        return store.runs(c, TENANT, eid, version, verdict, check, split, label_mismatch,
+                          case_id)
 
     @app.get("/api/v1/evaluations/{eid}/runs/{case_id}/{version}/{run_id}",
              response_model=schemas.RunDetail)
@@ -157,7 +158,38 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None):
     def features():
         return json.loads(FEATURES.read_text(encoding="utf-8"))["features"]
 
-    if web_dir and Path(web_dir, "index.html").exists():
-        from fastapi.staticfiles import StaticFiles
-        app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    if web_dir and Path(web_dir, "index.html").is_file():
+        _serve_web(app, Path(web_dir).resolve())
     return app
+
+
+# Scripts, styles, images and API calls from this origin only; no inline script, no
+# framing, no plugins. Recorded responses are untrusted text (PL23.R2).
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; "
+                               "img-src 'self' data:; connect-src 'self'; object-src 'none'; "
+                               "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
+
+
+def _serve_web(app, root):
+    """The built UI at /: a file if it exists under root, else index.html, so client routes
+    such as /runs load the app. /api/... never falls through to it."""
+    from fastapi.responses import FileResponse
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def web(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, f"no route /{path}")
+        target = (root / path).resolve()
+        if path and target.is_relative_to(root) and target.is_file():
+            return FileResponse(target)
+        return FileResponse(root / "index.html")

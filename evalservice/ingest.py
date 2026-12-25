@@ -82,9 +82,15 @@ def _rows(eid, report):
 
 
 def store(conn, loaded, dataset_id="cases"):
-    """Insert one evaluation in one transaction. Returns (evaluation id, "stored" or "exists")."""
+    """Insert one evaluation in one transaction.
+
+    Returns (evaluation id, outcome): "stored"; "exists" when the same report is already
+    there; "comparison added" when it is there but this folder brings a new, verified
+    comparison (an insert, so stored results stay insert-only).
+    """
     report, manifest, dataset = loaded["report"], loaded["manifest"], loaded["dataset"]
     eid, digest = evaluation_id(manifest), _sha(report)
+    comparison = loaded["comparison"]
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"{TENANT}/{eid}",))
         found = conn.execute("SELECT report_sha256 FROM evaluations WHERE tenant_id = %s AND "
@@ -93,6 +99,8 @@ def store(conn, loaded, dataset_id="cases"):
             if found["report_sha256"] != digest:
                 raise IngestError(f"evaluation {eid} is already stored with a different report; "
                                   "the same manifest gave different results")
+            if comparison and _insert_comparison(conn, eid, comparison):
+                return eid, "comparison added"
             return eid, "exists"
         conn.execute("INSERT INTO datasets (tenant_id, dataset_id) VALUES (%s, %s) "
                      "ON CONFLICT DO NOTHING", (TENANT, dataset_id))
@@ -119,9 +127,15 @@ def store(conn, loaded, dataset_id="cases"):
             cur.executemany("INSERT INTO check_results VALUES "
                             "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", checks)
             cur.executemany("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s)", judges)
-        if loaded["comparison"]:
-            comparison = loaded["comparison"]
-            conn.execute("INSERT INTO comparisons VALUES (%s, %s, %s, %s, %s)",
-                         (TENANT, eid, comparison["base"], comparison["new"],
-                          _canonical(comparison)))
+        if comparison:
+            _insert_comparison(conn, eid, comparison)
     return eid, "stored"
+
+
+def _insert_comparison(conn, eid, comparison):
+    """Insert a comparison unless one for the same pair is stored. True if inserted."""
+    cursor = conn.execute("INSERT INTO comparisons VALUES (%s, %s, %s, %s, %s) "
+                          "ON CONFLICT DO NOTHING",
+                          (TENANT, eid, comparison["base"], comparison["new"],
+                           _canonical(comparison)))
+    return cursor.rowcount == 1

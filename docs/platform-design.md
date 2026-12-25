@@ -447,7 +447,18 @@ Phase 1 surfaces and the Langfuse export, approved by the owner on 2026-12-24. A
 | GitHub runner | `action.yml`, `evalsuite/ci.py`, `.github/workflows/evals.yml` | Ran on GitHub: tests on Python 3.10 and 3.13, determinism, current reports, and the action. The action's `report.json` and `comparison.json` are byte-identical to the committed ones. actionlint reports nothing. Loaded by commit reference from another workflow, as an outside repository would, it gave the same counts and a byte-identical `report.json`, and `fail-on-regression` failed the step. | The judge and fork paths |
 | Langfuse export | `evalsuite/langfuse_export.py`, `--langfuse`, `deploy/langfuse/`, `requirements-langfuse.txt` | Exported to Langfuse 4.105.0 in Docker. Every count matches the report, and a second export adds nothing ([section 4.2](#42-data-mapping-our-results-into-langfuse-built)). | The `J1 judge` score live; a remote Langfuse server |
 
-Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), workflow versioning, packaging and the Marketplace listing.
+M1 Insight, built on 2026-12-25 and waiting for the owner's sign-off. Each stage's design, tests and limits are in [implementation/m1](implementation/m1/README.md).
+
+| Part | Files | Verified | Not verified |
+|---|---|---|---|
+| Run manifest, dataset splits, bisect, C12 (PL4, PL12, PL13, PL26) | `evalsuite/manifest.py`, `datasets.py`, `bisect.py`, `checks/c12_*.py` | Unit tests; the same manifest gives a byte-identical report | |
+| Pull-request comments (PL24) | `evalsuite/pr_comment.py`, `ci.py`, `action.yml` | Two pushes to PR #4 left one comment, updated | Fork path live |
+| pytest plugin (PL25) | `evalsuite/pytest_plugin.py` | 65 items over the samples in CI | |
+| OpenAPI and MCP (PL27) | `evalsuite/openapi.py`, `mcp.py`; the service's generated file | Both OpenAPI files validate; MCP over stdio in tests | A desktop MCP client |
+| Service and Postgres (D2, D17) | `evalservice/`, `deploy/local/` | 21 tests against Postgres 17.6 locally and in CI; insert-only role | Load; any exposure beyond localhost |
+| React UI (PL23) | `web/` | 20 unit tests; 16 Playwright tests against the service, including exit criterion 1, hostile markup and axe WCAG 2.2 AA on every screen | Manual screen-reader walk-through; browsers other than Chromium |
+
+Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), packaging and the Marketplace listing.
 
 ---
 

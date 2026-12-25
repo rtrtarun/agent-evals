@@ -20,11 +20,19 @@ def _parser():
     srv.add_argument("--host", default="127.0.0.1")
     srv.add_argument("--port", type=int, default=8001)
     srv.add_argument("--web", default="web/dist", help="built UI folder, served at /")
+    commands.add_parser("openapi", help="print /api/v1/openapi.json (no database needed)")
     return parser
 
 
 def main(argv=None):
     args = _parser().parse_args(argv)
+    if args.command == "openapi":
+        import json
+        from .app import create_app
+        doc = create_app("postgresql://unused", migrate_on_start=False).openapi()
+        sys.stdout.flush()
+        sys.stdout.buffer.write((json.dumps(doc, indent=2) + "\n").encode("utf-8"))
+        return 0
     try:
         if args.command == "migrate":
             done = db.migrate()
@@ -37,7 +45,9 @@ def main(argv=None):
                 print(f"warning: {note}", file=sys.stderr)
             with db.connect() as conn:
                 eid, outcome = ingest.store(conn, loaded, args.dataset)
-            print(f"evaluation {eid}: {'stored' if outcome == 'stored' else 'already stored'}")
+            message = {"stored": "stored", "exists": "already stored",
+                       "comparison added": "already stored; comparison added"}[outcome]
+            print(f"evaluation {eid}: {message}")
             return 0
     except (db.MigrationError, ingest.IngestError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)

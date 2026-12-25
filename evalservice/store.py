@@ -42,10 +42,10 @@ def evaluation(conn, tenant, eid):
 
 
 def runs(conn, tenant, eid, version=None, verdict=None, check=None, split=None,
-         label_mismatch=None):
+         label_mismatch=None, case_id=None):
     where, params = ["r.tenant_id = %s", "r.evaluation_id = %s"], [tenant, eid]
     for column, value in (("version", version), ("verdict", verdict), ("split", split),
-                          ("label_mismatch", label_mismatch)):
+                          ("label_mismatch", label_mismatch), ("case_id", case_id)):
         if value is not None:
             where.append(f"r.{column} = %s")
             params.append(value)

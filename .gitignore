@@ -12,3 +12,7 @@ deploy/langfuse/langfuse.env
 deploy/local/postgres.env
 deploy/langfuse/docker-compose.yml
 reports/manifest.json
+web/node_modules/
+web/dist/
+web/playwright-report/
+web/test-results/

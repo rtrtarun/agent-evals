@@ -138,7 +138,7 @@ The full suite passed: 131 tests; 8 skip without the optional packages, and 2 in
 
 ## Differences from the plan, and limits
 
-- **The service's OpenAPI and the TypeScript types are not here.** They depend on M1.2 and M1.9 and will be done there.
+- **The service's OpenAPI and the TypeScript types are not here.** They came with M1.2 and M1.9: see [08-service-store.md](08-service-store.md) and [09-react-ui.md](09-react-ui.md).
 - **`openapi-spec-validator` is not pinned or installed in CI.** The structural test and the schema-fit tests always run. The third-party check runs where the package is present. Adding it to CI would be a new dev dependency, which is the owner's call.
 - **Tested against the protocol as written, not a live MCP client.** The subprocess test plays the client. Trying it from a real assistant (Claude Code, an IDE) is a manual step for the M1 sign-off.
 - **No `resources` or `prompts`,** only tools. The report is returned by the tools rather than exposed as a resource; PL27 asks only for tools.

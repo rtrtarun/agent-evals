@@ -62,7 +62,7 @@ The role `evals_app` (no login) gets `SELECT` and `INSERT` on the data tables, a
 4. Recompute the comparison from the report with `api.compare_results`. Store `comparison.json` only if it matches; a stale one is skipped with a warning.
 5. **Evaluation id:** the first 12 hex characters of the sha256 of the canonical manifest. The manifest includes the version filter, code, check hashes and case-set hash.
 6. In one transaction, under an advisory lock on the id:
-   - Same id and same report sha256: `exists`, and nothing is written.
+   - Same id and same report sha256: `exists`, and nothing is written. If the folder brings a verified comparison for a pair not yet stored, that comparison is inserted and the outcome is `comparison added` (fixed in M1.9; see [09-react-ui.md](09-react-ui.md)).
    - Same id but a different report: refused as a conflict. The same inputs should never give different results.
    - Otherwise, insert the dataset, dataset version, evaluation, manifest, runs, checks, judge results and comparison.
 
@@ -76,7 +76,7 @@ All routes are under `/api/v1`, `GET` only, scoped to tenant `local`:
 | `/evaluations` | Newest first: id, dataset version, code sha, dirty, versions, counts | S1 |
 | `/evaluations/{id}` | Summary, reliability, review queue, label mismatches, by split, stored comparisons, manifest | S1 |
 | `/evaluations/{id}/manifest` | The manifest | S3, S4 |
-| `/evaluations/{id}/runs?version=&verdict=&check=&split=&label_mismatch=` | Run rows with failing checks; `check` means the check failed or was partial | S2 |
+| `/evaluations/{id}/runs?version=&verdict=&check=&split=&case_id=&label_mismatch=` | Run rows with failing checks; `check` means the check failed or was partial | S2 |
 | `/evaluations/{id}/runs/{case}/{version}/{run}` | Request, response, tool calls, state changes, every check, judge, manifest | S3 |
 | `/evaluations/{id}/checks` | Per check: totals by status and failure rate | S5 |
 | `/evaluations/{id}/compare?base=&new=&against=&allow_check_change=` | The comparison, plus `changed_checks` | S4 |
@@ -89,7 +89,7 @@ All routes are under `/api/v1`, `GET` only, scoped to tenant `local`:
 
 **Errors.** One shape, `{"error", "code"}`, with codes `not_found` (404), `invalid` (400 for a bad query; 405 for a write method), `conflict` (409) and `unavailable` (503, database down). Another tenant's row is a plain 404.
 
-**Static UI.** If `web/dist/index.html` exists, it is served at `/` (M1.9). The Swagger and ReDoc pages are turned off, because they load scripts from a CDN.
+**Static UI.** If `web/dist/index.html` exists, it is served at `/`, and every response carries a strict Content-Security-Policy ([09-react-ui.md](09-react-ui.md)). The Swagger and ReDoc pages are turned off, because they load scripts from a CDN.
 
 ### Running it
 
