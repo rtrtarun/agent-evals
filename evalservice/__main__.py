@@ -1,4 +1,4 @@
-"""Command line: python -m evalservice {migrate,ingest,serve,openapi}
+"""Command line: python -m evalservice {migrate,ingest,serve,openapi,audit-verify,retention}
 
 Needs requirements-service.txt and EVALS_DATABASE_URL (see deploy/local). These commands
 run on the database host as its owner; they are the operator's tools, not an HTTP route.
@@ -6,7 +6,7 @@ run on the database host as its owner; they are the operator's tools, not an HTT
 import argparse
 import sys
 
-from . import config, db, ingest, scoped
+from . import audit, config, db, ingest, retention, scoped
 from .auth.guard import LOOPBACK
 
 
@@ -26,6 +26,10 @@ def _parser():
     srv.add_argument("--auth", choices=("oidc", "local"),
                      help="sign-in (default: oidc if EVALS_OIDC_ISSUER is set, else local)")
     commands.add_parser("openapi", help="print /api/v1/openapi.json (no database needed)")
+    ver = commands.add_parser("audit-verify", help="walk a tenant's audit chain (PL3.R4)")
+    ver.add_argument("--tenant", default="local")
+    ret = commands.add_parser("retention", help="delete runs over 1 year and audit over 7 (D6)")
+    ret.add_argument("--dry-run", action="store_true", help="count, delete nothing")
     return parser
 
 
@@ -55,6 +59,23 @@ def main(argv=None):
             message = {"stored": "stored", "exists": "already stored",
                        "comparison added": "already stored; comparison added"}[outcome]
             print(f"evaluation {eid}: {message}")
+            return 0
+        if args.command == "audit-verify":
+            with db.connect() as conn:
+                found = audit.verify(conn, scoped.cli(args.tenant))
+            if found["valid"]:
+                print(f"tenant {args.tenant}: {found['checked']} audit rows, chain intact"
+                      + (f" (starts at {found['first_seq']} after retention)"
+                         if (found["first_seq"] or 1) > 1 else ""))
+                return 0
+            print(f"tenant {args.tenant}: chain broken at row {found['broken']['seq']}: "
+                  f"{found['broken']['reason']}", file=sys.stderr)
+            return 1
+        if args.command == "retention":
+            with db.connect() as conn:
+                counts = retention.run(conn, dry_run=args.dry_run)
+            verb = "due" if args.dry_run else "deleted"
+            print(", ".join(f"{table} {n} {verb}" for table, n in counts.items()))
             return 0
         settings = config.from_env(auth=args.auth)
     except (db.MigrationError, ingest.IngestError, ValueError) as error:

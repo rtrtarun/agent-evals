@@ -265,3 +265,30 @@ class ApiKeyRequest(BaseModel):
 
 class ApiKeyCreated(ApiKey):
     key: str = Field(description="shown once; only its hash is stored")
+
+
+# -- M2.4 audit ---------------------------------------------------------------------------
+
+class AuditEvent(BaseModel):
+    tenant_id: str
+    seq: int
+    at: str
+    actor: str
+    action: str
+    target: str
+    input_hash: str
+    prev_hash: str
+    hash: str
+
+
+class AuditBreak(BaseModel):
+    seq: int
+    reason: str
+
+
+class AuditVerification(BaseModel):
+    valid: bool
+    checked: int = Field(description="rows walked")
+    first_seq: Optional[int] = Field(description="above 1 when D6 retention removed old rows")
+    head_seq: int
+    broken: Optional[AuditBreak] = Field(description="the first broken row, if any")

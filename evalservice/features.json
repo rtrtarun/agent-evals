@@ -19,7 +19,7 @@
       "id": "PL3",
       "name": "Audit log",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl3-audit-log"
     },
     {

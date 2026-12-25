@@ -464,8 +464,15 @@ class Accounts(unittest.TestCase):
         self.assertEqual(grants, [])
         writes = re.compile(r"(UPDATE|DELETE FROM|TRUNCATE)\s+(" + "|".join(results) + r")\b")
         for path in SERVICE.rglob("*.py"):
-            if path.name != "tenants.py":   # deleting a whole tenant (PL1.R6), as evals_platform
+            # tenants.py deletes a whole tenant (PL1.R6, as evals_platform); retention.py is the
+            # D6 command, whose role may delete only expired rows. Neither is reachable by a
+            # route that edits a result.
+            if path.name not in ("tenants.py", "retention.py"):
                 self.assertIsNone(writes.search(path.read_text(encoding="utf-8")), path.name)
+        importers = [p.name for p in SERVICE.rglob("*.py")
+                     if re.search(r"\bretention\b", p.read_text(encoding="utf-8").split('"""', 2)[-1])
+                     and re.search(r"import .*\bretention\b", p.read_text(encoding="utf-8"))]
+        self.assertEqual(importers, ["__main__.py"], "retention is a command, not a route")
 
     def test_members_are_added_by_email_and_one_admin_always_stays(self):
         newcomer = self.team.sign_in("ivan", "ivan@example.com")
@@ -495,6 +502,178 @@ class Accounts(unittest.TestCase):
         self.assertEqual(client.get("/api/v1/auth/login").status_code, 404)
         me = client.get("/api/v1/me").json()
         self.assertEqual((me["via"], me["tenant_id"], me["role"]), ("local", "local", "admin"))
+
+
+
+# -- M2.4 audit log -------------------------------------------------------------------------
+
+def one_case():
+    return [c for c in inline_cases() if c["case_id"] == "savings"]
+
+
+@NEEDS_DB
+class AuditLog(unittest.TestCase):
+    """M2.4: every write is in a per-tenant hash chain that detects changes (PL3)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.team = Team(cls)
+        cls.admin = cls.team.member("audit-admin", "acme", "admin")
+
+    def count(self, tenant="acme"):
+        return self.team.owner("SELECT count(*) AS n FROM audit_events WHERE tenant_id = %s",
+                               (tenant,))[0]["n"]
+
+    def write_calls(self):
+        """A valid call for every write route, in an order that works."""
+        newcomer = self.team.sign_in("audit-newcomer", "newcomer@example.com")
+        key = {}
+
+        def make_key():
+            response = self.admin.post("/api/v1/api-keys", json={"name": "a", "role": "viewer"})
+            key["id"] = response.json()["key_id"]
+            return response
+        return [
+            ("POST", "/api/v1/evaluations",
+             lambda: self.admin.post("/api/v1/evaluations", json={"cases": one_case()})),
+            ("POST", "/api/v1/members", lambda: self.admin.post(
+                "/api/v1/members", json={"email": "newcomer@example.com", "role": "viewer"})),
+            ("DELETE", "/api/v1/members/{user_id}",
+             lambda: self.admin.delete(f"/api/v1/members/{newcomer.user_id}")),
+            ("POST", "/api/v1/api-keys", make_key),
+            ("DELETE", "/api/v1/api-keys/{key_id}",
+             lambda: self.admin.delete(f"/api/v1/api-keys/{key['id']}")),
+        ]
+
+    def test_pl3_t1_each_write_route_adds_exactly_one_row(self):
+        from evalservice.auth import permissions
+        calls = self.write_calls()
+        writes = {(m, r.path) for r in self.team.app.routes
+                  if getattr(r, "openapi_extra", None)
+                  and r.openapi_extra["x-action"] not in (permissions.PUBLIC,
+                                                          permissions.SIGNED_IN, "audit.read")
+                  for m in r.methods if m != "GET"}
+        self.assertEqual(writes, {(m, p) for m, p, _ in calls},
+                         "a new write route needs a call here, and an audit row")
+        for method, path, call in calls:
+            with self.subTest(route=f"{method} {path}"):
+                before = self.count()
+                response = call()
+                self.assertLess(response.status_code, 300, response.text)
+                self.assertEqual(self.count(), before + 1)
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:5]
+        self.assertEqual(actions, ["api_key.revoke", "api_key.create", "member.remove",
+                                   "member.add", "evaluation.start"])
+
+    def test_a_refused_write_adds_no_row(self):
+        before = self.count()
+        self.assertEqual(self.admin.delete("/api/v1/api-keys/000000000000").status_code, 404)
+        self.assertEqual(self.admin.post("/api/v1/evaluations",
+                                         json={"cases": [{"case_id": "x"}]}).status_code, 400)
+        self.assertEqual(self.count(), before)
+
+    def test_rows_record_who_what_and_a_masked_input_hash(self):
+        from evalservice import audit
+        self.admin.post("/api/v1/api-keys", json={"name": "rows", "role": "author"})
+        [event] = self.admin.get("/api/v1/audit", params={"action": "api_key.create",
+                                                          "limit": 1}).json()
+        self.assertEqual(event["actor"], f"user:{self.admin.user_id}")
+        self.assertTrue(event["target"].startswith("key:"))
+        self.assertEqual(event["input_hash"],
+                         audit.input_hash({"name": "rows", "role": "author",
+                                           "expires_in_days": None}))
+        self.assertEqual(audit.input_hash({"secret_key": "a"}), audit.input_hash({"secret_key": "b"}))
+
+    def test_pl3_t2_a_changed_row_breaks_the_chain_at_that_row(self):
+        for _ in range(4):
+            self.admin.post("/api/v1/api-keys", json={"name": "chain", "role": "viewer"})
+        verify = lambda: self.admin.post("/api/v1/audit/verify").json()  # noqa: E731
+        self.assertTrue(verify()["valid"])
+        self.team.owner("UPDATE audit_events SET target = 'key:forged' "
+                        "WHERE tenant_id = 'acme' AND seq = 3")
+        broken = verify()
+        self.assertEqual((broken["valid"], broken["broken"]["seq"]), (False, 3))
+        self.assertIn("changed", broken["broken"]["reason"])
+
+    def test_removed_rows_are_detected_in_the_middle_and_at_the_end(self):
+        from evalservice import audit, db
+        ctx = scoped.TenantContext("globex", "admin", "cli")
+        with db.connect(self.team.database.url) as conn:
+            for n in range(6):
+                with scoped.tx(conn, ctx):
+                    audit.record(conn, ctx, "test.write", f"thing:{n}")
+        self.team.owner("DELETE FROM audit_events WHERE tenant_id = 'globex' AND seq = 6")
+        with db.connect(self.team.database.url) as conn:
+            end = audit.verify(conn, ctx)
+        self.assertEqual((end["valid"], end["broken"]["seq"]), (False, 6))
+        self.team.owner("DELETE FROM audit_events WHERE tenant_id = 'globex' AND seq = 3")
+        with db.connect(self.team.database.url) as conn:
+            middle = audit.verify(conn, ctx)
+        self.assertEqual((middle["valid"], middle["broken"]["seq"]), (False, 4))
+        self.assertIn("missing", middle["broken"]["reason"])
+
+    def test_pl3_t3_viewers_and_authors_cannot_read_the_audit_log(self):
+        for role in ("viewer", "author"):
+            client = self.team.member(f"audit-{role}", "acme", role)
+            self.assertEqual(client.get("/api/v1/audit").status_code, 403)
+            self.assertEqual(client.post("/api/v1/audit/verify").status_code, 403)
+        maintainer = self.team.member("audit-maintainer", "acme", "maintainer")
+        self.assertEqual(maintainer.get("/api/v1/audit").status_code, 200)
+
+    def test_pl3_r3_the_service_cannot_change_or_delete_audit_rows(self):
+        import psycopg
+        from evalservice import db
+        self.admin.post("/api/v1/api-keys", json={"name": "r3", "role": "viewer"})
+        ctx = scoped.TenantContext("acme", "admin", "cli")
+        for sql in ("UPDATE audit_events SET target = 'x'", "DELETE FROM audit_events"):
+            with self.subTest(sql=sql), db.connect(self.team.database.url) as conn, \
+                    self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                with scoped.tx(conn, ctx):
+                    conn.execute(sql)
+
+    def test_50_parallel_writers_leave_a_valid_chain(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from evalservice import audit, db
+        self.team.owner("INSERT INTO tenants VALUES ('busy', 'Busy') ON CONFLICT DO NOTHING")
+        ctx = scoped.TenantContext("busy", "admin", "cli")
+
+        def write(n):
+            with db.connect(self.team.database.url) as conn, scoped.tx(conn, ctx):
+                audit.record(conn, ctx, "test.parallel", f"thing:{n}")
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            list(pool.map(write, range(50)))
+        with db.connect(self.team.database.url) as conn:
+            result = audit.verify(conn, ctx)
+        self.assertEqual((result["valid"], result["checked"], result["head_seq"]), (True, 50, 50))
+
+    def test_d6_retention_deletes_only_rows_past_their_limit(self):
+        from evalservice import db, retention
+        made = self.admin.post("/api/v1/evaluations", json={"cases": one_case()})
+        eid = made.json()["evaluation_id"]
+        with db.connect(self.team.database.url) as conn:
+            self.assertEqual(sum(retention.run(conn, dry_run=True).values()), 0)
+            self.assertEqual(sum(retention.run(conn).values()), 0)
+        self.team.owner("UPDATE evaluations SET ingested_at = now() - interval '400 days' "
+                        "WHERE evaluation_id = %s", (eid,))
+        with db.connect(self.team.database.url) as conn:
+            deleted = retention.run(conn)
+        self.assertEqual(deleted["evaluations"], 1)
+        self.assertGreater(deleted["run_results"], 0)
+        self.assertEqual(deleted["audit_events"], 0, "audit rows are kept for 7 years")
+        self.assertEqual(self.admin.get(f"/api/v1/evaluations/{eid}").status_code, 404)
+
+    def test_a_chain_trimmed_by_retention_still_verifies(self):
+        from evalservice import audit, db
+        self.team.owner("INSERT INTO tenants VALUES ('old', 'Old') ON CONFLICT DO NOTHING")
+        ctx = scoped.TenantContext("old", "admin", "cli")
+        with db.connect(self.team.database.url) as conn:
+            for n in range(5):
+                with scoped.tx(conn, ctx):
+                    audit.record(conn, ctx, "test.old", f"thing:{n}")
+        self.team.owner("DELETE FROM audit_events WHERE tenant_id = 'old' AND seq <= 2")
+        with db.connect(self.team.database.url) as conn:
+            result = audit.verify(conn, ctx)
+        self.assertEqual((result["valid"], result["first_seq"], result["checked"]), (True, 3, 3))
 
 
 if __name__ == "__main__":

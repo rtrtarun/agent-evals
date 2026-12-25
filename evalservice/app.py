@@ -21,7 +21,7 @@ from starlette.exceptions import HTTPException
 from evalsuite import api
 from evalsuite.models import InputError
 
-from . import accounts, config, db, ingest, schemas, store
+from . import accounts, audit, config, db, ingest, schemas, store
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -107,8 +107,11 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
             loaded = ingest.from_cases(body.cases, version=body.version)
         except (InputError, ValueError, KeyError, TypeError) as error:
             raise HTTPException(400, f"cases: {type(error).__name__}: {error}") from error
+        def audited(conn, eid, outcome):
+            audit.record(conn, ctx, "evaluation.start", f"evaluation:{eid}",
+                         {**body.model_dump(), "outcome": outcome})
         try:
-            eid, outcome = ingest.store(c, loaded, body.dataset_id, ctx=ctx)
+            eid, outcome = ingest.store(c, loaded, body.dataset_id, ctx=ctx, on_stored=audited)
         except ingest.IngestError as error:
             raise HTTPException(409, str(error)) from error
         return JSONResponse({"evaluation_id": eid, "outcome": outcome},
@@ -224,7 +227,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
 
 
 # Route modules of later stages: register(app, auth, conn).
-_ROUTERS = [accounts.register]
+_ROUTERS = [accounts.register, audit.register]
 
 
 class BodyLimit:

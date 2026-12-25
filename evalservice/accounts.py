@@ -15,7 +15,7 @@ from fastapi import Depends, Query, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException
 
-from . import schemas, scoped
+from . import audit, schemas, scoped
 from .auth import api_keys, oidc, permissions, sessions
 from .auth.permissions import openapi as action
 
@@ -119,6 +119,8 @@ def register(app, auth, conn):
             c.execute("INSERT INTO memberships (tenant_id, user_id, role) VALUES (%s, %s, %s) "
                       "ON CONFLICT (tenant_id, user_id) DO UPDATE SET role = excluded.role",
                       (ctx.tenant_id, user_id, body.role))
+            audit.record(c, ctx, "member.role" if old else "member.add", f"user:{user_id}",
+                         body.model_dump())
             row = c.execute(_MEMBERS + "AND m.user_id = %s", (ctx.tenant_id, user_id)).fetchone()
         return JSONResponse(schemas.Member(**row).model_dump(mode="json"), 200 if old else 201)
 
@@ -134,6 +136,7 @@ def register(app, auth, conn):
                 _keep_an_admin(c, ctx, user_id)
             c.execute("DELETE FROM memberships WHERE tenant_id = %s AND user_id = %s",
                       (ctx.tenant_id, user_id))
+            audit.record(c, ctx, "member.remove", f"user:{user_id}", {"user_id": user_id})
         return Response(status_code=204)
 
     # -- API keys (admin) ---------------------------------------------------------------
@@ -148,13 +151,17 @@ def register(app, auth, conn):
                    ctx=Depends(auth.require("keys.manage"))):
         expires = (datetime.now(timezone.utc) + timedelta(days=body.expires_in_days)
                    if body.expires_in_days else None)
-        key, row = api_keys.create(c, ctx, body.name, body.role, expires)
+        with scoped.tx(c, ctx):
+            key, row = api_keys.create(c, ctx, body.name, body.role, expires)
+            audit.record(c, ctx, "api_key.create", f"key:{row['key_id']}", body.model_dump())
         return {**row, "key": key}
 
     @app.delete("/api/v1/api-keys/{key_id}", status_code=204, **action("keys.manage"))
     def revoke_key(key_id: str, c=Depends(conn), ctx=Depends(auth.require("keys.manage"))):
-        if not api_keys.revoke(c, ctx, key_id):
-            raise HTTPException(404, f"no live API key {key_id}")
+        with scoped.tx(c, ctx):
+            if not api_keys.revoke(c, ctx, key_id):
+                raise HTTPException(404, f"no live API key {key_id}")
+            audit.record(c, ctx, "api_key.revoke", f"key:{key_id}", {"key_id": key_id})
         return Response(status_code=204)
 
 
