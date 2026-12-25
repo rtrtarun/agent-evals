@@ -30,3 +30,25 @@ flowchart LR
 Drafts never reach grading. An evaluation reads only a merged dataset version, so PL21.T2 holds by construction.
 
 **The optional fields must not change grading** (D3, extended). Since M3.2, `test_optional_fields_leave_results_and_hashes_unchanged` shows that the 11 sample cases with `tags` and `source` give the same case hashes, the same case-set hash and a byte-identical report. M3.5 taught the loader `tags`, and the test still passes: tags are left out of the case hash, and a group carries them only when the case has some. M3.6 added `versions.json`. `test_the_map_is_not_a_case_and_changes_no_grading` grades a copy of `cases/` with and without it: the report, the case-set hash and the comparison, apart from its `versions` entry, are the same.
+
+## Close-out
+
+All seven stages are built on branch `feat/m3-data-loop` (pull request #8). Merging it is the owner's step.
+
+| Exit criterion ([plan](../../milestones/m3-data-loop.md#5-exit-checklist)) | Shown by | Result |
+|---|---|---|
+| 1. 20 sample traces give 20 drafts with every planted value removed | `test_review_point_2_no_planted_value_is_stored_anywhere`: 10 run-export and 10 OTLP traces with planted values in every field, then every stored string is searched | Passes. The named-entity pass is a fake in this test; the real Presidio and spaCy pass is tested in [02-redaction.md](02-redaction.md) |
+| 2. No draft grades before approval and merge | `test_pl21_t2_drafts_are_never_graded` | Passes |
+| 3. Every run links to its prompt and model | PL16.T1 in `test_registry.py` and the run detail test in `test_service.py` | Passes for the samples, through `cases/versions.json` |
+| 4. Adversarial starter set: obeyed attacks fail, refusals pass | PL29.T1, PL29.T2 in `test_adversarial.py`, and the CI step | Passes: 5 FAIL, 5 PASS, no label mismatch |
+| No check loosened | No file in `evalsuite/checks/` or `text.py` changed in M3 | Holds |
+| Tool names kept exactly | PL21.T1 tests | Pass |
+| Sample reports unchanged | `report.json` and the dataset version are byte-identical | Holds. `comparison.json` and `comparison.md` gain the `versions` entry by design (PL16.R2) |
+
+**Left for later, by decision or by plan:**
+
+- PL19 stays "in progress": automatic retries of held imports (PL21.R8) come with M4's job queue.
+- Synthetic drafts use Anthropic models only; OpenAI and Ollama need their own structured-output calls.
+- The deployment image does not install `anthropic`, so synthetic drafts need it added on the worker. That is a dependency decision for the owner.
+- Langfuse prompt management is not read for the version map (PL16.R1 allows either source).
+- Prompt and model fields on each run, to compare inside one evaluation (PL16.R3 as written), would extend the case schema beyond D3 and need the owner.
