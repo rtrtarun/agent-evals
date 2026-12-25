@@ -2,7 +2,7 @@
 
 **Status: design only.** Nothing in this document is built, except where a milestone is marked done. The milestones follow the roadmap in [platform-design.md](platform-design.md). That page explains why the platform looks this way; this page says exactly what each feature must do, and in which milestone.
 
-PL24–PL30 and the extra requirements PL14.R4–R6 and PL21.R8 are listed with their reasons in [future-features.md](future-features.md).
+PL24–PL30 and the extra requirements PL14.R4–R6 and PL21.R8 are listed with their reasons in [future-features.md](future-features.md). How each milestone would be built, step by step, is in [milestones/](milestones/README.md).
 
 The checks, verdicts and reports keep the rules in [specification.md](specification.md) and [agents.md](../agents.md). No milestone may change them. Where a feature needs a specification change, that is listed as a decision for the owner.
 
@@ -1124,6 +1124,8 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 
 ## 14. Decisions for the owner
 
+The options behind each recommendation, with their trade-offs, are in [milestones/decisions.md](milestones/decisions.md).
+
 | Id | Decision | Needed before | Recommendation |
 |---|---|---|---|
 | D1 | UI technology | M1 | Server-rendered from the existing standard-library server; revisit in M4 |
@@ -1142,3 +1144,6 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 | D14 | Move online evaluation (PL22) from M5 to M4 | M4 | Yes. Online evaluation is a core platform feature, and its dependencies (PL5, PL21) are done by the end of M4. |
 | D15 | Licence for the repository and the action | Before the Marketplace listing | A permissive licence such as Apache 2.0 or MIT. Without one, others have no right to use the action. |
 | D16 | Allow the platform to call the assistant, for simulated users (PL30) | M6 | Only through a tenant-supplied connector, run as a job, with recordings graded like any other run |
+| D17 | Service stack for `evalservice/` ([m2-team.md](milestones/m2-team.md)) | M2 | FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned. `evalsuite/` stays standard library only. |
+| D18 | Background work in M3 before M4's job queue ([m3-data-loop.md](milestones/m3-data-loop.md)) | M3 | Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
+| D19 | How pack code is isolated ([m6-ecosystem.md](milestones/m6-ecosystem.md)) | M6 | A separate container with no network and a read-only filesystem; only signed packs load |

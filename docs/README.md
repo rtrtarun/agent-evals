@@ -8,6 +8,7 @@
 | [design.md](design.md) | Component diagram, a flow diagram per feature, and the low-level design: data model, interfaces, schemas, errors. |
 | [judge-results.md](judge-results.md) | What the advisory model judge found on a live local run, and why it stays advisory. |
 | [platform-spec.md](platform-spec.md) | Design only: every platform feature specified by milestone (M0–M6), with requirements, acceptance tests, API routes and the platform UI screens. |
+| [milestones/](milestones/README.md) | Design only: an implementation plan per milestone (M0–M6): entry gate, work packages, files, tests, pull requests, exit checklist and risks. |
 | [future-features.md](future-features.md) | Design only: forward-looking features F1–F11, why each is wanted, and the milestone and spec for each. |
 | [platform-design.md](platform-design.md) | Built: SDK, CLI and HTTP API, the GitHub runner, the Langfuse export. Design only: trace import, enterprise and platform features. |
 | [writing-evaluations.md](writing-evaluations.md) | How to add a test case or a check. |
