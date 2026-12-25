@@ -1,8 +1,10 @@
 """Command line: python -m evalservice {migrate,ingest,serve,openapi,audit-verify,retention,
-                                        grant-service-admin,rotate-secret-key}
+                                        grant-service-admin,rotate-secret-key,service-login}
 
 Needs requirements-service.txt and EVALS_DATABASE_URL (see deploy/local). These commands
 run on the database host as its owner; they are the operator's tools, not an HTTP route.
+serve may instead use the evals_service login (service-login sets its password), which
+cannot migrate or leave the service's roles (security review SR-1).
 """
 import argparse
 import sys
@@ -37,6 +39,8 @@ def _parser():
     adm.add_argument("--revoke", action="store_true")
     commands.add_parser("rotate-secret-key",
                         help="re-encrypt tenant secrets with the first EVALS_SECRET_KEY")
+    commands.add_parser("service-login",
+                        help="let evals_service log in with EVALS_SERVICE_PASSWORD (SR-1)")
     return parser
 
 
@@ -92,6 +96,13 @@ def main(argv=None):
                 print(f"error: no signed-in user {args.email}", file=sys.stderr)
                 return 2
             print(f"{args.email}: service admin {'removed' if args.revoke else 'granted'}")
+            return 0
+        if args.command == "service-login":
+            import os
+            db.migrate()
+            db.set_service_password(None, os.environ.get("EVALS_SERVICE_PASSWORD") or "")
+            print("evals_service can log in; serve with EVALS_DATABASE_URL="
+                  "postgresql://evals_service:PASSWORD@HOST:PORT/DB")
             return 0
         if args.command == "rotate-secret-key":
             with db.connect() as conn:

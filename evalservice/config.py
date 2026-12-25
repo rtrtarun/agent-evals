@@ -1,6 +1,7 @@
 """Service settings, from the environment (or given directly in tests).
 
-    EVALS_DATABASE_URL          Postgres, as the owner user (migrations; requests SET ROLE)
+    EVALS_DATABASE_URL          Postgres: the owner for operator commands; for serve, the
+                                evals_service login (SR-1) or the owner on a laptop
     EVALS_AUTH                  oidc (default when an issuer is set) or local
     EVALS_OIDC_ISSUER           the identity provider (D4), e.g. https://login.example.com
     EVALS_OIDC_CLIENT_ID        this service's client id there
@@ -8,6 +9,8 @@
     EVALS_PUBLIC_URL            where people reach the service, e.g. https://evals.example.com
     EVALS_SECRET_KEY            Fernet key for tenant secrets (Langfuse, GitHub App)
     EVALS_MAX_BODY_BYTES        largest request body, default 5 MB
+    EVALS_ALLOWED_HOSTS         more Host names to accept, comma-separated (e.g. a health
+                                check by container name); the public URL's host is always in
 
 local mode serves loopback clients only, as admin of tenant 'local': a developer's laptop.
 """
@@ -28,6 +31,17 @@ class Settings:
     max_body_bytes: int = 5_000_000
     session_idle_seconds: int = 8 * 3600        # M2 plan: 8 hours of inactivity
     session_max_seconds: int = 7 * 24 * 3600    # and never longer than a week
+    extra_hosts: tuple = ()
+
+    @property
+    def allowed_hosts(self):
+        """Host names the service answers to (SR-2): loopback in local mode, else the public
+        URL's host, plus EVALS_ALLOWED_HOSTS."""
+        from urllib.parse import urlparse
+        named = {urlparse(self.public_url).hostname or ""}
+        if self.auth == "local":
+            named |= {"127.0.0.1", "localhost", "::1"}
+        return frozenset(h.lower() for h in named | set(self.extra_hosts) if h)
 
     @property
     def cookie_secure(self):
@@ -49,6 +63,8 @@ def from_env(**overrides):
         "public_url": (env.get("EVALS_PUBLIC_URL") or "http://127.0.0.1:8001").rstrip("/"),
         "secret_key": env.get("EVALS_SECRET_KEY") or None,
         "max_body_bytes": int(env.get("EVALS_MAX_BODY_BYTES") or 5_000_000),
+        "extra_hosts": tuple(h.strip() for h in (env.get("EVALS_ALLOWED_HOSTS") or "").split(",")
+                             if h.strip()),
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
     if values["auth"] not in ("oidc", "local"):

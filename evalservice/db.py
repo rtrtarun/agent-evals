@@ -63,6 +63,43 @@ def migrate(url=None, until=None):
         return done
 
 
+def owns_schema(url=None):
+    """Whether this login owns the schema (migrations, operator commands), rather than being
+    the service login evals_service (SR-1). True on an empty database."""
+    with psycopg.connect(database_url(url)) as conn:
+        found = conn.execute("SELECT pg_get_userbyid(relowner) = current_user FROM pg_class "
+                             "WHERE relname = 'schema_migrations' AND relkind = 'r'").fetchone()
+        return found is None or found[0]
+
+
+def check_current(url=None):
+    """For a service that cannot migrate: refuse to start on a schema with pending files."""
+    with connect(url) as conn:
+        applied = {r["name"] for r in conn.execute("SELECT name FROM schema_migrations")}
+    pending = [name for name, _, _ in _files() if name not in applied]
+    if pending:
+        raise MigrationError(f"migrations {', '.join(pending)} are not applied; run "
+                             "python -m evalservice migrate as the database owner")
+
+
+def start(url=None):
+    """What the service does on start: migrate as the owner, or check as evals_service."""
+    if owns_schema(url):
+        return migrate(url)
+    check_current(url)
+    return []
+
+
+def set_service_password(owner_url, password):
+    """Operator command (SR-1): let evals_service log in with this password."""
+    from psycopg import sql
+    if len(password) < 16:
+        raise MigrationError("EVALS_SERVICE_PASSWORD must be at least 16 characters")
+    with psycopg.connect(database_url(owner_url), autocommit=True) as conn:
+        conn.execute(sql.SQL("ALTER ROLE evals_service LOGIN PASSWORD {}").format(
+            sql.Literal(password)))
+
+
 def connect(url=None):
     """A connection working as evals_app: it can read and insert, never update or delete."""
     conn = psycopg.connect(database_url(url), autocommit=True, row_factory=dict_row)

@@ -116,10 +116,10 @@ class TenantScoping(unittest.TestCase):
 
     def test_local_mode_serves_loopback_only_and_writes_need_the_csrf_header(self):
         from fastapi.testclient import TestClient
-        remote = TestClient(self.client.app, client=("10.1.2.3", 50000))
+        remote = TestClient(self.client.app, client=("10.1.2.3", 50000), base_url="http://127.0.0.1:8001")
         self.addCleanup(remote.close)
         self.assertEqual(remote.get("/api/v1/evaluations").status_code, 401)
-        bare = TestClient(self.client.app, client=("127.0.0.1", 50000))
+        bare = TestClient(self.client.app, client=("127.0.0.1", 50000), base_url="http://127.0.0.1:8001")
         self.addCleanup(bare.close)
         self.assertEqual(bare.get("/api/v1/evaluations").status_code, 200)
         refused = bare.post("/api/v1/evaluations", json={"cases": inline_cases()})
@@ -131,7 +131,7 @@ class TenantScoping(unittest.TestCase):
         limited = service.create_app(self.database.url, migrate_on_start=False,
                                      settings=config.Settings(database_url=self.database.url,
                                                               max_body_bytes=1000))
-        client = TestClient(limited, client=("127.0.0.1", 50000))
+        client = TestClient(limited, client=("127.0.0.1", 50000), base_url="http://127.0.0.1:8001")
         self.addCleanup(client.close)
         response = client.post("/api/v1/evaluations", content=b"{" + b" " * 5000 + b"}",
                                headers={"Content-Type": "application/json"})
@@ -1186,6 +1186,76 @@ class Reviews(unittest.TestCase):
             "SELECT column_name FROM information_schema.column_privileges WHERE grantee = "
             "'evals_app' AND table_name = 'draft_changes' AND privilege_type = 'UPDATE'")}
         self.assertEqual(columns, {"status", "pr_url", "error", "updated_at"})
+
+
+@NEEDS_DB
+class ServiceLogin(unittest.TestCase):
+    """M2.6 SR-1: the service logs in as evals_service, which owns nothing and can only
+    become evals_app or evals_platform. RESET ROLE leaves it with no privilege at all."""
+
+    @classmethod
+    def setUpClass(cls):
+        import secrets
+        from psycopg.conninfo import make_conninfo
+        from evalservice import db
+        cls.database = TempDatabase()
+        cls.addClassCleanup(cls.database.drop)
+        db.migrate(cls.database.url)
+        password = secrets.token_urlsafe(24)
+        db.set_service_password(cls.database.url, password)
+        cls.addClassCleanup(cls.lock)
+        cls.url = make_conninfo(cls.database.url, user="evals_service", password=password)
+
+    @classmethod
+    def lock(cls):
+        import psycopg
+        with psycopg.connect(cls.database.url, autocommit=True) as conn:
+            conn.execute("ALTER ROLE evals_service NOLOGIN PASSWORD NULL")
+
+    def refused(self, *statements):
+        import psycopg
+        with psycopg.connect(self.url, autocommit=True) as conn:
+            for statement in statements:
+                with self.subTest(statement=statement), self.assertRaises(
+                        psycopg.errors.InsufficientPrivilege):
+                    conn.execute(statement)
+
+    def test_the_service_starts_and_serves_as_evals_service(self):
+        from evalservice import db
+        self.assertFalse(db.owns_schema(self.url))
+        self.assertEqual(db.start(self.url), [])
+        with local_client(self.url) as client:
+            made = client.post("/api/v1/evaluations", json={"cases": one_case()})
+            self.assertEqual(made.status_code, 201, made.text)
+            self.assertEqual(len(client.get("/api/v1/evaluations").json()), 1)
+
+    def test_reset_role_leaves_no_privilege(self):
+        self.refused("RESET ROLE; SELECT 1 FROM run_results",
+                     "RESET ROLE; SELECT 1 FROM audit_events",
+                     "RESET ROLE; CREATE TABLE stolen (x int)",
+                     "RESET ROLE; INSERT INTO schema_migrations (name, sha256) VALUES ('x', 'y')",
+                     "SET ROLE evals_retention",
+                     "SET ROLE evals_app; UPDATE run_results SET verdict = 'PASS'",
+                     "SET ROLE evals_platform; UPDATE audit_events SET actor = 'x'",
+                     "SET ROLE evals_platform; DROP TABLE tenants",
+                     "ALTER ROLE evals_service SUPERUSER")
+
+    def test_it_refuses_to_start_on_an_old_schema(self):
+        from evalservice import db
+        import psycopg
+        def owner(sql):
+            with psycopg.connect(self.database.url, autocommit=True) as conn:
+                conn.execute(sql)
+        owner("CREATE TABLE kept AS SELECT * FROM schema_migrations WHERE name = '0007_reviews'")
+        owner("DELETE FROM schema_migrations WHERE name = '0007_reviews'")
+        self.addCleanup(owner, "INSERT INTO schema_migrations SELECT * FROM kept; DROP TABLE kept")
+        with self.assertRaisesRegex(db.MigrationError, "0007_reviews are not applied"):
+            db.start(self.url)
+
+    def test_a_short_password_is_refused(self):
+        from evalservice import db
+        with self.assertRaises(db.MigrationError):
+            db.set_service_password(self.database.url, "short")
 
 
 if __name__ == "__main__":

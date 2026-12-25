@@ -51,7 +51,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     @asynccontextmanager
     async def lifespan(_app):
         if migrate_on_start:
-            db.migrate(url)
+            db.start(url)   # migrate as the owner; as evals_service, only check (SR-1)
         yield
 
     app = FastAPI(title="Infra agent evals service", version="2.0.0", lifespan=lifespan,
@@ -228,6 +228,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         return response
 
     app.add_middleware(BodyLimit, limit=settings.max_body_bytes)
+    app.add_middleware(KnownHost, hosts=settings.allowed_hosts)
 
     if web_dir and Path(web_dir, "index.html").is_file():
         _serve_web(app, Path(web_dir).resolve())
@@ -265,6 +266,26 @@ class BodyLimit:
             return await self.app(scope, counted, send)
         except _TooLarge:
             return await _too_large(self.limit, scope, receive, send)
+
+
+class KnownHost:
+    """Refuse a request whose Host header names another site, with 400 (SR-2). Without it, a
+    web page could rebind its own domain to 127.0.0.1 and read a local-mode service, which
+    trusts loopback, from the developer's browser."""
+
+    def __init__(self, app, hosts):
+        self.app, self.hosts = app, frozenset(hosts)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        header = dict(scope.get("headers") or []).get(b"host", b"").decode("latin-1").lower()
+        host = header.rpartition(":")[0] if header.rpartition(":")[2].isdigit() else header
+        if host.strip("[]") not in self.hosts:
+            response = _error(400, "unknown host; use the service's own address")
+            response.headers.update(SECURITY_HEADERS)
+            return await response(scope, receive, send)
+        return await self.app(scope, receive, send)
 
 
 class _TooLarge(Exception):

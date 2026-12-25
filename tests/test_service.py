@@ -49,7 +49,7 @@ def local_client(url, **options):
     from evalservice import app, config
     service = app.create_app(url, migrate_on_start=False,
                              settings=config.Settings(database_url=url, auth="local"), **options)
-    client = TestClient(service, client=("127.0.0.1", 50000))
+    client = TestClient(service, client=("127.0.0.1", 50000), base_url="http://127.0.0.1:8001")
     client.headers["X-CSRF-Token"] = service.state.auth.local_csrf
     return client
 
@@ -340,7 +340,7 @@ class WebServing(unittest.TestCase):
         (base / "secret.txt").write_text("secret", encoding="utf-8")
         self.headers = app.SECURITY_HEADERS
         self.client = TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
-                                                web_dir=web))
+                                                web_dir=web), base_url="http://127.0.0.1:8001")
         self.addCleanup(self.client.close)
 
     def test_files_and_client_routes(self):
@@ -375,8 +375,35 @@ class WebServing(unittest.TestCase):
         from fastapi.testclient import TestClient
         from evalservice import app
         with TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
-                                       web_dir="no/such/folder")) as client:
+                                       web_dir="no/such/folder"),
+                        base_url="http://127.0.0.1:8001") as client:
             self.assertEqual(client.get("/").status_code, 404)
+
+    def test_sr2_only_the_services_own_host_names_are_answered(self):
+        """DNS rebinding: a page on evil.test that resolves to 127.0.0.1 sends Host:
+        evil.test, and must not reach a local-mode service through the browser."""
+        from fastapi.testclient import TestClient
+        from evalservice import app, config
+        for host in ("evil.test", "127.0.0.1.evil.test", "evil.test:8001", ""):
+            with self.subTest(host=host):
+                response = self.client.get("/api/v1/health", headers={"host": host})
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["code"], "invalid")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        for host in ("127.0.0.1:8001", "localhost:5173", "LOCALHOST", "[::1]:8001"):
+            with self.subTest(host=host):
+                self.assertEqual(self.client.get("/api/v1/health", headers={"host": host})
+                                 .status_code, 200)
+        public = config.Settings(database_url="postgresql://unused", auth="oidc",
+                                 public_url="https://evals.example.com",
+                                 extra_hosts=("service",))
+        with TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
+                                       settings=public)) as client:
+            for host, status in (("evals.example.com", 200), ("service:8001", 200),
+                                 ("127.0.0.1:8001", 400), ("evil.test", 400)):
+                with self.subTest(host=host):
+                    self.assertEqual(client.get("/api/v1/health", headers={"host": host})
+                                     .status_code, status)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ The plan is [milestones/m2-team.md](../../milestones/m2-team.md), and the requir
 | M2.2 Tenants: create, export, delete, secrets, limits (PL1) | [04-tenants.md](04-tenants.md) | Built; one of three limits (should) |
 | M2.5 Human review and draft pull requests (PL11) | [05-review.md](05-review.md) | Built; no Langfuse mirror (R6, should) |
 | M2 screens S8, S9, S14, S15, S16 and the tenant switcher | [06-screens.md](06-screens.md) | Built; no "last seen" in S15 yet |
-| M2.6 Security review | 07-security-review.md | Planned |
+| M2.6 Security review | [07-security-review.md](07-security-review.md), [security-review-m2.md](../../security-review-m2.md) | Done for the code: SR-1 (high) and SR-2 fixed, no open high; the VM re-run waits for M2.7 |
 | M2.7 Deploy on one VM (D5) | 08-deploy.md | Waits for the owner's approval for data to leave the machine |
 
 The order differs from the plan's numbering:
