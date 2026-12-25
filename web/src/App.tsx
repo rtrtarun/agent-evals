@@ -37,7 +37,7 @@ function EvaluationPicker() {
       >
         {list.data.map((e) => (
           <option key={e.evaluation_id} value={e.evaluation_id}>
-            {e.evaluation_id} · code {short(e.code_sha, 7)}
+            {e.dataset_id} · {e.evaluation_id} · code {short(e.code_sha, 7)}
             {e.dirty ? " (dirty)" : ""} · {when(e.ingested_at)}
           </option>
         ))}

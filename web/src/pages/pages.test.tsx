@@ -43,6 +43,17 @@ describe("S1 overview (PL23.R1: numbers come from the API as is)", () => {
     expect(screen.getByText("92%")).toBeInTheDocument();
   });
 
+  it("names each evaluation's dataset in the picker, so stored datasets are told apart", async () => {
+    const fixture = { ...EVALUATION_SUMMARY, evaluation_id: "fff000fff000", dataset_id: "hostile" };
+    fakeApi({ "/evaluations": [fixture, EVALUATION_SUMMARY], [`/evaluations/${EID}`]: EVALUATION });
+    renderAt(`/?e=${EID}`);
+    const picker = await screen.findByRole("combobox", { name: /Evaluation/ });
+    const options = within(picker).getAllByRole("option").map((o) => o.textContent);
+    expect(options[0]).toMatch(/^hostile · fff000fff000 · /);
+    expect(options[1]).toMatch(new RegExp(`^cases · ${EID} · `));
+    expect(picker).toHaveValue(EID);
+  });
+
   it("has an empty state when nothing is stored (PL23.R8)", async () => {
     fakeApi({ "/evaluations": [] });
     renderAt("/");

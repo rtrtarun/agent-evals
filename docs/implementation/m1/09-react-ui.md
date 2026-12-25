@@ -41,7 +41,7 @@ flowchart LR
 | S7 Datasets | `/datasets?d=&from=&to=` | `datasets`, `versions`, `diff` | Versions with split counts; cases added, removed and changed between two versions |
 | S17 Status | `/status` | `platform/features` | PL1–PL30 with milestone, state and spec link |
 
-Every screen keeps `?e=EVALUATION` (the evaluation picker in the top bar), so any view is a URL that can be shared (PL23.R6). Without `?e=`, the newest evaluation is shown.
+Every screen keeps `?e=EVALUATION` (the evaluation picker in the top bar), so any view is a URL that can be shared (PL23.R6). Without `?e=`, the newest evaluation of any dataset is shown. The picker names each evaluation's dataset first (`cases · 407887dd91cd · code … · time`), because a store can hold several datasets and several evaluations of each. Evaluations from before and after a grading change sit side by side. Comparing across them is refused with a warning until "Compare even if the checks changed" is ticked (PL4.R2).
 
 S6 (Marketplace) is M6. The other screens in section 11 need sign-in or writes, which arrive in M2 and later.
 
@@ -116,7 +116,7 @@ cd web && npm run dev                      # http://127.0.0.1:5173/
 
 **Unit tests (Vitest, jsdom, Testing Library):** 20 tests in 2 files. Among them: the verdict, status, severity and label badges always have words; the judge badge always says advisory; markup in recorded text creates no elements; S1 shows the API's counts and links each to its filtered run list; empty and error states; S2 reads its filters from the query string, sends them to the API and writes them back into the URL; S3 shows the response as text, check statuses as words, and has no write controls; S17 lists features with their state as a word.
 
-**End-to-end tests (Playwright, Chromium)** against the real service and Postgres. `web/e2e/serve.py` evaluates and compares `cases/`, evaluates the hostile fixture, ingests both (the fixture as dataset `hostile`), then serves `web/dist`:
+**End-to-end tests (Playwright, Chromium)** against the real service and Postgres. `web/e2e/serve.py` evaluates and compares `cases/`, evaluates the hostile fixture, ingests both (the fixture as dataset `hostile`), then serves `web/dist`. Point `EVALS_DATABASE_URL` at a throwaway database, as CI does: stored results cannot be deleted, so the fixture evaluation would stay in a working database, and as the newest it would become the UI's default view.
 
 | Test | Shows |
 |---|---|
