@@ -3,7 +3,7 @@ React app generates its TypeScript types from that file (PL27.R4, M1.9)."""
 from datetime import datetime
 from typing import Any, Literal, Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Verdict = Literal["PASS", "BORDERLINE", "FAIL"]
 Status = Literal["PASS", "PARTIAL", "FAIL", "NOT_APPLICABLE"]
@@ -12,12 +12,28 @@ Label = Optional[Literal["good", "borderline", "bad"]]
 
 class Error(BaseModel):
     error: str
-    code: Literal["not_found", "invalid", "conflict", "unavailable"]
+    code: Literal["not_found", "invalid", "unauthorized", "forbidden", "conflict",
+                  "too_large", "rate_limited", "unavailable"]
 
 
 class Health(BaseModel):
     status: Literal["ok"]
-    tenant: str
+    auth: Literal["oidc", "local"]
+
+
+class EvaluationRequest(BaseModel):
+    """POST /api/v1/evaluations (M2.1). Case objects as in cases/*.json, with the inventory
+    inline: the service reads no files."""
+    model_config = ConfigDict(extra="forbid")
+    cases: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+    dataset_id: str = Field("cases", pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
+    version: Optional[str] = Field(None, max_length=100,
+                                   description="grade only this version, as --version")
+
+
+class EvaluationStarted(BaseModel):
+    evaluation_id: str
+    outcome: Literal["stored", "exists", "comparison added"]
 
 
 class Verdicts(BaseModel):
@@ -178,3 +194,240 @@ class Feature(BaseModel):
     milestone: str
     status: Literal["built", "in progress", "design"]
     spec: str
+
+
+# -- M2.3 accounts ------------------------------------------------------------------------
+
+Role = Literal["viewer", "author", "maintainer", "admin"]
+
+
+class TenantChoice(BaseModel):
+    tenant_id: str
+    name: str
+    role: Role
+
+
+class UserInfo(BaseModel):
+    user_id: str
+    email: str
+    name: str
+
+
+class Me(BaseModel):
+    """Who the credential belongs to. actions lists what the role allows, so the app can hide
+    controls the server would refuse anyway."""
+    auth: Literal["oidc", "local"]
+    via: Literal["session", "api_key", "local"]
+    user: Optional[UserInfo]
+    service_admin: bool
+    tenant_id: Optional[str]
+    role: Optional[Role]
+    tenants: list[TenantChoice]
+    actions: list[str]
+    csrf_token: Optional[str] = Field(description="send it as X-CSRF-Token on every write")
+
+
+class SwitchTenant(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tenant_id: str = Field(max_length=64)
+
+
+class Member(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    role: Role
+    created_at: datetime
+
+
+class MemberRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$")
+    role: Role
+
+
+class ApiKey(BaseModel):
+    key_id: str
+    name: str
+    role: Role
+    created_by: str
+    created_at: datetime
+    expires_at: Optional[datetime]
+    revoked_at: Optional[datetime]
+
+
+class ApiKeyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=100)
+    role: Role
+    expires_in_days: Optional[int] = Field(None, ge=1, le=366)
+
+
+class ApiKeyCreated(ApiKey):
+    key: str = Field(description="shown once; only its hash is stored")
+
+
+# -- M2.4 audit ---------------------------------------------------------------------------
+
+class AuditEvent(BaseModel):
+    tenant_id: str
+    seq: int
+    at: str
+    actor: str
+    action: str
+    target: str
+    input_hash: str
+    prev_hash: str
+    hash: str
+
+
+class AuditBreak(BaseModel):
+    seq: int
+    reason: str
+
+
+class AuditVerification(BaseModel):
+    valid: bool
+    checked: int = Field(description="rows walked")
+    first_seq: Optional[int] = Field(description="above 1 when D6 retention removed old rows")
+    head_seq: int
+    broken: Optional[AuditBreak] = Field(description="the first broken row, if any")
+
+
+# -- M2.2 tenants, integrations and limits -------------------------------------------------
+
+TenantId = Field(pattern=r"^[a-z][a-z0-9-]{1,39}$", description="lower case, digits, dashes")
+
+
+class TenantRow(BaseModel):
+    tenant_id: str
+    name: str
+    created_at: datetime
+    members: int
+    evaluations: int
+    evaluations_per_hour: Optional[int]
+
+
+class TenantRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tenant_id: str = TenantId
+    name: str = Field(min_length=1, max_length=100)
+    admin_email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$",
+                             description="the first admin; must have signed in once")
+
+
+class TenantCreated(BaseModel):
+    tenant_id: str
+    name: str
+    created_at: datetime
+
+
+class TenantLimitsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    evaluations_per_hour: Optional[int] = Field(None, ge=1, le=100_000,
+                                                description="null removes the limit")
+
+
+class TenantLimits(BaseModel):
+    tenant_id: str
+    evaluations_per_hour: Optional[int]
+
+
+IntegrationName = Literal["langfuse", "github"]
+
+
+class Integration(BaseModel):
+    name: IntegrationName
+    summary: dict[str, Any] = Field(description="the non-secret settings; secrets never leave")
+    updated_by: str
+    updated_at: datetime
+
+
+class LangfuseSecret(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    host: str = Field(pattern=r"^https://[^\s/]+(/\S*)?$", max_length=300)
+    public_key: str = Field(min_length=1, max_length=200)
+    secret_key: str = Field(min_length=1, max_length=200)
+
+
+class GithubSecret(BaseModel):
+    """A GitHub App installed on the cases repository, for review draft pull requests."""
+    model_config = ConfigDict(extra="forbid")
+    app_id: str = Field(pattern=r"^[0-9]{1,12}$")
+    installation_id: str = Field(pattern=r"^[0-9]{1,15}$")
+    repository: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=200)
+    base_branch: str = Field("main", pattern=r"^[A-Za-z0-9_./-]{1,100}$")
+    cases_path: str = Field("cases", pattern=r"^[A-Za-z0-9_./-]{1,200}$")
+    private_key: str = Field(min_length=100, max_length=10_000, description="PEM, RSA")
+
+
+# -- M2.5 human review (PL11) --------------------------------------------------------
+
+Decision = Literal["agree", "disagree", "needs_case_change"]
+QueueKind = Literal["borderline", "non_deterministic", "judge_flags"]
+
+
+class ReviewRequest(BaseModel):
+    """POST /api/v1/reviews. run_id is null for a whole trial group. proposed_label is the
+    expected_label a disagree proposes for one run; the draft pull request carries it."""
+    model_config = ConfigDict(extra="forbid")
+    evaluation_id: str = Field(min_length=1, max_length=64)
+    case_id: str = Field(min_length=1, max_length=200)
+    version: str = Field(min_length=1, max_length=100)
+    run_id: Optional[str] = Field(None, min_length=1, max_length=200)
+    decision: Decision
+    note: str = Field(min_length=1, max_length=5000)
+    proposed_label: Label = None
+
+    @model_validator(mode="after")
+    def _label_fits(self):
+        if self.proposed_label and (self.decision != "disagree" or not self.run_id):
+            raise ValueError("proposed_label goes with a disagree on one run")
+        return self
+
+
+class DraftChange(BaseModel):
+    draft_id: str
+    status: Literal["not_configured", "pending", "opened", "failed"] = Field(
+        description="not_configured: the tenant has no GitHub App set up")
+    pr_url: Optional[str]
+    error: Optional[str]
+
+
+class Review(BaseModel):
+    review_id: str
+    evaluation_id: str
+    case_id: str
+    version: str
+    run_id: Optional[str]
+    reviewer: str
+    decision: Decision
+    note: str
+    proposed_label: Label
+    created_at: datetime
+    draft: Optional[DraftChange]
+
+
+class ReviewItem(BaseModel):
+    case_id: str
+    version: str
+    run_id: Optional[str] = Field(description="null: the whole trial group")
+    verdict: Verdict
+    review_reason: str
+    kind: QueueKind
+    reviews: list[Review] = Field(description="oldest first")
+    reviewers: int = Field(description="people who reviewed it (PL11.R5 asks for two)")
+    disagreement: bool = Field(description="reviewers' latest decisions differ")
+
+
+class ReviewGroup(BaseModel):
+    kind: QueueKind
+    title: str
+    items: list[ReviewItem]
+
+
+class ReviewQueue(BaseModel):
+    evaluation_id: str
+    total: int
+    counts: dict[QueueKind, int]
+    groups: list[ReviewGroup]

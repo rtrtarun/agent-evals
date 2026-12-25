@@ -5,21 +5,21 @@
       "id": "PL1",
       "name": "Multi-tenancy",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl1-multi-tenancy"
     },
     {
       "id": "PL2",
       "name": "Accounts and roles",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl2-accounts-and-roles-rbac"
     },
     {
       "id": "PL3",
       "name": "Audit log",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl3-audit-log"
     },
     {
@@ -75,7 +75,7 @@
       "id": "PL11",
       "name": "Human review",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl11-human-review-and-annotation"
     },
     {

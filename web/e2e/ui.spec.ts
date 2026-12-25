@@ -120,6 +120,10 @@ const SCREENS = [
   ["Checks", "/checks", "Checks"],
   ["Datasets", "/datasets", "Datasets"],
   ["Status", "/status", "Platform status"],
+  ["Review queue", "/review", "Review queue"],
+  ["Audit log", "/audit", "Audit log"],
+  ["Members", "/members", "Members and roles"],
+  ["Settings", "/settings", "Settings"],
   ["Not found", "/no-such-screen", "Not found"],
 ] as const;
 
@@ -135,6 +139,45 @@ for (const [name, path, heading] of SCREENS) {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 }
+
+test("S9 sign-in page passes axe", async ({ page }) => {
+  await page.goto("/signin?error=state");
+  await expect(page.getByRole("heading", { level: 1, name: "Agent evals" })).toBeVisible();
+  await expect(page.getByRole("alert")).toContainText("expired");
+  await noAxeViolations(page);
+});
+
+// M2 exit criterion 4 (PL11.T1, T2): the sample queue has 10 items in the groups of
+// report.json, and a review changes no verdict and adds one audit row.
+test("S8 shows the report's review queue, and a review changes no verdict", async ({ page, request }) => {
+  const eid = await evaluationOf(request, "cases");
+  const queue = report.human_review_queue;
+  const nonDeterministic = queue.filter((q) => q.review_reason === "NON_DETERMINISTIC_TRIALS").length;
+  expect([queue.length, nonDeterministic]).toEqual([10, 3]);
+  const before = await (await request.get(`/api/v1/evaluations/${eid}`)).json();
+
+  await page.goto(`/review?e=${eid}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Review queue · 10 items" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Borderline verdicts (${queue.length - nonDeterministic})` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Non-deterministic trials (${nonDeterministic})` })).toBeVisible();
+
+  await page.getByRole("button", { name: "Review savings/examples/no-next-step" }).click();
+  const form = page.getByRole("form", { name: "Record a review" });
+  await form.getByRole("radio", { name: "Disagree" }).check();
+  await form.getByRole("combobox", { name: /Proposed expected label/ }).selectOption("bad");
+  await form.getByRole("textbox", { name: "Note" }).fill("End-to-end review: no next step offered.");
+  await form.getByRole("button", { name: "Record review" }).click();
+  // No GitHub App in local mode: the proposal is kept, nothing is opened.
+  await expect(form.getByRole("status")).toContainText("No GitHub App is set up");
+
+  const after = await (await request.get(`/api/v1/evaluations/${eid}`)).json();
+  expect(after.summary).toEqual(before.summary);
+  const audit = await (await request.get("/api/v1/audit?action=review.record")).json();
+  expect(audit[0]).toMatchObject({ action: "review.record" });
+  await page.goto(`/audit?e=${eid}&action=review.record`);
+  await page.getByRole("button", { name: "Verify chain" }).click();
+  await expect(page.getByRole("status")).toContainText("Chain intact");
+});
 
 test("the hostile run passes axe too", async ({ page, request }) => {
   const eid = await evaluationOf(request, "hostile");

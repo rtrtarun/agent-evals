@@ -15,6 +15,11 @@ from pathlib import Path
 
 from evalsuite import api, compare, manifest
 
+try:
+    from evalservice import scoped
+except ImportError:  # the service packages are optional
+    scoped = None
+
 from .helpers import ROOT
 
 HAS_SERVICE = all(importlib.util.find_spec(m) for m in ("fastapi", "psycopg", "httpx"))
@@ -36,6 +41,20 @@ def write_reports(folder, cases_dir=ROOT / "cases"):
 def as_json(value):
     """What a value looks like after a JSON round trip (tuples become lists)."""
     return json.loads(json.dumps(value))
+
+
+def local_client(url, **options):
+    """A TestClient in local mode, from a loopback address, sending the CSRF header."""
+    from fastapi.testclient import TestClient
+    from evalservice import app, config
+    service = app.create_app(url, migrate_on_start=False,
+                             settings=config.Settings(database_url=url, auth="local"), **options)
+    client = TestClient(service, client=("127.0.0.1", 50000), base_url="http://127.0.0.1:8001")
+    client.headers["X-CSRF-Token"] = service.state.auth.local_csrf
+    return client
+
+
+MIGRATIONS = sorted(p.stem for p in (ROOT / "evalservice" / "migrations").glob("*.sql"))
 
 
 class TempDatabase:
@@ -65,11 +84,14 @@ class Migrations(unittest.TestCase):
 
     def test_apply_on_empty_then_again_with_no_change(self):
         from evalservice import db
-        self.assertEqual(db.migrate(self.database.url), ["0001_init", "0002_app_role"])
+        self.assertEqual(db.migrate(self.database.url), MIGRATIONS)
         self.assertEqual(db.migrate(self.database.url), [])
+        from evalservice import scoped
         with db.connect(self.database.url) as conn:
-            tenants = conn.execute("SELECT tenant_id FROM tenants").fetchall()
+            tenants = scoped.rows(conn, scoped.cli("local"), "SELECT tenant_id FROM tenants")
+            unscoped = conn.execute("SELECT tenant_id FROM tenants").fetchall()
         self.assertEqual(tenants, [{"tenant_id": "local"}])
+        self.assertEqual(unscoped, [], "row-level security: no context, no rows")
 
     def test_a_changed_applied_migration_is_refused(self):
         import psycopg
@@ -85,8 +107,7 @@ class Migrations(unittest.TestCase):
 class Service(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        from fastapi.testclient import TestClient
-        from evalservice import app, db, ingest
+        from evalservice import db, ingest
         cls.database = TempDatabase()
         holder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(holder.cleanup)
@@ -96,7 +117,7 @@ class Service(unittest.TestCase):
         db.migrate(cls.database.url)
         with db.connect(cls.database.url) as conn:
             cls.eid, cls.outcome = ingest.store(conn, ingest.load(cls.reports, ROOT / "cases"))
-        cls.client = TestClient(app.create_app(cls.database.url, migrate_on_start=False))
+        cls.client = local_client(cls.database.url)
         cls.addClassCleanup(cls.client.close)
 
     def get(self, path, status=200, **params):
@@ -126,7 +147,8 @@ class Service(unittest.TestCase):
         from evalservice import db, ingest
         with db.connect(self.database.url) as conn:
             again = ingest.store(conn, ingest.load(self.reports, ROOT / "cases"))
-            count = conn.execute("SELECT count(*) AS n FROM evaluations").fetchone()["n"]
+            count = scoped.row(conn, scoped.cli("local"),
+                               "SELECT count(*) AS n FROM evaluations")["n"]
         self.assertEqual(again, (self.eid, "exists"))
         self.assertEqual(count, 1)
 
@@ -213,11 +235,20 @@ class Service(unittest.TestCase):
         self.assertEqual(len(features), 30)
         self.assertEqual(next(f for f in features if f["id"] == "PL4")["status"], "built")
 
-    def test_exit_criterion_4_every_route_is_read_only(self):
-        paths = [r.path for r in self.client.app.routes if r.path.startswith("/api/v1")]
+    def test_the_m1_read_routes_stay_read_only(self):
+        """M1 exit criterion 4, kept for the M1 routes; M2 writes are listed in test_team."""
+        paths = [r.path for r in self.client.app.routes if r.path.startswith("/api/v1")
+                 and set(getattr(r, "methods", ())) == {"GET"}
+                 and not r.path.startswith(("/api/v1/me", "/api/v1/auth", "/api/v1/audit",
+                                            "/api/v1/tenants", "/api/v1/members",
+                                            "/api/v1/api-keys", "/api/v1/integrations"))
+                 and "review" not in r.path]
         self.assertGreaterEqual(len(paths), 13)
+        writable = {"/api/v1/evaluations"}
         for path in paths:
             for method in ("POST", "PUT", "PATCH", "DELETE"):
+                if path in writable and method == "POST":
+                    continue
                 response = self.client.request(method, path.replace("{", "").replace("}", ""))
                 self.assertEqual(response.status_code, 405, f"{method} {path}")
                 self.assertEqual(response.json()["code"], "invalid")
@@ -254,7 +285,8 @@ class Service(unittest.TestCase):
         self.assertTrue(doc["openapi"].startswith("3.1"))
         routes = {r.path for r in self.client.app.routes if r.path.startswith("/api/v1")}
         self.assertEqual(set(doc["paths"]) | {"/api/v1/openapi.json"}, routes)
-        self.assertTrue(all(set(item) == {"get"} for item in doc["paths"].values()))
+        self.assertTrue(all(set(item) <= {"get", "post", "put", "delete"}
+                            for item in doc["paths"].values()))
         if importlib.util.find_spec("openapi_spec_validator"):
             from openapi_spec_validator import validate
             validate(doc)
@@ -284,7 +316,7 @@ class LateComparison(unittest.TestCase):
             loaded = ingest.load(self.reports, ROOT / "cases")
             second = ingest.store(conn, loaded)
             third = ingest.store(conn, loaded)
-            pairs = conn.execute("SELECT base, new FROM comparisons").fetchall()
+            pairs = scoped.rows(conn, scoped.cli("local"), "SELECT base, new FROM comparisons")
         self.assertEqual(first, "stored")
         self.assertEqual(second, (eid, "comparison added"))
         self.assertEqual(third, (eid, "exists"))
@@ -308,7 +340,7 @@ class WebServing(unittest.TestCase):
         (base / "secret.txt").write_text("secret", encoding="utf-8")
         self.headers = app.SECURITY_HEADERS
         self.client = TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
-                                                web_dir=web))
+                                                web_dir=web), base_url="http://127.0.0.1:8001")
         self.addCleanup(self.client.close)
 
     def test_files_and_client_routes(self):
@@ -343,8 +375,35 @@ class WebServing(unittest.TestCase):
         from fastapi.testclient import TestClient
         from evalservice import app
         with TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
-                                       web_dir="no/such/folder")) as client:
+                                       web_dir="no/such/folder"),
+                        base_url="http://127.0.0.1:8001") as client:
             self.assertEqual(client.get("/").status_code, 404)
+
+    def test_sr2_only_the_services_own_host_names_are_answered(self):
+        """DNS rebinding: a page on evil.test that resolves to 127.0.0.1 sends Host:
+        evil.test, and must not reach a local-mode service through the browser."""
+        from fastapi.testclient import TestClient
+        from evalservice import app, config
+        for host in ("evil.test", "127.0.0.1.evil.test", "evil.test:8001", ""):
+            with self.subTest(host=host):
+                response = self.client.get("/api/v1/health", headers={"host": host})
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(response.json()["code"], "invalid")
+                self.assertEqual(response.headers["X-Content-Type-Options"], "nosniff")
+        for host in ("127.0.0.1:8001", "localhost:5173", "LOCALHOST", "[::1]:8001"):
+            with self.subTest(host=host):
+                self.assertEqual(self.client.get("/api/v1/health", headers={"host": host})
+                                 .status_code, 200)
+        public = config.Settings(database_url="postgresql://unused", auth="oidc",
+                                 public_url="https://evals.example.com",
+                                 extra_hosts=("service",))
+        with TestClient(app.create_app("postgresql://unused", migrate_on_start=False,
+                                       settings=public)) as client:
+            for host, status in (("evals.example.com", 200), ("service:8001", 200),
+                                 ("127.0.0.1:8001", 400), ("evil.test", 400)):
+                with self.subTest(host=host):
+                    self.assertEqual(client.get("/api/v1/health", headers={"host": host})
+                                     .status_code, status)
 
 
 if __name__ == "__main__":

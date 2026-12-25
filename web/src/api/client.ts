@@ -1,7 +1,7 @@
 // Typed client for /api/v1. The types come from the service's OpenAPI file (schema.ts is
 // generated: npm run types), so the UI and the API cannot drift apart (PL27.R4).
 // The UI shows what these calls return and never computes a verdict or count (PL23.R1).
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import createClient from "openapi-fetch";
 import type { components, paths } from "./schema";
 
@@ -12,6 +12,37 @@ const client = createClient<paths>({
   baseUrl: globalThis.location?.origin ?? "http://localhost",
   // Resolved on each call, so tests can replace globalThis.fetch.
   fetch: (request: Request) => globalThis.fetch(request),
+});
+
+// Writes need the session's CSRF token (M2.3). /me returns it; every unsafe call sends it.
+// A write made before /me has answered (a fast click after a page load) waits for it.
+let csrfToken: string | null = null;
+let loadingToken: Promise<void> | null = null;
+
+async function tokenForWrites() {
+  loadingToken ??= client
+    .GET("/api/v1/me")
+    .then(({ data }) => {
+      csrfToken = data?.csrf_token ?? null;
+    })
+    .finally(() => {
+      loadingToken = null;
+    });
+  await loadingToken;
+}
+
+/** Forget the token: on sign-out, and between tests. */
+export function forgetCsrfToken() {
+  csrfToken = null;
+}
+
+client.use({
+  async onRequest({ request }) {
+    if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return request;
+    if (!csrfToken) await tokenForWrites();
+    if (csrfToken) request.headers.set("X-CSRF-Token", csrfToken);
+    return request;
+  },
 });
 
 export class ApiError extends Error {
@@ -137,3 +168,172 @@ export const useDatasetDiff = (datasetId: string | undefined, from?: string, to?
 
 export const useFeatures = () =>
   useQuery({ queryKey: ["features"], queryFn: () => unwrap(client.GET("/api/v1/platform/features")) });
+
+// -- M2: who is signed in, and what their role allows -------------------------------------
+
+export type Me = Schemas["Me"];
+
+/** The caller. A 401 means no one is signed in; the layout then sends them to /signin. */
+export const useMe = () =>
+  useQuery({
+    queryKey: ["me"],
+    retry: false,
+    queryFn: async () => {
+      const me = await unwrap(client.GET("/api/v1/me"));
+      csrfToken = me.csrf_token ?? null;
+      return me;
+    },
+  });
+
+/** Whether the server would allow the action. Only hides controls; the server decides. */
+export const can = (me: Me | undefined, action: string) => !!me?.actions.includes(action);
+
+/** A write that refreshes the given queries when it succeeds. */
+function useWrite<A, T>(call: (args: A) => Promise<T>, refresh: string[]) {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: call,
+    onSuccess: () => Promise.all(refresh.map((key) => queries.invalidateQueries({ queryKey: [key] }))),
+  });
+}
+
+/** For 204 replies, which have no body to unwrap. */
+async function done(call: Promise<{ error?: unknown; response: Response }>) {
+  const { error, response } = await call;
+  if (!response.ok) {
+    const message = error && typeof error === "object" && "error" in error ? String(error.error) : response.statusText;
+    throw new ApiError(message || `HTTP ${response.status}`, response.status);
+  }
+}
+
+export const useSwitchTenant = () => {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: (tenant_id: string) => unwrap(client.PUT("/api/v1/me/tenant", { body: { tenant_id } })),
+    onSuccess: () => queries.resetQueries(),   // every cached answer belonged to the old tenant
+  });
+};
+
+export const useSignOut = () => {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: () => done(client.POST("/api/v1/auth/logout")),
+    onSuccess: () => {
+      forgetCsrfToken();
+      return queries.resetQueries();
+    },
+  });
+};
+
+// S8 review queue and the S3 review panel (PL11)
+
+export const useReviewQueue = (eid?: string) =>
+  useQuery({
+    queryKey: ["review-queue", eid],
+    enabled: !!eid,
+    queryFn: () =>
+      unwrap(client.GET("/api/v1/evaluations/{eid}/review-queue", { params: { path: { eid: eid! } } })),
+  });
+
+export type ReviewRequest = Schemas["ReviewRequest"];
+
+export const useRecordReview = () =>
+  useWrite((body: ReviewRequest) => unwrap(client.POST("/api/v1/reviews", { body })), ["review-queue"]);
+
+// S14 audit log (PL3)
+
+export interface AuditFilters {
+  actor?: string;
+  action?: string;
+}
+
+export const useAudit = (filters: AuditFilters, enabled = true) =>
+  useQuery({
+    queryKey: ["audit", filters],
+    enabled,
+    queryFn: () => unwrap(client.GET("/api/v1/audit", { params: { query: filters } })),
+  });
+
+export const useVerifyAudit = () => useWrite(() => unwrap(client.POST("/api/v1/audit/verify")), []);
+
+// S15 members (PL2)
+
+export const useMembers = (enabled = true) =>
+  useQuery({ queryKey: ["members"], enabled, queryFn: () => unwrap(client.GET("/api/v1/members")) });
+
+export const useAddMember = () =>
+  useWrite((body: Schemas["MemberRequest"]) => unwrap(client.POST("/api/v1/members", { body })), ["members", "audit"]);
+
+export const useRemoveMember = () =>
+  useWrite(
+    (user_id: string) => done(client.DELETE("/api/v1/members/{user_id}", { params: { path: { user_id } } })),
+    ["members", "audit"],
+  );
+
+// S16 settings: API keys, integrations, tenants (PL1, PL2)
+
+export const useApiKeys = (enabled = true) =>
+  useQuery({ queryKey: ["api-keys"], enabled, queryFn: () => unwrap(client.GET("/api/v1/api-keys")) });
+
+export const useCreateKey = () =>
+  useWrite((body: Schemas["ApiKeyRequest"]) => unwrap(client.POST("/api/v1/api-keys", { body })), ["api-keys", "audit"]);
+
+export const useRevokeKey = () =>
+  useWrite(
+    (key_id: string) => done(client.DELETE("/api/v1/api-keys/{key_id}", { params: { path: { key_id } } })),
+    ["api-keys", "audit"],
+  );
+
+export const useIntegrations = (enabled = true) =>
+  useQuery({ queryKey: ["integrations"], enabled, queryFn: () => unwrap(client.GET("/api/v1/integrations")) });
+
+export const useSetGithub = () =>
+  useWrite(
+    (body: Schemas["GithubSecret"]) => unwrap(client.PUT("/api/v1/integrations/github", { body })),
+    ["integrations", "audit"],
+  );
+
+export const useSetLangfuse = () =>
+  useWrite(
+    (body: Schemas["LangfuseSecret"]) => unwrap(client.PUT("/api/v1/integrations/langfuse", { body })),
+    ["integrations", "audit"],
+  );
+
+export const useRemoveIntegration = () =>
+  useWrite(
+    (name: Schemas["Integration"]["name"]) =>
+      done(client.DELETE("/api/v1/integrations/{name}", { params: { path: { name } } })),
+    ["integrations", "audit"],
+  );
+
+export const useTenants = (enabled = true) =>
+  useQuery({ queryKey: ["tenants"], enabled, queryFn: () => unwrap(client.GET("/api/v1/tenants")) });
+
+export const useCreateTenant = () =>
+  useWrite((body: Schemas["TenantRequest"]) => unwrap(client.POST("/api/v1/tenants", { body })), ["tenants", "me"]);
+
+export const useSetLimit = () =>
+  useWrite(
+    ({ tenant_id, evaluations_per_hour }: { tenant_id: string; evaluations_per_hour: number | null }) =>
+      unwrap(
+        client.PUT("/api/v1/tenants/{tenant_id}/limits", {
+          params: { path: { tenant_id } },
+          body: { evaluations_per_hour },
+        }),
+      ),
+    ["tenants"],
+  );
+
+export const useDeleteTenant = () =>
+  useWrite(
+    (tenant_id: string) =>
+      unwrap(
+        client.DELETE("/api/v1/tenants/{tenant_id}", {
+          params: { path: { tenant_id }, query: { confirm: tenant_id } },
+        }),
+      ),
+    ["tenants", "me"],
+  );
+
+/** The export is a file: the browser downloads it from this address with the session cookie. */
+export const exportUrl = (tenant_id: string) => `/api/v1/tenants/${encodeURIComponent(tenant_id)}/export`;

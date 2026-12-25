@@ -5,15 +5,17 @@ import { RouterProvider, createMemoryRouter } from "react-router";
 import { vi } from "vitest";
 import { routes } from "./App";
 
-export type Handler = (url: URL) => unknown | Response;
+export type Handler = (url: URL, request: Request) => unknown | Response | Promise<unknown>;
 
-/** Replace fetch: each /api/v1 path maps to a JSON body, a Response, or 404. */
+/** Replace fetch: each /api/v1 path maps to a JSON body, a Response, or 404. A key may
+ * name the method ("POST /reviews"); a bare path answers any method. */
 export function fakeApi(handlers: Record<string, Handler | unknown>) {
   const calls: URL[] = [];
   const fetch = vi.fn(async (request: Request) => {
     const url = new URL(request.url);
     calls.push(url);
-    const key = url.pathname.replace("/api/v1", "");
+    const path = url.pathname.replace("/api/v1", "");
+    const key = `${request.method} ${path}` in handlers ? `${request.method} ${path}` : path;
     if (!(key in handlers)) {
       return new Response(JSON.stringify({ error: `no route ${key}`, code: "not_found" }), {
         status: 404,
@@ -21,7 +23,7 @@ export function fakeApi(handlers: Record<string, Handler | unknown>) {
       });
     }
     const handler = handlers[key];
-    const body = typeof handler === "function" ? (handler as Handler)(url) : handler;
+    const body = typeof handler === "function" ? await (handler as Handler)(url, request) : handler;
     if (body instanceof Response) return body;
     return new Response(JSON.stringify(body), { headers: { "Content-Type": "application/json" } });
   });
@@ -53,4 +55,19 @@ export const EVALUATION_SUMMARY = {
   runs: 55,
   verdicts: { PASS: 34, BORDERLINE: 7, FAIL: 14 },
   label_mismatches: 0,
+};
+
+export const ME = {
+  auth: "oidc",
+  via: "session",
+  user: { user_id: "u_ada", email: "ada@example.com", name: "Ada" },
+  service_admin: false,
+  tenant_id: "acme",
+  role: "author",
+  tenants: [
+    { tenant_id: "acme", name: "Acme", role: "author" },
+    { tenant_id: "globex", name: "Globex", role: "viewer" },
+  ],
+  actions: ["read", "evaluation.start", "review.record"],
+  csrf_token: "csrf-from-me",
 };

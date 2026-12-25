@@ -1,4 +1,4 @@
-import type { UseQueryResult } from "@tanstack/react-query";
+import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
 // Every screen has loading, error and empty states (PL23.R8).
@@ -49,5 +49,26 @@ export function RecordedText({ text, label }: { text: string; label: string }) {
     <pre className="recorded" aria-label={label}>
       {text}
     </pre>
+  );
+}
+
+/** The server's reason when a write is refused; nothing while it has not failed. */
+export function MutationError({ mutation }: { mutation: Pick<UseMutationResult<unknown, Error, never>, "error"> }) {
+  if (!mutation.error) return null;
+  return (
+    <p className="state error" role="alert">
+      <span aria-hidden="true">✗ </span>
+      {mutation.error.message}
+    </p>
+  );
+}
+
+/** A link to a URL the service stored, shown only if it is https (never javascript: or data:). */
+export function SafeLink({ href, children }: { href: string | null | undefined; children: ReactNode }) {
+  if (!href || !/^https:\/\//.test(href)) return <>{children}</>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer">
+      {children}
+    </a>
   );
 }

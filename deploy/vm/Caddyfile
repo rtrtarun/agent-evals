@@ -1,0 +1,23 @@
+# TLS in front of the service (M2.7). A public EVALS_DOMAIN gets a Let's Encrypt
+# certificate; "localhost" gets one from Caddy's own CA, for a trial run.
+{
+	email {$ACME_EMAIL}
+}
+
+{$EVALS_DOMAIN} {
+	encode zstd gzip
+	# The service refuses bodies over 5 MB itself; stop larger ones here.
+	request_body {
+		max_size 6MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+	# The original Host goes through, so the service's host check (SR-2) sees it.
+	reverse_proxy service:8001
+	log {
+		output stdout
+		format json
+	}
+}

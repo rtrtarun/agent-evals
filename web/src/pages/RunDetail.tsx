@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router";
-import { useChecks, useRun } from "../api/client";
+import { useChecks, useReviewQueue, useRun } from "../api/client";
 import { CheckStatus, JudgeBadge, Label, Severity, Verdict } from "../components/Badges";
+import { ReviewForm, ReviewList } from "../components/ReviewPanel";
 import { ErrorState, Loading, Query, RecordedText } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
 import { short } from "../format";
@@ -13,6 +14,10 @@ export function RunDetail() {
   const { eid, isPending, error } = useEvaluationId();
   const run = useRun(eid, caseId, version, runId);
   const checks = useChecks(eid);
+  const queue = useReviewQueue(eid);
+  const queued = queue.data?.groups
+    .flatMap((g) => g.items)
+    .find((i) => i.case_id === caseId && i.version === version && i.run_id === runId);
   const names = new Map((checks.data ?? []).map((c) => [c.check_id, c.name]));
   if (error) return <ErrorState error={error} />;
   if (isPending) return <Loading what="evaluations" />;
@@ -105,6 +110,19 @@ export function RunDetail() {
                   </dl>
                 </section>
               </div>
+              <section aria-labelledby="review-heading">
+                <h2 id="review-heading">Review</h2>
+                {queued ? (
+                  <p>
+                    In the review queue: {queued.review_reason}
+                    {queued.disagreement && <span className="warning"> · reviewers disagree</span>}
+                  </p>
+                ) : (
+                  <p className="muted">Not in the review queue; it can still be reviewed.</p>
+                )}
+                {queued && <ReviewList reviews={queued.reviews} />}
+                <ReviewForm item={{ evaluation_id: eid!, case_id: caseId, version, run_id: runId }} />
+              </section>
             </>
           );
         }}

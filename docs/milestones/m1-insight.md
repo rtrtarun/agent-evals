@@ -1,6 +1,6 @@
 # M1 Insight: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 5](../platform-spec.md#5-m1-insight-read-only-ui-and-versioning). This page says how to build it: in what order, in which files, with which tests, and how to prove the milestone is done.
+**Status: built** (merged in PRs #4 and #5); see [docs/implementation/m1/](../implementation/m1/). What each feature must do is in [platform-spec.md section 5](../platform-spec.md#5-m1-insight-read-only-ui-and-versioning). This page says how to build it: in what order, in which files, with which tests, and how to prove the milestone is done.
 
 | | |
 |---|---|

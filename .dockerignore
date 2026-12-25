@@ -1,0 +1,14 @@
+# Only what the service image needs (deploy/vm/Dockerfile). Everything else stays out,
+# above all env files, keys, reports and the private PDF.
+**
+!requirements-service.txt
+!evalsuite/
+!evalservice/
+!web/
+web/node_modules
+web/dist
+web/playwright-report
+web/test-results
+**/__pycache__
+**/*.env
+**/.env*

@@ -1,10 +1,15 @@
-"""The M1 service: a read-only JSON API over the Postgres store, on 127.0.0.1:8001.
+"""The service: a JSON API over the Postgres store, on 127.0.0.1:8001 by default.
 
-Every /api/v1 route is GET (M1 exit criterion 4); results arrive by
-python -m evalservice ingest. Tenant 'local' until M2 adds sign-in. Errors have one shape:
-{"error": text, "code": "not_found" | "invalid" | "conflict" | "unavailable"}.
+Every route is guarded by auth.require(action), which turns the caller's credential into a
+TenantContext (PL1.R2, PL2.R3). Queries run through scoped.py under row-level security
+(PL1.R1). Each route's action is in its OpenAPI operation as x-action, so the route tables
+of the tests and of the docs come from the app itself. Errors have one shape:
+{"error": text, "code": "not_found" | "invalid" | "unauthorized" | "forbidden" | "conflict"
+| "too_large" | "unavailable"}.
 """
 import json
+import logging
+import re
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
@@ -16,34 +21,46 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from evalsuite import api
+from evalsuite.models import InputError
 
-from . import db, schemas, store
+from . import accounts, audit, config, db, ingest, reviews, schemas, store, tenants, vault
+from .auth import permissions
+from .auth.guard import Authenticator
 
-TENANT = "local"
 FEATURES = Path(__file__).with_name("features.json")
-_CODES = {404: "not_found", 409: "conflict", 503: "unavailable"}
+_CODES = {401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict",
+          413: "too_large", 429: "rate_limited", 503: "unavailable"}
 
 
-def _error(status, message):
-    return JSONResponse({"error": message, "code": _CODES.get(status, "invalid")}, status)
+def _error(status, message, headers=None):
+    return JSONResponse({"error": message, "code": _CODES.get(status, "invalid")}, status,
+                        headers=headers)
 
 
 def _missing(what):
     raise HTTPException(404, f"no {what}")
 
 
-def create_app(database_url=None, migrate_on_start=True, web_dir=None):
-    url = db.database_url(database_url)
+action = permissions.openapi
+
+
+def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=None,
+               http=None):
+    """http: an httpx.Client for the identity provider and GitHub; tests pass a fake."""
+    settings = settings or config.from_env(database_url=database_url)
+    url = db.database_url(settings.database_url or database_url)
 
     @asynccontextmanager
     async def lifespan(_app):
         if migrate_on_start:
-            db.migrate(url)
+            db.start(url)   # migrate as the owner; as evals_service, only check (SR-1)
         yield
 
-    app = FastAPI(title="Infra agent evals service", version="1.0.0", lifespan=lifespan,
+    app = FastAPI(title="Infra agent evals service", version="2.0.0", lifespan=lifespan,
                   openapi_url="/api/v1/openapi.json", docs_url=None, redoc_url=None,
-                  responses={404: {"model": schemas.Error}, 400: {"model": schemas.Error}})
+                  responses={400: {"model": schemas.Error}, 401: {"model": schemas.Error},
+                             403: {"model": schemas.Error}, 404: {"model": schemas.Error}})
+    app.state.settings = settings
 
     def conn():
         try:
@@ -55,65 +72,104 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None):
         finally:
             connection.close()
 
+    if http is None:
+        import httpx
+        http = httpx.Client(timeout=10, follow_redirects=False)
+    app.state.http = http
+    auth = Authenticator(settings, conn, http)
+    app.state.auth = auth
+
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):
-        return _error(exc.status_code, str(exc.detail))
+        return _error(exc.status_code, str(exc.detail), getattr(exc, "headers", None))
 
     @app.exception_handler(RequestValidationError)
     async def invalid(_request: Request, exc: RequestValidationError):
         problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
         return _error(400, problems)
 
-    def evaluation_or_404(c, eid):
-        found = store.evaluation(c, TENANT, eid)
+    def evaluation_or_404(c, ctx, eid):
+        found = store.evaluation(c, ctx, eid)
         return found if found is not None else _missing(f"evaluation {eid}")
 
-    @app.get("/api/v1/health", response_model=schemas.Health)
+    @app.get("/api/v1/health", response_model=schemas.Health, **action(permissions.PUBLIC))
     def health():
-        return {"status": "ok", "tenant": TENANT}
+        return {"status": "ok", "auth": settings.auth}
 
-    @app.get("/api/v1/evaluations", response_model=list[schemas.EvaluationSummary])
-    def list_evaluations(c=Depends(conn)):
-        return store.evaluations(c, TENANT)
+    @app.get("/api/v1/evaluations", response_model=list[schemas.EvaluationSummary],
+             **action("read"))
+    def list_evaluations(c=Depends(conn), ctx=Depends(auth.require("read"))):
+        return store.evaluations(c, ctx)
 
-    @app.get("/api/v1/evaluations/{eid}", response_model=schemas.Evaluation)
-    def get_evaluation(eid: str, c=Depends(conn)):
-        found = evaluation_or_404(c, eid)
+    @app.post("/api/v1/evaluations", response_model=schemas.EvaluationStarted, status_code=201,
+              responses={200: {"model": schemas.EvaluationStarted,
+                                "description": "already stored"}},
+              **action("evaluation.start"))
+    def start_evaluation(body: schemas.EvaluationRequest, c=Depends(conn),
+                         ctx=Depends(auth.require("evaluation.start"))):
+        """Grade the cases now, in the request (jobs come in M4), and store the result.
+        The same cases and code give the same evaluation id, so a repeat stores nothing."""
+        try:
+            tenants.check_limits(c, ctx, default=settings.default_evaluations_per_hour)
+        except tenants.LimitReached as error:
+            raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
+        try:
+            loaded = ingest.from_cases(body.cases, version=body.version)
+        except (InputError, ValueError, KeyError, TypeError) as error:
+            raise HTTPException(400, f"cases: {type(error).__name__}: {error}") from error
+        def audited(conn, eid, outcome):
+            audit.record(conn, ctx, "evaluation.start", f"evaluation:{eid}",
+                         {**body.model_dump(), "outcome": outcome})
+        try:
+            eid, outcome = ingest.store(c, loaded, body.dataset_id, ctx=ctx, on_stored=audited)
+        except ingest.IngestError as error:
+            raise HTTPException(409, str(error)) from error
+        return JSONResponse({"evaluation_id": eid, "outcome": outcome},
+                            201 if outcome == "stored" else 200)
+
+    @app.get("/api/v1/evaluations/{eid}", response_model=schemas.Evaluation, **action("read"))
+    def get_evaluation(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
+        found = evaluation_or_404(c, ctx, eid)
         report = found.pop("report")
         return {**found, **{k: report.get(k) for k in (
             "summary", "reliability", "human_review_queue", "label_mismatches", "by_split")}}
 
-    @app.get("/api/v1/evaluations/{eid}/manifest", response_model=dict)
-    def get_manifest(eid: str, c=Depends(conn)):
-        return evaluation_or_404(c, eid)["manifest"]
+    @app.get("/api/v1/evaluations/{eid}/manifest", response_model=dict, **action("read"))
+    def get_manifest(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
+        return evaluation_or_404(c, ctx, eid)["manifest"]
 
-    @app.get("/api/v1/evaluations/{eid}/runs", response_model=list[schemas.RunRow])
+    @app.get("/api/v1/evaluations/{eid}/runs", response_model=list[schemas.RunRow],
+             **action("read"))
     def list_runs(eid: str, version: Optional[str] = None,
                   verdict: Optional[schemas.Verdict] = None, check: Optional[str] = None,
                   split: Optional[str] = None, label_mismatch: Optional[bool] = None,
-                  case_id: Optional[str] = None, c=Depends(conn)):
-        evaluation_or_404(c, eid)
-        return store.runs(c, TENANT, eid, version, verdict, check, split, label_mismatch,
-                          case_id)
+                  case_id: Optional[str] = None, c=Depends(conn),
+                  ctx=Depends(auth.require("read"))):
+        evaluation_or_404(c, ctx, eid)
+        return store.runs(c, ctx, eid, version, verdict, check, split, label_mismatch, case_id)
 
     @app.get("/api/v1/evaluations/{eid}/runs/{case_id}/{version}/{run_id}",
-             response_model=schemas.RunDetail)
-    def get_run(eid: str, case_id: str, version: str, run_id: str, c=Depends(conn)):
-        found = store.run(c, TENANT, eid, case_id, version, run_id)
+             response_model=schemas.RunDetail, **action("read"))
+    def get_run(eid: str, case_id: str, version: str, run_id: str, c=Depends(conn),
+                ctx=Depends(auth.require("read"))):
+        found = store.run(c, ctx, eid, case_id, version, run_id)
         return found if found is not None else _missing(f"run {case_id}/{version}/{run_id}")
 
-    @app.get("/api/v1/evaluations/{eid}/checks", response_model=list[schemas.CheckStat])
-    def get_checks(eid: str, c=Depends(conn)):
-        evaluation_or_404(c, eid)
-        return store.check_stats(c, TENANT, eid)
+    @app.get("/api/v1/evaluations/{eid}/checks", response_model=list[schemas.CheckStat],
+             **action("read"))
+    def get_checks(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
+        evaluation_or_404(c, ctx, eid)
+        return store.check_stats(c, ctx, eid)
 
-    @app.get("/api/v1/evaluations/{eid}/compare", response_model=schemas.Comparison)
+    @app.get("/api/v1/evaluations/{eid}/compare", response_model=schemas.Comparison,
+             **action("read"))
     def compare(eid: str, base: str, new: str,
                 against: Optional[str] = Query(None, description="take base from this "
                                                "evaluation; checks must match (PL4.R2)"),
-                allow_check_change: bool = False, c=Depends(conn)):
-        new_eval = evaluation_or_404(c, eid)
-        base_eval = evaluation_or_404(c, against) if against else new_eval
+                allow_check_change: bool = False, c=Depends(conn),
+                ctx=Depends(auth.require("read"))):
+        new_eval = evaluation_or_404(c, ctx, eid)
+        base_eval = evaluation_or_404(c, ctx, against) if against else new_eval
         try:
             changed = api.check_comparable(base_eval["manifest"], new_eval["manifest"],
                                            allow_check_change)
@@ -128,45 +184,145 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None):
             raise HTTPException(400, str(error)) from error
         return {**result, "against": against, "changed_checks": changed}
 
-    @app.get("/api/v1/evaluations/{eid}/bisect", response_model=list[schemas.BisectEntry])
+    @app.get("/api/v1/evaluations/{eid}/bisect", response_model=list[schemas.BisectEntry],
+             **action("read"))
     def bisect(eid: str, versions: str = Query(..., description="oldest first: v1,v2,v3"),
-               case: Optional[str] = None, c=Depends(conn)):
-        report = evaluation_or_404(c, eid)["report"]
+               case: Optional[str] = None, c=Depends(conn), ctx=Depends(auth.require("read"))):
+        report = evaluation_or_404(c, ctx, eid)["report"]
         try:
             return api.bisect_result(report, [v for v in versions.split(",") if v], case)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
 
-    @app.get("/api/v1/datasets", response_model=list[schemas.Dataset])
-    def list_datasets(c=Depends(conn)):
-        return store.datasets(c, TENANT)
+    @app.get("/api/v1/datasets", response_model=list[schemas.Dataset], **action("read"))
+    def list_datasets(c=Depends(conn), ctx=Depends(auth.require("read"))):
+        return store.datasets(c, ctx)
 
-    @app.get("/api/v1/datasets/{dataset_id}/versions", response_model=list[schemas.DatasetVersion])
-    def list_versions(dataset_id: str, c=Depends(conn)):
-        found = store.dataset_versions(c, TENANT, dataset_id)
+    @app.get("/api/v1/datasets/{dataset_id}/versions", response_model=list[schemas.DatasetVersion],
+             **action("read"))
+    def list_versions(dataset_id: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
+        found = store.dataset_versions(c, ctx, dataset_id)
         return found if found is not None else _missing(f"dataset {dataset_id}")
 
-    @app.get("/api/v1/datasets/{dataset_id}/diff", response_model=schemas.DatasetDiff)
+    @app.get("/api/v1/datasets/{dataset_id}/diff", response_model=schemas.DatasetDiff,
+             **action("read"))
     def diff(dataset_id: str, from_: str = Query(..., alias="from"), to: str = Query(...),
-             c=Depends(conn)):
-        old, new = (store.members(c, TENANT, dataset_id, v) for v in (from_, to))
+             c=Depends(conn), ctx=Depends(auth.require("read"))):
+        old, new = (store.members(c, ctx, dataset_id, v) for v in (from_, to))
         if old is None or new is None:
             _missing(f"version {from_ if old is None else to} of dataset {dataset_id}")
         return api.diff_members(old, new)
 
-    @app.get("/api/v1/platform/features", response_model=list[schemas.Feature])
-    def features():
+    @app.get("/api/v1/platform/features", response_model=list[schemas.Feature],
+             **action("read"))
+    def features(_ctx=Depends(auth.require("read"))):
         return json.loads(FEATURES.read_text(encoding="utf-8"))["features"]
+
+    for register in _ROUTERS:
+        register(app, auth, conn)
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)
+        if response.status_code in (401, 403):
+            refused(request, response.status_code)
         response.headers.update(SECURITY_HEADERS)
+        if request.url.path.startswith("/api/"):
+            response.headers["Cache-Control"] = "no-store"   # credentials and tenant data
         return response
+
+    app.add_middleware(BodyLimit, limit=settings.max_body_bytes)
+    app.add_middleware(KnownHost, hosts=settings.allowed_hosts)
 
     if web_dir and Path(web_dir, "index.html").is_file():
         _serve_web(app, Path(web_dir).resolve())
     return app
+
+
+SECURITY_LOG = logging.getLogger("evalservice.security")
+logging.getLogger("evalservice").addHandler(logging.NullHandler())   # serve adds an output
+
+
+def refused(request, status):
+    """One JSON line per refused request (SR-4): who tried, never their secret. An API key
+    is named by its public id; a session only by the fact that there was one."""
+    header = request.headers.get("authorization", "")
+    key = re.match(r"(?i)bearer\s+evk_([0-9a-f]{12})_", header)
+    if key:
+        credential = f"key:{key.group(1)}"
+    elif header:
+        credential = "malformed authorization header"
+    elif any(name.endswith("evals_session") for name in request.cookies):
+        credential = "session cookie"
+    else:
+        credential = "none"
+    SECURITY_LOG.warning(json.dumps({
+        "event": "request.refused", "status": status, "method": request.method,
+        "path": request.url.path, "credential": credential,
+        "client": request.client.host if request.client else None}, sort_keys=True))
+
+
+# Route modules of later stages: register(app, auth, conn).
+_ROUTERS = [accounts.register, audit.register, tenants.register, vault.register,
+            reviews.register]
+
+
+class BodyLimit:
+    """Refuse request bodies over limit bytes with 413, before FastAPI reads them whole."""
+
+    def __init__(self, app, limit):
+        self.app, self.limit = app, limit
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        declared = dict(scope.get("headers") or []).get(b"content-length")
+        if declared is not None and (not declared.isdigit() or int(declared) > self.limit):
+            return await _too_large(self.limit, scope, receive, send)
+        seen = 0
+
+        async def counted():
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body", b""))
+                if seen > self.limit:
+                    raise _TooLarge()
+            return message
+        try:
+            return await self.app(scope, counted, send)
+        except _TooLarge:
+            return await _too_large(self.limit, scope, receive, send)
+
+
+class KnownHost:
+    """Refuse a request whose Host header names another site, with 400 (SR-2). Without it, a
+    web page could rebind its own domain to 127.0.0.1 and read a local-mode service, which
+    trusts loopback, from the developer's browser."""
+
+    def __init__(self, app, hosts):
+        self.app, self.hosts = app, frozenset(hosts)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        header = dict(scope.get("headers") or []).get(b"host", b"").decode("latin-1").lower()
+        host = header.rpartition(":")[0] if header.rpartition(":")[2].isdigit() else header
+        if host.strip("[]") not in self.hosts:
+            response = _error(400, "unknown host; use the service's own address")
+            response.headers.update(SECURITY_HEADERS)
+            return await response(scope, receive, send)
+        return await self.app(scope, receive, send)
+
+
+class _TooLarge(Exception):
+    pass
+
+
+async def _too_large(limit, scope, receive, send):
+    response = _error(413, f"request body over {limit} bytes")
+    response.headers.update({**SECURITY_HEADERS, "Cache-Control": "no-store"})
+    await response(scope, receive, send)
 
 
 # Scripts, styles, images and API calls from this origin only; no inline script, no

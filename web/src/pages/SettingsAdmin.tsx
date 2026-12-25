@@ -1,0 +1,216 @@
+import { useState } from "react";
+import {
+  useCreateTenant,
+  useDeleteTenant,
+  useIntegrations,
+  useRemoveIntegration,
+  useSetGithub,
+  useSetLangfuse,
+  useSetLimit,
+  useTenants,
+} from "../api/client";
+import { MutationError, Query } from "../components/States";
+import { when } from "../format";
+
+/** A form's text fields, typed as the request body they become. */
+function useFields<T extends Record<string, string>>(initial: T) {
+  const [fields, setFields] = useState(initial);
+  const bind = (name: keyof T & string) => ({
+    name,
+    value: fields[name],
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      setFields({ ...fields, [name]: event.target.value }),
+  });
+  return { fields, bind, reset: () => setFields(initial) };
+}
+
+/** Integrations: secrets go in and never come back out; only summaries are listed (PL1.R3). */
+export function Integrations() {
+  const list = useIntegrations();
+  const github = useSetGithub();
+  const langfuse = useSetLangfuse();
+  const remove = useRemoveIntegration();
+  const gh = useFields({ app_id: "", installation_id: "", repository: "", base_branch: "main", cases_path: "cases", private_key: "" });
+  const lf = useFields({ host: "", public_key: "", secret_key: "" });
+  return (
+    <section aria-labelledby="integrations-heading">
+      <h2 id="integrations-heading">Integrations</h2>
+      <Query query={list} what="integrations" empty="None set up.">
+        {(rows) => (
+          <ul>
+            {rows.map((i) => (
+              <li key={i.name}>
+                <strong>{i.name}</strong>{" "}
+                {Object.entries(i.summary)
+                  .map(([k, v]) => `${k}: ${String(v)}`)
+                  .join(" · ")}{" "}
+                <span className="muted">
+                  set by {i.updated_by}, {when(i.updated_at)}
+                </span>{" "}
+                <button type="button" className="link" aria-label={`Remove ${i.name}`} onClick={() => remove.mutate(i.name)}>
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Query>
+      <MutationError mutation={remove} />
+      <h3>GitHub App, for review pull requests</h3>
+      <form
+        className="stack"
+        aria-label="Set up the GitHub App"
+        onSubmit={(event) => {
+          event.preventDefault();
+          github.mutate(gh.fields, { onSuccess: gh.reset });
+        }}
+      >
+        <label>
+          App id <input required inputMode="numeric" {...gh.bind("app_id")} />
+        </label>
+        <label>
+          Installation id <input required inputMode="numeric" {...gh.bind("installation_id")} />
+        </label>
+        <label>
+          Repository (owner/name) <input required {...gh.bind("repository")} />
+        </label>
+        <label>
+          Base branch <input required {...gh.bind("base_branch")} />
+        </label>
+        <label>
+          Cases folder <input required {...gh.bind("cases_path")} />
+        </label>
+        <label>
+          Private key (PEM) <textarea required rows={4} autoComplete="off" spellCheck={false} {...gh.bind("private_key")} />
+        </label>
+        <button type="submit" disabled={github.isPending}>
+          Save GitHub App
+        </button>
+        <MutationError mutation={github} />
+      </form>
+      <h3>Langfuse</h3>
+      <form
+        className="stack"
+        aria-label="Set up Langfuse"
+        onSubmit={(event) => {
+          event.preventDefault();
+          langfuse.mutate(lf.fields, { onSuccess: lf.reset });
+        }}
+      >
+        <label>
+          Host (https) <input required type="url" {...lf.bind("host")} />
+        </label>
+        <label>
+          Public key <input required {...lf.bind("public_key")} />
+        </label>
+        <label>
+          Secret key <input required type="password" autoComplete="off" {...lf.bind("secret_key")} />
+        </label>
+        <button type="submit" disabled={langfuse.isPending}>
+          Save Langfuse
+        </button>
+        <MutationError mutation={langfuse} />
+      </form>
+    </section>
+  );
+}
+
+function TenantRow({ tenant }: { tenant: { tenant_id: string; name: string; members: number; evaluations: number; evaluations_per_hour?: number | null; created_at: string } }) {
+  const limit = useSetLimit();
+  const remove = useDeleteTenant();
+  const [cap, setCap] = useState(tenant.evaluations_per_hour?.toString() ?? "");
+  const [confirm, setConfirm] = useState("");
+  return (
+    <tr>
+      <td>
+        {tenant.name} <code className="muted">{tenant.tenant_id}</code>
+      </td>
+      <td>{tenant.members}</td>
+      <td>{tenant.evaluations}</td>
+      <td>
+        <form
+          className="row"
+          aria-label={`Limit of ${tenant.tenant_id}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            limit.mutate({ tenant_id: tenant.tenant_id, evaluations_per_hour: cap ? Number(cap) : null });
+          }}
+        >
+          <input type="number" min={1} aria-label="Evaluations per hour" placeholder="no limit" value={cap} onChange={(e) => setCap(e.target.value)} />
+          <button type="submit">Set</button>
+        </form>
+        <MutationError mutation={limit} />
+      </td>
+      <td>
+        <form
+          className="row"
+          aria-label={`Delete ${tenant.tenant_id}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            remove.mutate(tenant.tenant_id);
+          }}
+        >
+          <input aria-label={`Type ${tenant.tenant_id} to delete it`} placeholder={tenant.tenant_id} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+          <button type="submit" className="danger" disabled={confirm !== tenant.tenant_id}>
+            Delete
+          </button>
+        </form>
+        <MutationError mutation={remove} />
+      </td>
+    </tr>
+  );
+}
+
+/** Every tenant, for service admins only (PL1.R5, R6). Deleting keeps the audit log. */
+export function Tenants() {
+  const list = useTenants();
+  const create = useCreateTenant();
+  const form = useFields({ tenant_id: "", name: "", admin_email: "" });
+  return (
+    <section aria-labelledby="tenants-heading">
+      <h2 id="tenants-heading">All tenants (service admin)</h2>
+      <form
+        className="row"
+        aria-label="Create a tenant"
+        onSubmit={(event) => {
+          event.preventDefault();
+          create.mutate(form.fields, { onSuccess: form.reset });
+        }}
+      >
+        <label>
+          Tenant id <input required pattern="[a-z][a-z0-9\-]{1,39}" {...form.bind("tenant_id")} />
+        </label>
+        <label>
+          Name <input required {...form.bind("name")} />
+        </label>
+        <label>
+          First admin's email <input required type="email" {...form.bind("admin_email")} />
+        </label>
+        <button type="submit" disabled={create.isPending}>
+          Create tenant
+        </button>
+      </form>
+      <MutationError mutation={create} />
+      <Query query={list} what="tenants" empty="No tenants.">
+        {(rows) => (
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Tenant</th>
+                <th scope="col">Members</th>
+                <th scope="col">Evaluations</th>
+                <th scope="col">Evaluations per hour</th>
+                <th scope="col">Delete (keeps the audit log)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((t) => (
+                <TenantRow key={t.tenant_id} tenant={t} />
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Query>
+    </section>
+  );
+}
