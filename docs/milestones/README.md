@@ -1,0 +1,94 @@
+# Milestone implementation plans
+
+**Status: plans only. Nothing in this folder is built beyond M0.** Each page says how one milestone would be built: in what order, in which files, with which tests, and how to prove it is done.
+
+The three platform documents divide the work:
+
+- [platform-design.md](../platform-design.md) says why the platform looks the way it does.
+- [platform-spec.md](../platform-spec.md) says what each feature must do.
+- This folder says how to build each milestone.
+
+[future-features.md](../future-features.md) explains where PL24–PL30 came from.
+
+| Milestone | Plan | Features | Rough size | Owner decisions first |
+|---|---|---|---|---|
+| Owner decisions | [decisions.md](decisions.md) | D1–D19 with options | none | none |
+| M0 Foundation | [m0-foundation.md](m0-foundation.md) | Done | done | none |
+| M1 Insight | [m1-insight.md](m1-insight.md) | PL4, PL12, PL13, PL23, PL24–PL27 | 9 weeks | none open (D1 C, D2 C, D3 A, D13 A, D17 A) |
+| M2 Team | [m2-team.md](m2-team.md) | PL1, PL2, PL3, PL11 | 7 weeks | Approval for data to leave the machine (D4 A, D5 A, D6 A) |
+| M3 Data loop | [m3-data-loop.md](m3-data-loop.md) | PL21, PL19, PL17, PL29, PL16 | 7 weeks | none open (D7 A, D8 A+B, D18 A) |
+| M4 Operations | [m4-operations.md](m4-operations.md) | PL5, PL6, PL7, PL18, PL15, PL14, PL28, PL22 | 10 weeks | none open (D9 A, D10 A, D11 A, D14 A) |
+| M5 Scale | [m5-scale.md](m5-scale.md) | PL8, PL9 | 3 weeks | The cluster to use (D5 A, D15 A) |
+| M6 Ecosystem | [m6-ecosystem.md](m6-ecosystem.md) | PL10, PL20, PL30 | 8 weeks | none open (D3 A, D12 A with admins, D15 A, D16 A, D19 all three) |
+
+Sizes are rough, for one engineer, and include tests and docs. They are not commitments; re-estimate at each milestone's start.
+
+```mermaid
+flowchart LR
+    M0["M0 done"] --> M1["M1 Insight"]
+    M1 --> M2["M2 Team"]
+    M2 --> M3["M3 Data loop"]
+    M2 --> M4["M4 Operations"]
+    M3 --> M5["M5 Scale"]
+    M4 --> M5
+    M5 --> M6["M6 Ecosystem"]
+```
+
+M3 and M4 can run in parallel with two engineers. With one, the plans assume M3 first, with the minimal job runner from D18.
+
+---
+
+## How every plan is laid out
+
+1. **Summary:** goal, features, where it runs, new dependencies and size.
+2. **Entry gate:** the owner decisions, approvals and dependencies needed before work starts.
+3. **Design choices:** the few choices that shape the code, and the files added or changed.
+4. **Work packages** (`M<n>.<k>`), each with:
+   - the spec ids it covers;
+   - its size;
+   - the build steps;
+   - the tests, named by their spec test ids.
+5. **Order and pull requests:** one pull request per work package or small group, with what each waits for.
+6. **Exit checklist:** each exit criterion in the spec, and the test or check that shows it.
+7. **Risks** and what is **not** in the milestone.
+
+---
+
+## Rules every milestone keeps
+
+These come from [agents.md](../../agents.md) and [platform-spec.md section 1](../platform-spec.md#1-how-to-read-this):
+
+- **Approval per phase.** A milestone starts only after the owner signs off the one before it and approves the new one.
+- **Verdicts are never changed** by a feature, role, pack, review, judge or online score. A failed critical or high check is `FAIL`.
+- **Determinism.** The same input gives a byte-identical `report.json`. Ids, times, tenants, traces and costs stay outside it.
+- **The core stays small.** `evalsuite/` imports only the standard library. Service dependencies live in `evalservice/` (Python) and `web/` (JavaScript) from M1. They are pinned and approved (D17, D1).
+- **Tests and docs.**
+  - Every check has pass, fail and not-applicable tests, and every bug fix adds a regression test.
+  - Tests and commits use spec ids.
+  - Docs change in the same commit as the code.
+- **Sample reports stay put.** New report sections appear only when their data exists. The CI step that checks committed reports must keep passing.
+- **Safety review.** Any change to `evalsuite/checks/`, `text.py`, the mock environment or the verdict logic is followed by the safety-guard subagent.
+- **Nothing leaves the machine without approval.** From M2 on, the deploy step in each plan needs it.
+
+## Decisions raised by these plans
+
+The options for every decision, D1–D19, with their trade-offs, are in [decisions.md](decisions.md). Reply with an id and a letter, such as "D1 A".
+
+The plans add three decisions to [platform-spec.md section 14](../platform-spec.md#14-decisions-for-the-owner):
+
+| Id | Decision | Milestone | Recommendation |
+|---|---|---|---|
+| D17 | Service stack for `evalservice/` | M1 | FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned |
+| D18 | How M3 runs background work before M4's job queue | M3 | Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
+| D19 | How pack code is isolated | M6 | A separate container with no network and a read-only filesystem; only signed packs load |
+
+## Package layout over time
+
+| Milestone | `evalsuite/` (core, standard library only) | `evalservice/` (service, pinned dependencies) |
+|---|---|---|
+| M1 | `manifest`, `datasets`, `bisect`, `checks/c12_trajectory`, `pr_comment`, `pytest_plugin`, `routes`, `openapi`, `mcp` | app, Postgres migrations, ingest, read API; the React app in `web/` |
+| M2 | unchanged | auth, tenants, row-level security, audit, reviews, GitHub App; M2 screens in `web/` |
+| M3 | unchanged | jobs (minimal), ingest (sources, mapper, redaction), drafts, synth, registry |
+| M4 | `clusters`, the `on_event` hook | jobs (leases, retry, dead letters), metrics, tracing, alerts, calibration, online scoring |
+| M5 | unchanged | Dockerfile, Helm chart and release workflow at the repository root |
+| M6 | `checks/c13_conversation`, `turns` parsing, the pack loader guard | packs, install jobs, simulator, connectors |
