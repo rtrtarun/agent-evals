@@ -21,13 +21,13 @@ from starlette.exceptions import HTTPException
 from evalsuite import api
 from evalsuite.models import InputError
 
-from . import accounts, audit, config, db, ingest, schemas, store
+from . import accounts, audit, config, db, ingest, schemas, store, tenants, vault
 from .auth import permissions
 from .auth.guard import Authenticator
 
 FEATURES = Path(__file__).with_name("features.json")
 _CODES = {401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict",
-          413: "too_large", 503: "unavailable"}
+          413: "too_large", 429: "rate_limited", 503: "unavailable"}
 
 
 def _error(status, message, headers=None):
@@ -103,6 +103,10 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
                          ctx=Depends(auth.require("evaluation.start"))):
         """Grade the cases now, in the request (jobs come in M4), and store the result.
         The same cases and code give the same evaluation id, so a repeat stores nothing."""
+        try:
+            tenants.check_limits(c, ctx)
+        except tenants.LimitReached as error:
+            raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
         try:
             loaded = ingest.from_cases(body.cases, version=body.version)
         except (InputError, ValueError, KeyError, TypeError) as error:
@@ -227,7 +231,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
 
 
 # Route modules of later stages: register(app, auth, conn).
-_ROUTERS = [accounts.register, audit.register]
+_ROUTERS = [accounts.register, audit.register, tenants.register, vault.register]
 
 
 class BodyLimit:

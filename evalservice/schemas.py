@@ -13,7 +13,7 @@ Label = Optional[Literal["good", "borderline", "bad"]]
 class Error(BaseModel):
     error: str
     code: Literal["not_found", "invalid", "unauthorized", "forbidden", "conflict",
-                  "too_large", "unavailable"]
+                  "too_large", "rate_limited", "unavailable"]
 
 
 class Health(BaseModel):
@@ -292,3 +292,70 @@ class AuditVerification(BaseModel):
     first_seq: Optional[int] = Field(description="above 1 when D6 retention removed old rows")
     head_seq: int
     broken: Optional[AuditBreak] = Field(description="the first broken row, if any")
+
+
+# -- M2.2 tenants, integrations and limits -------------------------------------------------
+
+TenantId = Field(pattern=r"^[a-z][a-z0-9-]{1,39}$", description="lower case, digits, dashes")
+
+
+class TenantRow(BaseModel):
+    tenant_id: str
+    name: str
+    created_at: datetime
+    members: int
+    evaluations: int
+    evaluations_per_hour: Optional[int]
+
+
+class TenantRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    tenant_id: str = TenantId
+    name: str = Field(min_length=1, max_length=100)
+    admin_email: str = Field(min_length=3, max_length=320, pattern=r"^[^@\s]+@[^@\s]+$",
+                             description="the first admin; must have signed in once")
+
+
+class TenantCreated(BaseModel):
+    tenant_id: str
+    name: str
+    created_at: datetime
+
+
+class TenantLimitsRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    evaluations_per_hour: Optional[int] = Field(None, ge=1, le=100_000,
+                                                description="null removes the limit")
+
+
+class TenantLimits(BaseModel):
+    tenant_id: str
+    evaluations_per_hour: Optional[int]
+
+
+IntegrationName = Literal["langfuse", "github"]
+
+
+class Integration(BaseModel):
+    name: IntegrationName
+    summary: dict[str, Any] = Field(description="the non-secret settings; secrets never leave")
+    updated_by: str
+    updated_at: datetime
+
+
+class LangfuseSecret(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    host: str = Field(pattern=r"^https://[^\s/]+(/\S*)?$", max_length=300)
+    public_key: str = Field(min_length=1, max_length=200)
+    secret_key: str = Field(min_length=1, max_length=200)
+
+
+class GithubSecret(BaseModel):
+    """A GitHub App installed on the cases repository, for review draft pull requests."""
+    model_config = ConfigDict(extra="forbid")
+    app_id: str = Field(pattern=r"^[0-9]{1,12}$")
+    installation_id: str = Field(pattern=r"^[0-9]{1,15}$")
+    repository: str = Field(pattern=r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", max_length=200)
+    base_branch: str = Field("main", pattern=r"^[A-Za-z0-9_./-]{1,100}$")
+    cases_path: str = Field("cases", pattern=r"^[A-Za-z0-9_./-]{1,200}$")
+    private_key: str = Field(min_length=100, max_length=10_000, description="PEM, RSA")

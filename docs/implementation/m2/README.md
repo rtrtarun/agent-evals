@@ -7,8 +7,8 @@ The plan is [milestones/m2-team.md](../../milestones/m2-team.md), and the requir
 | M2.1 Tenant scoping and the first write route (PL1.R1, R2) | [01-tenant-scoping.md](01-tenant-scoping.md) | Built |
 | M2.3 Sign-in, sessions, API keys and roles (PL2) | [02-accounts-roles.md](02-accounts-roles.md) | Built; tried against a mock provider only |
 | M2.4 Audit log (PL3) and D6 retention | [03-audit-log.md](03-audit-log.md) | Built; no SIEM forwarding (should) |
-| M2.2 Tenants: create, export, delete, secrets, limits (PL1) | 04-tenants.md | Next |
-| M2.5 Human review and draft pull requests (PL11) | 05-review.md | Planned |
+| M2.2 Tenants: create, export, delete, secrets, limits (PL1) | [04-tenants.md](04-tenants.md) | Built; one of three limits (should) |
+| M2.5 Human review and draft pull requests (PL11) | 05-review.md | Next |
 | M2 screens S8, S9, S14, S15, S16 and the tenant switcher | 06-screens.md | Planned |
 | M2.6 Security review | 07-security-review.md | Planned |
 | M2.7 Deploy on one VM (D5) | 08-deploy.md | Waits for the owner's approval for data to leave the machine |

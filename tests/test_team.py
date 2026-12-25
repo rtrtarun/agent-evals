@@ -240,9 +240,11 @@ class Team:
         test.addClassCleanup(self.database.drop)
         db.migrate(self.database.url)
         self.idp = MockIdP()
+        from cryptography.fernet import Fernet
         self.settings = config.Settings(
             database_url=self.database.url, auth="oidc", oidc_issuer=ISSUER,
-            oidc_client_id=CLIENT_ID, oidc_client_secret=CLIENT_SECRET, public_url=PUBLIC_URL)
+            oidc_client_id=CLIENT_ID, oidc_client_secret=CLIENT_SECRET, public_url=PUBLIC_URL,
+            secret_key=Fernet.generate_key().decode())
         self.app = app.create_app(self.database.url, migrate_on_start=False,
                                   settings=self.settings, http=self.idp.http())
         with psycopg.connect(self.database.url, autocommit=True) as conn:
@@ -525,24 +527,50 @@ class AuditLog(unittest.TestCase):
                                (tenant,))[0]["n"]
 
     def write_calls(self):
-        """A valid call for every write route, in an order that works."""
+        """A valid call for every write route, in an order that works, and the tenant whose
+        chain it writes to."""
+        from cryptography.hazmat.primitives import serialization
+        from cryptography.hazmat.primitives.asymmetric import rsa
+        pem = rsa.generate_private_key(public_exponent=65537, key_size=2048).private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption()).decode()
         newcomer = self.team.sign_in("audit-newcomer", "newcomer@example.com")
+        root = self.team.sign_in("audit-root", "audit-root@example.com")
+        self.team.owner("UPDATE users SET service_admin = true WHERE user_id = %s",
+                        (root.user_id,))
         key = {}
 
         def make_key():
             response = self.admin.post("/api/v1/api-keys", json={"name": "a", "role": "viewer"})
             key["id"] = response.json()["key_id"]
             return response
+        admin = self.admin
         return [
-            ("POST", "/api/v1/evaluations",
-             lambda: self.admin.post("/api/v1/evaluations", json={"cases": one_case()})),
-            ("POST", "/api/v1/members", lambda: self.admin.post(
+            ("POST", "/api/v1/evaluations", "acme",
+             lambda: admin.post("/api/v1/evaluations", json={"cases": one_case()})),
+            ("POST", "/api/v1/members", "acme", lambda: admin.post(
                 "/api/v1/members", json={"email": "newcomer@example.com", "role": "viewer"})),
-            ("DELETE", "/api/v1/members/{user_id}",
-             lambda: self.admin.delete(f"/api/v1/members/{newcomer.user_id}")),
-            ("POST", "/api/v1/api-keys", make_key),
-            ("DELETE", "/api/v1/api-keys/{key_id}",
-             lambda: self.admin.delete(f"/api/v1/api-keys/{key['id']}")),
+            ("DELETE", "/api/v1/members/{user_id}", "acme",
+             lambda: admin.delete(f"/api/v1/members/{newcomer.user_id}")),
+            ("POST", "/api/v1/api-keys", "acme", make_key),
+            ("DELETE", "/api/v1/api-keys/{key_id}", "acme",
+             lambda: admin.delete(f"/api/v1/api-keys/{key['id']}")),
+            ("PUT", "/api/v1/integrations/langfuse", "acme", lambda: admin.put(
+                "/api/v1/integrations/langfuse",
+                json={"host": "https://lf.test", "public_key": "pk", "secret_key": "sk"})),
+            ("PUT", "/api/v1/integrations/github", "acme", lambda: admin.put(
+                "/api/v1/integrations/github",
+                json={"app_id": "1", "installation_id": "2", "repository": "o/cases",
+                      "private_key": pem})),
+            ("DELETE", "/api/v1/integrations/{name}", "acme",
+             lambda: admin.delete("/api/v1/integrations/github")),
+            ("POST", "/api/v1/tenants", "audited", lambda: root.post(
+                "/api/v1/tenants", json={"tenant_id": "audited", "name": "Audited",
+                                         "admin_email": "audit-root@example.com"})),
+            ("PUT", "/api/v1/tenants/{tenant_id}/limits", "audited", lambda: root.put(
+                "/api/v1/tenants/audited/limits", json={"evaluations_per_hour": 10})),
+            ("DELETE", "/api/v1/tenants/{tenant_id}", "audited", lambda: root.delete(
+                "/api/v1/tenants/audited", params={"confirm": "audited"})),
         ]
 
     def test_pl3_t1_each_write_route_adds_exactly_one_row(self):
@@ -553,17 +581,21 @@ class AuditLog(unittest.TestCase):
                   and r.openapi_extra["x-action"] not in (permissions.PUBLIC,
                                                           permissions.SIGNED_IN, "audit.read")
                   for m in r.methods if m != "GET"}
-        self.assertEqual(writes, {(m, p) for m, p, _ in calls},
+        self.assertEqual(writes, {(m, p) for m, p, _, _ in calls},
                          "a new write route needs a call here, and an audit row")
-        for method, path, call in calls:
+        for method, path, tenant, call in calls:
             with self.subTest(route=f"{method} {path}"):
-                before = self.count()
+                before = self.count(tenant)
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
-                self.assertEqual(self.count(), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:5]
-        self.assertEqual(actions, ["api_key.revoke", "api_key.create", "member.remove",
+                self.assertEqual(self.count(tenant), before + 1)
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:8]
+        self.assertEqual(actions, ["integration.remove", "integration.set", "integration.set",
+                                   "api_key.revoke", "api_key.create", "member.remove",
                                    "member.add", "evaluation.start"])
+        audited = [r["action"] for r in self.team.owner(
+            "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
+        self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
 
     def test_a_refused_write_adds_no_row(self):
         before = self.count()
@@ -674,6 +706,221 @@ class AuditLog(unittest.TestCase):
         with db.connect(self.team.database.url) as conn:
             result = audit.verify(conn, ctx)
         self.assertEqual((result["valid"], result["first_seq"], result["checked"]), (True, 3, 3))
+
+
+
+# -- M2.2 tenants ---------------------------------------------------------------------------
+
+def tar_files(data):
+    import io
+    import tarfile
+    with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
+        return {m.name: tar.extractfile(m).read().decode("utf-8") for m in tar.getmembers()}
+
+
+@NEEDS_DB
+class Tenants(unittest.TestCase):
+    """M2.2: tenant admin, export, delete, encrypted secrets and limits (PL1)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.team = Team(cls)
+        cls.root = cls.team.sign_in("root", "root@example.com")
+        cls.team.owner("UPDATE users SET service_admin = true WHERE user_id = %s",
+                       (cls.root.user_id,))
+        cls.acme = cls.team.member("acme-admin", "acme", "admin")
+        cls.globex = cls.team.member("globex-admin", "globex", "admin")
+
+    def test_a_service_admin_creates_and_lists_tenants(self):
+        future = self.team.sign_in("founder", "founder@example.com")
+        refused = self.acme.post("/api/v1/tenants", json={
+            "tenant_id": "initech", "name": "Initech", "admin_email": "founder@example.com"})
+        self.assertEqual(refused.status_code, 403)
+        key, _ = self.team.key(self.acme, "admin", "no-service-powers")
+        self.assertEqual(key.get("/api/v1/tenants").status_code, 403)
+        missing = self.root.post("/api/v1/tenants", json={
+            "tenant_id": "initech", "name": "Initech", "admin_email": "nobody@example.com"})
+        self.assertEqual(missing.status_code, 404)
+        made = self.root.post("/api/v1/tenants", json={
+            "tenant_id": "initech", "name": "Initech", "admin_email": "founder@example.com"})
+        self.assertEqual(made.status_code, 201, made.text)
+        again = self.root.post("/api/v1/tenants", json={
+            "tenant_id": "initech", "name": "Again", "admin_email": "founder@example.com"})
+        self.assertEqual(again.status_code, 409)
+        listed = {t["tenant_id"]: t for t in self.root.get("/api/v1/tenants").json()}
+        self.assertEqual(listed["initech"]["members"], 1)
+        me = future.put("/api/v1/me/tenant", json={"tenant_id": "initech"}).json()
+        self.assertEqual(me["role"], "admin")
+        [event] = future.get("/api/v1/audit").json()
+        self.assertEqual((event["action"], event["actor"]),
+                         ("tenant.create", f"user:{self.root.user_id}"))
+
+    def test_pl1_t1_no_route_shows_another_tenants_rows(self):
+        """Tenant 'theirs' has an evaluation, dataset, key, member and integration that exist
+        nowhere else (ids are content hashes, so its case is unique to it). The admin of
+        tenant 'ours' calls every route with those ids: 404 each time, and none appears in
+        any list."""
+        self.team.owner("INSERT INTO tenants VALUES ('ours', 'Ours'), ('theirs', 'Theirs')")
+        ours = self.team.member("t1-ours", "ours", "admin")
+        theirs = self.team.member("t1-theirs", "theirs", "admin")
+        unique = dict(one_case()[0], case_id="theirs_only")
+        made = theirs.post("/api/v1/evaluations", json={"cases": [unique],
+                                                        "dataset_id": "theirs-set"})
+        eid = made.json()["evaluation_id"]
+        run = theirs.get(f"/api/v1/evaluations/{eid}/runs").json()[0]
+        _, key = self.team.key(theirs, "viewer", "theirs-key")
+        member = self.team.member("t1-theirs-viewer", "theirs", "viewer")
+        self.assertEqual(theirs.put("/api/v1/integrations/langfuse", json={
+            "host": "https://langfuse.theirs.test", "public_key": "pk-t",
+            "secret_key": "sk-t"}).status_code, 200)
+        ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
+               "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
+               "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse"}
+        query = {"compare": {"base": run["version"], "new": run["version"]},
+                 "bisect": {"versions": f"{run['version']},{run['version']}"},
+                 "diff": {"from": "x", "to": "y"}}
+        tried = []
+        for route in self.team.app.routes:
+            extra = getattr(route, "openapi_extra", None) or {}
+            if "{" not in getattr(route, "path", "") or extra.get("x-action") == "tenants.manage":
+                continue
+            path = route.path.format(**ids)
+            params = next((q for k, q in query.items() if path.endswith(k)), {})
+            for method in route.methods:
+                with self.subTest(route=f"{method} {route.path}"):
+                    response = ours.request(method, path, params=params)
+                    self.assertEqual(response.status_code, 404, response.text)
+                    tried.append(f"{method} {route.path}")
+        self.assertGreaterEqual(len(tried), 12, tried)
+        for path in ("/api/v1/evaluations", "/api/v1/datasets", "/api/v1/api-keys",
+                     "/api/v1/members", "/api/v1/audit", "/api/v1/integrations"):
+            with self.subTest(list=path):
+                body = ours.get(path)
+                self.assertEqual(body.status_code, 200)
+                for theirs_id in (eid, "theirs-set", key["key_id"], member.user_id,
+                                  '"tenant_id":"theirs"', "langfuse.theirs.test"):
+                    self.assertNotIn(theirs_id, body.text)
+        self.assertEqual(theirs.get(f"/api/v1/evaluations/{eid}").status_code, 200)
+
+    def test_pl1_t2_deleting_a_tenant_keeps_only_its_audit_rows(self):
+        from evalservice import audit, db, tenants
+        self.team.owner("INSERT INTO tenants VALUES ('doomed', 'Doomed')")
+        admin = self.team.member("doomed-admin", "doomed", "admin")
+        admin.post("/api/v1/evaluations", json={"cases": one_case()})
+        self.team.key(admin, "viewer", "doomed-key")
+        admin.put("/api/v1/integrations/langfuse", json={
+            "host": "https://lf.test", "public_key": "pk", "secret_key": "sk"})
+        self.root.put("/api/v1/tenants/doomed/limits", json={"evaluations_per_hour": 50})
+        self.assertEqual(self.root.delete("/api/v1/tenants/doomed").status_code, 400)
+        deleted = self.root.delete("/api/v1/tenants/doomed", params={"confirm": "doomed"})
+        self.assertEqual(deleted.status_code, 200, deleted.text)
+        self.assertGreater(deleted.json()["run_results"], 0)
+        import psycopg
+        from psycopg.rows import dict_row
+        with psycopg.connect(self.team.database.url, row_factory=dict_row) as conn:
+            tables = tenant_tables(conn)
+            left = {t: conn.execute(f"SELECT count(*) AS n FROM {t} WHERE tenant_id = 'doomed'")
+                    .fetchone()["n"] for t in tables}
+        self.assertEqual({t for t, n in left.items() if n}, {"audit_events", "audit_heads"})
+        self.assertEqual(set(tables), set(tenants.DELETE_ORDER) | set(tenants.KEPT_ON_DELETE))
+        self.assertEqual(set(tables), set(tenants.EXPORT))
+        with db.connect(self.team.database.url) as conn:
+            chain = audit.verify(conn, scoped.cli("doomed"))
+        last = self.team.owner("SELECT action FROM audit_events WHERE tenant_id = 'doomed' "
+                               "ORDER BY seq DESC LIMIT 1")[0]["action"]
+        self.assertTrue(chain["valid"])
+        self.assertEqual(last, "tenant.delete")
+        self.assertEqual(admin.get("/api/v1/evaluations").status_code, 403)
+
+    def test_pl1_r6_an_admin_exports_their_tenant_without_secrets(self):
+        self.acme.post("/api/v1/evaluations", json={"cases": one_case()})
+        self.acme.put("/api/v1/integrations/langfuse", json={
+            "host": "https://lf.acme.test", "public_key": "pk-a", "secret_key": "sk-never"})
+        response = self.acme.get("/api/v1/tenants/acme/export")
+        self.assertEqual(response.status_code, 200, response.text)
+        self.assertIn('filename="acme-export.tar.gz"', response.headers["content-disposition"])
+        files = tar_files(response.content)
+        index = json.loads(files["acme/index.json"])
+        self.assertGreater(index["files"]["run_results.jsonl"], 0)
+        everything = "".join(files.values())
+        for secret in ("sk-never", "key_sha256", "ciphertext", "token_sha256"):
+            self.assertNotIn(secret, everything)
+        last = json.loads(files["acme/audit_events.jsonl"].splitlines()[-1])
+        self.assertEqual(last["action"], "tenant.export")
+        self.assertTrue(all('"tenant_id": "acme"' in line or "tenant_id" not in line
+                            for name, text in files.items() if name.endswith(".jsonl")
+                            for line in text.splitlines()))
+        maintainer = self.team.member("acme-maintainer", "acme", "maintainer")
+        self.assertEqual(maintainer.get("/api/v1/tenants/acme/export").status_code, 403)
+        self.assertEqual(self.acme.get("/api/v1/tenants/globex/export").status_code, 404)
+        self.assertEqual(self.root.get("/api/v1/tenants/globex/export").status_code, 200)
+
+    def test_pl1_t3_the_same_cases_give_the_same_verdicts_in_two_tenants(self):
+        cases = [c for c in inline_cases() if c["case_id"].startswith("cleanup")]
+        stored = {}
+        for name, client in (("acme", self.acme), ("globex", self.globex)):
+            eid = client.post("/api/v1/evaluations", json={"cases": cases}).json()["evaluation_id"]
+            stored[name] = self.team.owner("SELECT report FROM evaluations WHERE tenant_id = %s "
+                                           "AND evaluation_id = %s", (name, eid))[0]["report"]
+        self.assertEqual(canonical(stored["acme"]), canonical(stored["globex"]))
+
+    def test_pl1_r3_secrets_are_encrypted_bound_to_their_row_and_rotatable(self):
+        from cryptography.fernet import Fernet
+        from evalservice import config, db, tenants, vault
+        put = self.globex.put("/api/v1/integrations/langfuse", json={
+            "host": "https://lf.secret.test", "public_key": "pk-s", "secret_key": "sk-top"})
+        self.assertEqual(put.json()["summary"], {"host": "https://lf.secret.test",
+                                                 "public_key": "pk-s"})
+        row = self.team.owner("SELECT ciphertext FROM tenant_secrets WHERE tenant_id = 'globex' "
+                              "AND name = 'langfuse'")[0]
+        self.assertNotIn("sk-top", row["ciphertext"])
+        ctx = scoped.TenantContext("globex", "admin", "cli")
+        with db.connect(self.team.database.url) as conn:
+            self.assertEqual(vault.read(conn, ctx, self.team.settings, "langfuse")["secret_key"],
+                             "sk-top")
+        with self.assertRaises(vault.SecretUnreadable):
+            vault.decrypt(self.team.settings, "acme", "langfuse", row["ciphertext"])
+        rotated = config.Settings(secret_key=f"{Fernet.generate_key().decode()},"
+                                             f"{self.team.settings.secret_key}")
+        with db.connect(self.team.database.url) as conn:
+            self.assertGreaterEqual(tenants.rotate_secrets(conn, rotated), 1)
+            only_new = config.Settings(secret_key=rotated.secret_key.split(",")[0])
+            self.assertEqual(vault.read(conn, ctx, only_new, "langfuse")["secret_key"], "sk-top")
+        off = self.team.settings.with_(secret_key=None)
+        from evalservice import app as service
+        from fastapi.testclient import TestClient
+        client = TestClient(service.create_app(self.team.database.url, migrate_on_start=False,
+                                               settings=off, http=self.team.idp.http()),
+                            base_url=PUBLIC_URL)
+        self.addCleanup(client.close)
+        client.cookies = self.globex.cookies
+        client.headers["X-CSRF-Token"] = self.globex.headers["X-CSRF-Token"]
+        self.assertEqual(client.put("/api/v1/integrations/langfuse", json={
+            "host": "https://x.test", "public_key": "p", "secret_key": "s"}).status_code, 503)
+
+    def test_pl1_r5_an_hourly_limit_stops_new_evaluations(self):
+        self.team.owner("INSERT INTO tenants VALUES ('capped', 'Capped')")
+        admin = self.team.member("capped-admin", "capped", "admin")
+        limit = self.root.put("/api/v1/tenants/capped/limits", json={"evaluations_per_hour": 2})
+        self.assertEqual(limit.status_code, 200)
+        for _ in range(2):
+            self.assertLess(admin.post("/api/v1/evaluations",
+                                       json={"cases": one_case()}).status_code, 300)
+        third = admin.post("/api/v1/evaluations", json={"cases": one_case()})
+        self.assertEqual((third.status_code, third.json()["code"]), (429, "rate_limited"))
+        self.assertEqual(third.headers["retry-after"], "3600")
+        self.root.put("/api/v1/tenants/capped/limits", json={"evaluations_per_hour": None})
+        self.assertLess(admin.post("/api/v1/evaluations",
+                                   json={"cases": one_case()}).status_code, 300)
+
+    def test_granting_service_admin_is_an_owner_command(self):
+        import psycopg
+        from evalservice import tenants
+        person = self.team.sign_in("ops", "ops@example.com")
+        self.assertEqual(person.get("/api/v1/tenants").status_code, 403)
+        with psycopg.connect(self.team.database.url) as owner:
+            self.assertEqual(tenants.grant_service_admin(owner, "OPS@example.com"), 1)
+        self.assertEqual(person.get("/api/v1/tenants").status_code, 200)
 
 
 if __name__ == "__main__":

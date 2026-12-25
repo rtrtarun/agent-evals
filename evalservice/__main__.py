@@ -1,4 +1,5 @@
-"""Command line: python -m evalservice {migrate,ingest,serve,openapi,audit-verify,retention}
+"""Command line: python -m evalservice {migrate,ingest,serve,openapi,audit-verify,retention,
+                                        grant-service-admin,rotate-secret-key}
 
 Needs requirements-service.txt and EVALS_DATABASE_URL (see deploy/local). These commands
 run on the database host as its owner; they are the operator's tools, not an HTTP route.
@@ -6,7 +7,7 @@ run on the database host as its owner; they are the operator's tools, not an HTT
 import argparse
 import sys
 
-from . import audit, config, db, ingest, retention, scoped
+from . import audit, config, db, ingest, retention, scoped, tenants
 from .auth.guard import LOOPBACK
 
 
@@ -30,6 +31,12 @@ def _parser():
     ver.add_argument("--tenant", default="local")
     ret = commands.add_parser("retention", help="delete runs over 1 year and audit over 7 (D6)")
     ret.add_argument("--dry-run", action="store_true", help="count, delete nothing")
+    adm = commands.add_parser("grant-service-admin",
+                              help="let a signed-in person create and delete tenants")
+    adm.add_argument("email")
+    adm.add_argument("--revoke", action="store_true")
+    commands.add_parser("rotate-secret-key",
+                        help="re-encrypt tenant secrets with the first EVALS_SECRET_KEY")
     return parser
 
 
@@ -76,6 +83,20 @@ def main(argv=None):
                 counts = retention.run(conn, dry_run=args.dry_run)
             verb = "due" if args.dry_run else "deleted"
             print(", ".join(f"{table} {n} {verb}" for table, n in counts.items()))
+            return 0
+        if args.command == "grant-service-admin":
+            import psycopg
+            with psycopg.connect(db.database_url()) as owner:
+                changed = tenants.grant_service_admin(owner, args.email, not args.revoke)
+            if not changed:
+                print(f"error: no signed-in user {args.email}", file=sys.stderr)
+                return 2
+            print(f"{args.email}: service admin {'removed' if args.revoke else 'granted'}")
+            return 0
+        if args.command == "rotate-secret-key":
+            with db.connect() as conn:
+                count = tenants.rotate_secrets(conn, config.from_env())
+            print(f"re-encrypted {count} tenant secrets with the first key")
             return 0
         settings = config.from_env(auth=args.auth)
     except (db.MigrationError, ingest.IngestError, ValueError) as error:
