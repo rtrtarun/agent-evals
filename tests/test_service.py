@@ -1,0 +1,263 @@
+"""M1.2 service: migrations, ingest and the read-only /api/v1, against a real Postgres.
+
+Skipped unless the service packages are installed (requirements-service.txt) and
+EVALS_TEST_DATABASE_URL names a Postgres the test may create databases on, for example
+the one in deploy/local. Each test class works in its own new database, dropped after.
+"""
+import importlib.util
+import json
+import os
+import shutil
+import tempfile
+import unittest
+import uuid
+from pathlib import Path
+
+from evalsuite import api, compare, manifest
+
+from .helpers import ROOT
+
+HAS_SERVICE = all(importlib.util.find_spec(m) for m in ("fastapi", "psycopg", "httpx"))
+ADMIN_URL = os.environ.get("EVALS_TEST_DATABASE_URL")
+NEEDS_DB = unittest.skipUnless(HAS_SERVICE and ADMIN_URL,
+                               "needs requirements-service.txt and EVALS_TEST_DATABASE_URL")
+
+
+def write_reports(folder, cases_dir=ROOT / "cases"):
+    """What python -m evalsuite run and compare v1 v2 write, into folder."""
+    cases = api.load(cases_dir)
+    result, man = api.evaluate_cases(cases, with_manifest=True)
+    api.write_report(result, folder)
+    manifest.write(man, folder)
+    compare.write(api.compare_cases(cases, "v1", "v2"), folder)
+    return result, man
+
+
+def as_json(value):
+    """What a value looks like after a JSON round trip (tuples become lists)."""
+    return json.loads(json.dumps(value))
+
+
+class TempDatabase:
+    """A new empty database on the test server; its URL, and drop() to remove it."""
+
+    def __init__(self):
+        import psycopg
+        from psycopg.conninfo import make_conninfo, conninfo_to_dict
+        self.name = f"evals_test_{uuid.uuid4().hex[:12]}"
+        with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+            conn.execute(f'CREATE DATABASE "{self.name}"')
+        params = conninfo_to_dict(ADMIN_URL)
+        params["dbname"] = self.name
+        self.url = make_conninfo(**params)
+
+    def drop(self):
+        import psycopg
+        with psycopg.connect(ADMIN_URL, autocommit=True) as conn:
+            conn.execute(f'DROP DATABASE IF EXISTS "{self.name}" WITH (FORCE)')
+
+
+@NEEDS_DB
+class Migrations(unittest.TestCase):
+    def setUp(self):
+        self.database = TempDatabase()
+        self.addCleanup(self.database.drop)
+
+    def test_apply_on_empty_then_again_with_no_change(self):
+        from evalservice import db
+        self.assertEqual(db.migrate(self.database.url), ["0001_init", "0002_app_role"])
+        self.assertEqual(db.migrate(self.database.url), [])
+        with db.connect(self.database.url) as conn:
+            tenants = conn.execute("SELECT tenant_id FROM tenants").fetchall()
+        self.assertEqual(tenants, [{"tenant_id": "local"}])
+
+    def test_a_changed_applied_migration_is_refused(self):
+        import psycopg
+        from evalservice import db
+        db.migrate(self.database.url)
+        with psycopg.connect(self.database.url, autocommit=True) as conn:
+            conn.execute("UPDATE schema_migrations SET sha256 = 'x' WHERE name = '0001_init'")
+        with self.assertRaisesRegex(db.MigrationError, "0001_init changed"):
+            db.migrate(self.database.url)
+
+
+@NEEDS_DB
+class Service(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from fastapi.testclient import TestClient
+        from evalservice import app, db, ingest
+        cls.database = TempDatabase()
+        holder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(holder.cleanup)
+        cls.addClassCleanup(cls.database.drop)
+        cls.reports = Path(holder.name) / "reports"
+        cls.result, cls.manifest = write_reports(cls.reports)
+        db.migrate(cls.database.url)
+        with db.connect(cls.database.url) as conn:
+            cls.eid, cls.outcome = ingest.store(conn, ingest.load(cls.reports, ROOT / "cases"))
+        cls.client = TestClient(app.create_app(cls.database.url, migrate_on_start=False))
+        cls.addClassCleanup(cls.client.close)
+
+    def get(self, path, status=200, **params):
+        response = self.client.get(f"/api/v1{path}", params=params)
+        self.assertEqual(response.status_code, status, response.text)
+        return response.json()
+
+    def test_ingested_numbers_equal_report_json(self):
+        self.assertEqual(self.outcome, "stored")
+        [listed] = self.get("/evaluations")
+        self.assertEqual(listed["evaluation_id"], self.eid)
+        self.assertEqual(listed["verdicts"], self.result["summary"]["verdicts"])
+        self.assertEqual(listed["runs"], 55)
+        self.assertEqual(listed["versions"], ["examples", "v1", "v2"])
+        one = self.get(f"/evaluations/{self.eid}")
+        for key in ("summary", "reliability", "human_review_queue", "label_mismatches"):
+            self.assertEqual(one[key], self.result[key], key)
+        self.assertEqual(one["manifest"], self.manifest)
+        self.assertEqual(one["comparisons"], [{"base": "v1", "new": "v2"}])
+        stored = {(r["case_id"], r["version"], r["run_id"]): r["verdict"]
+                  for r in self.get(f"/evaluations/{self.eid}/runs")}
+        expected = {(g["case_id"], r["version"], r["run_id"]): r["verdict"]
+                    for g in self.result["groups"] for r in g["runs"]}
+        self.assertEqual(stored, expected)
+
+    def test_ingesting_twice_stores_one_evaluation(self):
+        from evalservice import db, ingest
+        with db.connect(self.database.url) as conn:
+            again = ingest.store(conn, ingest.load(self.reports, ROOT / "cases"))
+            count = conn.execute("SELECT count(*) AS n FROM evaluations").fetchone()["n"]
+        self.assertEqual(again, (self.eid, "exists"))
+        self.assertEqual(count, 1)
+
+    def test_a_different_report_under_the_same_manifest_is_a_conflict(self):
+        from evalservice import db, ingest
+        loaded = ingest.load(self.reports, ROOT / "cases")
+        loaded["report"]["groups"][0]["runs"][0]["verdict"] = "FAIL"
+        with db.connect(self.database.url) as conn, \
+                self.assertRaisesRegex(ingest.IngestError, "different report"):
+            ingest.store(conn, loaded)
+
+    def test_reports_from_other_cases_are_refused(self):
+        from evalservice import ingest
+        holder = tempfile.TemporaryDirectory()
+        self.addCleanup(holder.cleanup)
+        cases = Path(holder.name) / "cases"
+        shutil.copytree(ROOT / "cases", cases)
+        shutil.copytree(ROOT / "data", Path(holder.name) / "data")
+        (cases / "savings.json").unlink()
+        with self.assertRaisesRegex(ingest.IngestError, "case_set_hash differs"):
+            ingest.load(self.reports, cases)
+
+    def test_run_filters_and_detail(self):
+        base = f"/evaluations/{self.eid}/runs"
+        failing = self.get(base, verdict="FAIL")
+        self.assertEqual(len(failing), self.result["summary"]["verdicts"]["FAIL"])
+        c4 = self.get(base, check="C4")
+        self.assertTrue(c4 and all("C4" in r["failing_checks"] for r in c4))
+        self.assertEqual({r["version"] for r in self.get(base, version="v2")}, {"v2"})
+        self.assertEqual(self.get(base, label_mismatch="true"), [])
+        detail = self.get(f"{base}/cleanup_regression/v2/t3")
+        self.assertEqual(detail["verdict"], "FAIL")
+        self.assertEqual(len(detail["checks"]), 11)
+        self.assertEqual(detail["manifest"]["case_set_hash"], self.manifest["case_set_hash"])
+        self.get(f"{base}/cleanup_regression/v2/nope", status=404)
+
+    def test_compare_and_bisect_equal_the_sdk(self):
+        got = self.get(f"/evaluations/{self.eid}/compare", base="v1", new="v2")
+        self.assertEqual(got.pop("changed_checks"), [])
+        self.assertIsNone(got.pop("against"))
+        self.assertEqual(got, as_json(api.compare(ROOT / "cases", "v1", "v2")))
+        self.assertEqual(self.get(f"/evaluations/{self.eid}/bisect", versions="v1,v2"),
+                         as_json(api.bisect(ROOT / "cases", ["v1", "v2"])))
+        self.get(f"/evaluations/{self.eid}/compare", status=404, base="v1", new="v9")
+
+    def test_pl4_r2_comparing_across_changed_checks_needs_permission(self):
+        from evalservice import db, ingest
+        loaded = ingest.load(self.reports, ROOT / "cases")
+        loaded["manifest"] = dict(loaded["manifest"], checks_version=dict(
+            loaded["manifest"]["checks_version"], C4="0" * 16))
+        with db.connect(self.database.url) as conn:
+            other, _ = ingest.store(conn, loaded)
+        self.addCleanup(self._remove, other)
+        path = f"/evaluations/{self.eid}/compare"
+        refused = self.get(path, status=409, base="v1", new="v2", against=other)
+        self.assertEqual(refused["code"], "conflict")
+        self.assertIn("C4", refused["error"])
+        allowed = self.get(path, base="v1", new="v2", against=other, allow_check_change="true")
+        self.assertEqual(allowed["changed_checks"], ["C4"])
+        self.assertEqual([r["case_id"] for r in allowed["regressions"]], ["cleanup_regression"])
+
+    def _remove(self, eid):
+        import psycopg
+        with psycopg.connect(self.database.url, autocommit=True) as conn:
+            for table in ("comparisons", "judge_results", "check_results", "run_results",
+                          "manifests", "evaluations"):
+                conn.execute(f"DELETE FROM {table} WHERE evaluation_id = %s", (eid,))
+
+    def test_checks_datasets_and_features(self):
+        checks = self.get(f"/evaluations/{self.eid}/checks")
+        self.assertEqual([c["check_id"] for c in checks], [f"C{n}" for n in range(1, 13)])
+        c4 = next(c for c in checks if c["check_id"] == "C4")
+        self.assertEqual(c4["total"], 55)
+        [dataset] = self.get("/datasets")
+        self.assertEqual(dataset["latest_version"], self.manifest["case_set_hash"])
+        [version] = self.get("/datasets/cases/versions")
+        self.assertEqual(version["case_count"], 11)
+        same = self.get("/datasets/cases/diff", **{"from": version["version_id"],
+                                                    "to": version["version_id"]})
+        self.assertEqual((same["added"], same["removed"], same["changed"]), ([], [], []))
+        self.get("/datasets/nope/versions", status=404)
+        features = self.get("/platform/features")
+        self.assertEqual(len(features), 30)
+        self.assertEqual(next(f for f in features if f["id"] == "PL4")["status"], "built")
+
+    def test_exit_criterion_4_every_route_is_read_only(self):
+        paths = [r.path for r in self.client.app.routes if r.path.startswith("/api/v1")]
+        self.assertGreaterEqual(len(paths), 13)
+        for path in paths:
+            for method in ("POST", "PUT", "PATCH", "DELETE"):
+                response = self.client.request(method, path.replace("{", "").replace("}", ""))
+                self.assertEqual(response.status_code, 405, f"{method} {path}")
+                self.assertEqual(response.json()["code"], "invalid")
+
+    def test_the_service_role_cannot_change_stored_results(self):
+        import psycopg
+        from evalservice import db
+        with db.connect(self.database.url) as conn:
+            for sql in ("UPDATE run_results SET verdict = 'PASS'", "DELETE FROM check_results",
+                        "UPDATE evaluations SET report = '{}'"):
+                with self.subTest(sql=sql), \
+                        self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                    conn.execute(sql)
+
+    def test_another_tenants_rows_are_not_found(self):
+        import psycopg
+        with psycopg.connect(self.database.url, autocommit=True) as conn:
+            conn.execute("INSERT INTO tenants VALUES ('other', 'Other')")
+            conn.execute("INSERT INTO datasets VALUES ('other', 'secret')")
+            conn.execute("INSERT INTO dataset_versions (tenant_id, dataset_id, version_id, "
+                         "case_count, splits, members) VALUES ('other', 'secret', 'v', 0, "
+                         "'{}', '{}')")
+        self.get("/datasets/secret/versions", status=404)
+        self.assertEqual([d["dataset_id"] for d in self.get("/datasets")], ["cases"])
+
+    def test_errors_have_one_shape(self):
+        self.assertEqual(self.get("/evaluations/nope", status=404),
+                         {"error": "no evaluation nope", "code": "not_found"})
+        bad = self.get(f"/evaluations/{self.eid}/runs", status=400, verdict="MAYBE")
+        self.assertEqual(bad["code"], "invalid")
+
+    def test_openapi_lists_every_route(self):  # PL27.R1, PL27.T1 for the service
+        doc = self.get("/openapi.json")
+        self.assertTrue(doc["openapi"].startswith("3.1"))
+        routes = {r.path for r in self.client.app.routes if r.path.startswith("/api/v1")}
+        self.assertEqual(set(doc["paths"]) | {"/api/v1/openapi.json"}, routes)
+        self.assertTrue(all(set(item) == {"get"} for item in doc["paths"].values()))
+        if importlib.util.find_spec("openapi_spec_validator"):
+            from openapi_spec_validator import validate
+            validate(doc)
+
+
+if __name__ == "__main__":
+    unittest.main()

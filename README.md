@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 131 tests (8 skip without DeepEval, pytest, openapi-spec-validator)
+python -m unittest                  # 146 tests (23 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -82,6 +82,18 @@ python -m pytest -p evalsuite.pytest_plugin cases   # one item per run, named ca
 ```
 
 A run item fails when its verdict differs from its label; each trial group adds a `C9` consistency item. See [06-pytest-plugin.md](docs/implementation/m1/06-pytest-plugin.md).
+
+### Service with Postgres
+
+An optional service keeps every evaluation in Postgres and serves them read-only at `127.0.0.1:8001/api/v1`, for the platform UI. Results go in with a local command, never over HTTP:
+
+```bash
+pip install -r requirements-service.txt         # FastAPI, psycopg; Postgres from deploy/local
+python -m evalservice ingest reports            # needs EVALS_DATABASE_URL
+python -m evalservice serve
+```
+
+See [08-service-store.md](docs/implementation/m1/08-service-store.md).
 
 ### Langfuse
 

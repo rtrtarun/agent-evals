@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 from pathlib import Path, PurePosixPath
 
-from .manifest import case_hash, case_set_hash
+from .manifest import case_hash, case_set_hash, set_hash
 from .models import InputError, load_cases
 
 
@@ -35,12 +35,21 @@ def version(cases):
     return {"version": case_set_hash(cases), "cases": len(cases), "splits": split_counts(cases)}
 
 
+def members(cases):
+    """{case_id: {"hash", "split"}}: what a store keeps to diff versions without the files."""
+    return {c.case_id: {"hash": case_hash(c), "split": c.split} for c in cases}
+
+
 def diff(old, new):
     """PL12.R5: which cases were added, removed or changed between two case sets."""
-    a = {c.case_id: case_hash(c) for c in old}
-    b = {c.case_id: case_hash(c) for c in new}
+    return diff_hashes({c.case_id: case_hash(c) for c in old},
+                       {c.case_id: case_hash(c) for c in new})
+
+
+def diff_hashes(a, b):
+    """diff() over {case_id: case_hash} maps."""
     return {
-        "from": case_set_hash(old), "to": case_set_hash(new),
+        "from": set_hash(a), "to": set_hash(b),
         "added": sorted(set(b) - set(a)), "removed": sorted(set(a) - set(b)),
         "changed": sorted(k for k in set(a) & set(b) if a[k] != b[k]),
     }

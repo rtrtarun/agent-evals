@@ -9,8 +9,7 @@ which the person starting the server chose. A request never names a file.
 import json
 import sys
 
-from . import api, routes, schemas
-from .checks import REGISTRY
+from . import api, schemas
 from .models import InputError
 
 PROTOCOL_VERSIONS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")  # newest first
@@ -68,9 +67,7 @@ class Server:
         if name == "compare":
             return api.compare_cases(self._cases(args), args["base"], args["new"])
         if name == "list_checks":
-            return {"checks": [{"check_id": k, "name": c.name, "dimension": c.dimension,
-                                "severity": c.severity, "scope": c.scope}
-                               for k, c in ((k, REGISTRY[k]) for k in routes.check_ids())]}
+            return {"checks": api.list_checks()}
         return self._explain(args)
 
     def _explain(self, args):

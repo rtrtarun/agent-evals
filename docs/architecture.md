@@ -42,6 +42,7 @@ cases/*.json + data/*.json
 | `evalsuite/pr_comment.py` | Pull-request comment (PL24): render with escaping, find by marker, create or edit |
 | `evalsuite/pytest_plugin.py` | Optional pytest plugin (PL25); the only module that imports pytest, and nothing imports it |
 | `evalsuite/langfuse_export.py` | Optional export to self-hosted Langfuse (`--langfuse`) |
+| `evalservice/` | Optional service (M1.2): Postgres store, migrations, `ingest`, read-only FastAPI `/api/v1`. Calls only `evalsuite.api` |
 
 ## Verdicts
 

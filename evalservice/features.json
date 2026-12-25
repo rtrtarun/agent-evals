@@ -1,0 +1,215 @@
+{
+  "_note": "S17 platform status. Update a feature's status in the commit that builds it.",
+  "features": [
+    {
+      "id": "PL1",
+      "name": "Multi-tenancy",
+      "milestone": "M2",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl1-multi-tenancy"
+    },
+    {
+      "id": "PL2",
+      "name": "Accounts and roles",
+      "milestone": "M2",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl2-accounts-and-roles-rbac"
+    },
+    {
+      "id": "PL3",
+      "name": "Audit log",
+      "milestone": "M2",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl3-audit-log"
+    },
+    {
+      "id": "PL4",
+      "name": "Workflow versioning",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl4-workflow-versioning-run-manifest"
+    },
+    {
+      "id": "PL5",
+      "name": "Jobs, retry, dead letters",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl5-job-queue-retry-and-dead-letter-queue"
+    },
+    {
+      "id": "PL6",
+      "name": "Metrics and Grafana",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl6-metrics-and-grafana-dashboards"
+    },
+    {
+      "id": "PL7",
+      "name": "OpenTelemetry",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl7-opentelemetry-tracing"
+    },
+    {
+      "id": "PL8",
+      "name": "CI/CD and release",
+      "milestone": "M5",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl8-cicd-and-release"
+    },
+    {
+      "id": "PL9",
+      "name": "Kubernetes",
+      "milestone": "M5",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl9-kubernetes-deployment"
+    },
+    {
+      "id": "PL10",
+      "name": "Marketplace",
+      "milestone": "M6",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl10-marketplace"
+    },
+    {
+      "id": "PL11",
+      "name": "Human review",
+      "milestone": "M2",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl11-human-review-and-annotation"
+    },
+    {
+      "id": "PL12",
+      "name": "Dataset versions and splits",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl12-dataset-versions-and-splits"
+    },
+    {
+      "id": "PL13",
+      "name": "Regression bisect",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl13-regression-bisect"
+    },
+    {
+      "id": "PL14",
+      "name": "Judge calibration tracking",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl14-judge-calibration-tracking"
+    },
+    {
+      "id": "PL15",
+      "name": "Cost and latency",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl15-cost-and-latency-tracking"
+    },
+    {
+      "id": "PL16",
+      "name": "Prompt and model registry",
+      "milestone": "M3",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl16-prompt-and-model-registry-link"
+    },
+    {
+      "id": "PL17",
+      "name": "Synthetic drafts",
+      "milestone": "M3",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl17-synthetic-case-drafts"
+    },
+    {
+      "id": "PL18",
+      "name": "Alerts",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl18-alerts"
+    },
+    {
+      "id": "PL19",
+      "name": "Redaction",
+      "milestone": "M3",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl19-personal-data-redaction"
+    },
+    {
+      "id": "PL20",
+      "name": "Multi-turn cases",
+      "milestone": "M6",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl20-multi-turn-cases"
+    },
+    {
+      "id": "PL21",
+      "name": "Trace import",
+      "milestone": "M3",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl21-trace-import-from-langfuse"
+    },
+    {
+      "id": "PL22",
+      "name": "Online evaluation",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl22-online-evaluation"
+    },
+    {
+      "id": "PL23",
+      "name": "Platform UI",
+      "milestone": "M1\u2013M6",
+      "status": "in progress",
+      "spec": "docs/platform-spec.md#pl23-platform-ui-m1-part"
+    },
+    {
+      "id": "PL24",
+      "name": "Pull-request comments",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl24-pull-request-comments-f1"
+    },
+    {
+      "id": "PL25",
+      "name": "pytest plugin",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl25-pytest-plugin-f2"
+    },
+    {
+      "id": "PL26",
+      "name": "Trajectory expectations",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl26-trajectory-expectations-f3"
+    },
+    {
+      "id": "PL27",
+      "name": "OpenAPI and MCP server",
+      "milestone": "M1",
+      "status": "built",
+      "spec": "docs/platform-spec.md#pl27-openapi-description-and-mcp-server-f4"
+    },
+    {
+      "id": "PL28",
+      "name": "Failure clustering",
+      "milestone": "M4",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl28-failure-clustering-f8"
+    },
+    {
+      "id": "PL29",
+      "name": "Adversarial cases",
+      "milestone": "M3",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl29-adversarial-cases-f5"
+    },
+    {
+      "id": "PL30",
+      "name": "Simulated users",
+      "milestone": "M6",
+      "status": "design",
+      "spec": "docs/platform-spec.md#pl30-simulated-users-f10"
+    }
+  ]
+}

@@ -47,7 +47,12 @@ def case_hash(case):
 
 def case_set_hash(cases):
     """Hash over every case, in case_id order. Equal cases on any machine give equal hashes."""
-    lines = [f"{c.case_id}\0{case_hash(c)}\n" for c in sorted(cases, key=lambda c: c.case_id)]
+    return set_hash({c.case_id: case_hash(c) for c in cases})
+
+
+def set_hash(hashes):
+    """The case-set hash from {case_id: case_hash}, so a store can recompute it."""
+    lines = [f"{case_id}\0{hashes[case_id]}\n" for case_id in sorted(hashes)]
     return _sha256("".join(lines).encode("utf-8"))
 
 
