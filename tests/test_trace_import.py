@@ -378,8 +378,13 @@ class Baseline(unittest.TestCase):
         self.assertEqual(manifest.case_set_hash(before), manifest.case_set_hash(after))
         self.assertEqual([manifest.case_hash(c) for c in before],
                          [manifest.case_hash(c) for c in after])
+        # M3.5: the loader reads tags and the report lists them on each group, so take
+        # them out before comparing. Everything graded is unchanged; source is ignored.
+        graded = api.evaluate_cases(after)
+        self.assertEqual({tuple(g.pop("tags")) for g in graded["groups"]},
+                         {("sample", "version:v1")})
         self.assertEqual(json.dumps(api.evaluate_cases(before), sort_keys=True),
-                         json.dumps(api.evaluate_cases(after), sort_keys=True))
+                         json.dumps(graded, sort_keys=True))
 
 
 def planted_trace(i):

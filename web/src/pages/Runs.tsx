@@ -4,7 +4,7 @@ import { Label, Verdict } from "../components/Badges";
 import { ErrorState, Loading, Query } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
 
-const FILTERS = ["version", "verdict", "check", "split", "case_id", "label_mismatch"] as const;
+const FILTERS = ["version", "verdict", "check", "split", "case_id", "tag", "label_mismatch"] as const;
 const CHECK_IDS = Array.from({ length: 12 }, (_, i) => `C${i + 1}`);
 
 /** Filters live in the query string, so a filtered list is a shareable URL (PL23.R6). */
@@ -83,6 +83,14 @@ export function Runs() {
           Case
           <input value={params.get("case_id") ?? ""} onChange={(e) => set("case_id", e.target.value)} />
         </label>
+        <label>
+          Tag
+          <input
+            value={params.get("tag") ?? ""}
+            placeholder="adversarial"
+            onChange={(e) => set("tag", e.target.value)}
+          />
+        </label>
         <label className="inline">
           <input
             type="checkbox"
@@ -107,6 +115,7 @@ export function Runs() {
                 <th scope="col">Failing checks</th>
                 <th scope="col">Label</th>
                 <th scope="col">Split</th>
+                <th scope="col">Tags</th>
               </tr>
             </thead>
             <tbody>
@@ -125,6 +134,7 @@ export function Runs() {
                     <Label value={r.expected_label} mismatch={r.label_mismatch} />
                   </td>
                   <td>{r.split}</td>
+                  <td>{r.tags?.join(", ") || <span className="muted">none</span>}</td>
                 </tr>
               ))}
             </tbody>

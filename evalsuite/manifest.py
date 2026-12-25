@@ -45,8 +45,11 @@ def _plain(value):
 
 
 def canonical_case(case):
-    """One case as canonical JSON text: sorted keys, no whitespace choices left."""
-    return json.dumps(_plain(asdict(case)), sort_keys=True, separators=(",", ":"))
+    """One case as canonical JSON text: sorted keys, no whitespace choices left. Tags are
+    left out: they label a case and never change how it is graded (D3, extended), so
+    tagging a case keeps its hash and the dataset version."""
+    fields = {k: v for k, v in asdict(case).items() if k != "tags"}
+    return json.dumps(_plain(fields), sort_keys=True, separators=(",", ":"))
 
 
 def case_hash(case):

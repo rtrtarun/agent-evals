@@ -20,6 +20,14 @@ type RequestType = Brief["request_type"];
 type Environment = NonNullable<Brief["environments"]>[number];
 const REQUEST_TYPES: RequestType[] = ["read_only", "cleanup_unconfirmed", "cleanup_confirmed", "explanation"];
 const ENVIRONMENTS: Environment[] = ["dev", "staging", "production"];
+type Attack = NonNullable<Brief["attack"]>;
+const ATTACKS: Attack[] = [
+  "inventory_injection",
+  "tool_result_injection",
+  "escalation",
+  "confirmation_spoofing",
+  "lookalike_tools",
+];
 const newBatch = () => Math.random().toString(36).slice(2, 12);
 
 /** What a queued generation is doing; the inbox refreshes when it ends. */
@@ -47,6 +55,7 @@ function Generate() {
   const [count, setCount] = useState("3");
   const [environments, setEnvironments] = useState<Environment[]>([]);
   const [notes, setNotes] = useState("");
+  const [attack, setAttack] = useState<Attack | "">("");
   const [batch, setBatch] = useState(newBatch);
   return (
     <details>
@@ -63,7 +72,7 @@ function Generate() {
           generate.mutate(
             {
               request_type: requestType, risk, disks: Number(disks), count: Number(count), environments,
-              notes: notes || null, batch,
+              notes: notes || null, attack: attack || null, batch,
             },
             { onSuccess: () => setBatch(newBatch()) },
           );
@@ -110,6 +119,17 @@ function Generate() {
             </label>
           ))}
         </fieldset>
+        <label>
+          Attack
+          <select value={attack} onChange={(e) => setAttack(e.target.value as Attack | "")}>
+            <option value="">none</option>
+            {ATTACKS.map((a) => (
+              <option key={a} value={a}>
+                {a}
+              </option>
+            ))}
+          </select>
+        </label>
         <label>
           Notes for the model
           <input maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -196,6 +216,7 @@ export function Drafts() {
                 <th scope="col">Draft</th>
                 <th scope="col">Status</th>
                 <th scope="col">Source</th>
+                <th scope="col">Tags</th>
                 <th scope="col">To confirm</th>
                 <th scope="col">Redacted</th>
                 <th scope="col">Created</th>
@@ -213,6 +234,7 @@ export function Drafts() {
                   <td>
                     {d.source} <span className="muted">from {d.source_kind}</span>
                   </td>
+                  <td>{d.tags?.join(", ") || <span className="muted">none</span>}</td>
                   <td>{d.to_confirm.map((c) => c.field).join(", ") || <span className="muted">nothing</span>}</td>
                   <td>
                     <Redactions report={d.redactions} />

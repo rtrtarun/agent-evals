@@ -94,4 +94,4 @@ Anything but `stop_reason: end_turn` is an error: a refusal, a cut-off reply or 
 - **The deployment image does not include the SDK.** `deploy/vm` installs `requirements-service.txt` only. Adding `anthropic` there is a dependency decision for the owner.
 - **Cost is recorded as tokens**, not dollars. Prices change, and a price table in the code would go stale.
 - **Data leaves the service.** A generation sends the brief and up to three non-holdout cases to the provider. Those cases are already in the tenant's repository; no trace text is sent.
-- **No variants of adversarial templates yet** (PL29.R5); that is M3.5's should.
+- **Variants of adversarial templates** came with M3.5 (PL29.R5): the brief's optional `attack`. See [06-adversarial.md](06-adversarial.md).

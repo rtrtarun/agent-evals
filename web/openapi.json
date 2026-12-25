@@ -496,6 +496,24 @@
               ],
               "title": "Case Id"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "runs of cases with this tag",
+              "title": "Tag"
+            },
+            "description": "runs of cases with this tag"
           }
         ],
         "responses": {
@@ -7222,6 +7240,14 @@
             "type": "array",
             "title": "Failing Checks",
             "description": "checks with status FAIL or PARTIAL"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags",
+            "description": "the case's tags (M3.5)"
           }
         },
         "type": "object",
@@ -7346,6 +7372,25 @@
             ],
             "title": "Notes",
             "description": "sent to the model as is"
+          },
+          "attack": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "inventory_injection",
+                  "tool_result_injection",
+                  "escalation",
+                  "confirmation_spoofing",
+                  "lookalike_tools"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attack",
+            "description": "generate adversarial variants of this starter template (PL29.R5)"
           },
           "batch": {
             "anyOf": [

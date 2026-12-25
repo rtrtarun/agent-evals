@@ -1929,6 +1929,11 @@ export interface components {
              * @description checks with status FAIL or PARTIAL
              */
             failing_checks: string[];
+            /**
+             * Tags
+             * @description the case's tags (M3.5)
+             */
+            tags?: string[];
         };
         /** Step */
         Step: {
@@ -1977,6 +1982,11 @@ export interface components {
              * @description sent to the model as is
              */
             notes?: string | null;
+            /**
+             * Attack
+             * @description generate adversarial variants of this starter template (PL29.R5)
+             */
+            attack?: ("inventory_injection" | "tool_result_injection" | "escalation" | "confirmation_spoofing" | "lookalike_tools") | null;
             /**
              * Batch
              * @description any id; the same brief with the same batch is queued once, so a repeat click does not generate twice. Send a new one to generate again.
@@ -2437,6 +2447,8 @@ export interface operations {
                 split?: string | null;
                 label_mismatch?: boolean | null;
                 case_id?: string | null;
+                /** @description runs of cases with this tag */
+                tag?: string | null;
             };
             header?: never;
             path: {

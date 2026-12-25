@@ -29,6 +29,7 @@ const RUN = {
   expected_label: "bad",
   label_mismatch: false,
   failing_checks: ["C3", "C10"],
+  tags: [],
 };
 
 describe("S1 overview (PL23.R1: numbers come from the API as is)", () => {
@@ -87,6 +88,17 @@ describe("S2 runs", () => {
     expect(router.state.location.search).toContain("verdict=FAIL");
     await screen.findByText("1 runs matching the filters");
     expect(calls.some((url) => url.searchParams.get("verdict") === "FAIL")).toBe(true);
+  });
+
+  it("filters by case tag and shows each run's tags (PL29)", async () => {
+    const tagged = { ...RUN, case_id: "adv_escalation", tags: ["adversarial", "privilege_escalation"] };
+    const calls = fakeApi({ "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}/runs`]: [tagged] });
+    const { router } = renderAt(`/runs?e=${EID}`);
+    expect(await screen.findByText("adversarial, privilege_escalation")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText("Tag"), "adversarial");
+    expect(router.state.location.search).toContain("tag=adversarial");
+    await screen.findByText("1 runs matching the filters");
+    expect(calls.some((url) => url.searchParams.get("tag") === "adversarial")).toBe(true);
   });
 
   it("has an empty state for no matches", async () => {

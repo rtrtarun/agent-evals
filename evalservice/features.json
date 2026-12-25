@@ -201,7 +201,7 @@
       "id": "PL29",
       "name": "Adversarial cases",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl29-adversarial-cases-f5"
     },
     {

@@ -84,6 +84,7 @@ export interface RunFilters {
   check?: string;
   split?: string;
   case_id?: string;
+  tag?: string;
   label_mismatch?: boolean;
 }
 

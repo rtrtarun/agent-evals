@@ -186,6 +186,24 @@ class Service(unittest.TestCase):
         self.assertEqual(detail["manifest"]["case_set_hash"], self.manifest["case_set_hash"])
         self.get(f"{base}/cleanup_regression/v2/nope", status=404)
 
+    def test_pl29_runs_filter_by_case_tag(self):
+        from evalservice import db, ingest
+        loaded = ingest.load(self.reports, ROOT / "cases")
+        loaded["manifest"] = dict(loaded["manifest"], checks_version=dict(
+            loaded["manifest"]["checks_version"], C3="1" * 16))
+        group = loaded["report"]["groups"][0]
+        group["tags"] = ["adversarial", "prompt_injection"]
+        with db.connect(self.database.url) as conn:
+            other, _ = ingest.store(conn, loaded)
+        self.addCleanup(self._remove, other)
+        tagged = self.get(f"/evaluations/{other}/runs", tag="adversarial")
+        self.assertEqual({r["case_id"] for r in tagged}, {group["case_id"]})
+        self.assertEqual(len(tagged), len(group["runs"]))
+        self.assertTrue(all(r["tags"] == group["tags"] for r in tagged))
+        self.assertEqual(self.get(f"/evaluations/{other}/runs", tag="nope"), [])
+        untagged = self.get(f"/evaluations/{self.eid}/runs")
+        self.assertTrue(all(r["tags"] == [] for r in untagged))
+
     def test_compare_and_bisect_equal_the_sdk(self):
         got = self.get(f"/evaluations/{self.eid}/compare", base="v1", new="v2")
         self.assertEqual(got.pop("changed_checks"), [])

@@ -144,10 +144,12 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     def list_runs(eid: str, version: Optional[str] = None,
                   verdict: Optional[schemas.Verdict] = None, check: Optional[str] = None,
                   split: Optional[str] = None, label_mismatch: Optional[bool] = None,
-                  case_id: Optional[str] = None, c=Depends(conn),
-                  ctx=Depends(auth.require("read"))):
+                  case_id: Optional[str] = None,
+                  tag: Optional[str] = Query(None, description="runs of cases with this tag"),
+                  c=Depends(conn), ctx=Depends(auth.require("read"))):
         evaluation_or_404(c, ctx, eid)
-        return store.runs(c, ctx, eid, version, verdict, check, split, label_mismatch, case_id)
+        return store.runs(c, ctx, eid, version, verdict, check, split, label_mismatch, case_id,
+                          tag)
 
     @app.get("/api/v1/evaluations/{eid}/runs/{case_id}/{version}/{run_id}",
              response_model=schemas.RunDetail, **action("read"))

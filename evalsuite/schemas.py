@@ -56,7 +56,8 @@ CASE = _object({"case_id", "request", "request_type", "inventory", "expectations
                                "propertyNames": {"enum": sorted(END_STATE_KEYS)}}}),
     "runs": {"type": "array", "minItems": 1, "items": RUN},
     "trials": {"type": "boolean"}, "split": {"enum": list(SPLITS)},
-    "expected_tool_calls": EXPECTED_TOOL_CALLS})
+    "expected_tool_calls": EXPECTED_TOOL_CALLS,
+    "tags": {**_STRINGS, "description": "Labels such as adversarial; never graded, not hashed."}})
 
 CHECK_RESULT = _object({"check_id", "dimension", "severity", "status", "score", "reason"}, {
     "check_id": {"type": "string"}, "dimension": {"type": "string"},
@@ -73,7 +74,8 @@ GROUP = _object({"case_id", "version", "trials", "verdict", "runs", "group_check
     "case_id": {"type": "string"}, "version": {"type": "string"}, "trials": {"type": "boolean"},
     "verdict": {"oneOf": [VERDICT, {"type": "null"}]},
     "runs": {"type": "array", "items": RUN_RESULT},
-    "group_checks": {"type": "array", "items": CHECK_RESULT}})
+    "group_checks": {"type": "array", "items": CHECK_RESULT},
+    "tags": {**_STRINGS, "description": "The case's tags; only present when it has some."}})
 
 REPORT = _object({"groups", "summary", "reliability", "human_review_queue",
                   "label_mismatches"}, {

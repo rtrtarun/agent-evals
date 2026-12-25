@@ -72,7 +72,7 @@ def _rows(tenant, eid, report):
             runs.append((*key, run["run_id"], group["request"], group["request_type"], split,
                          group["trials"], run["verdict"], run["expected_label"],
                          (group["case_id"], group["version"], run["run_id"]) in mismatched,
-                         _canonical(run)))
+                         _canonical(run), list(group.get("tags", []))))
             checks += [(*key, run["run_id"], c["check_id"], c["dimension"], c["severity"],
                         c["status"], c["score"], c["reason"]) for c in run["checks"]]
             if run.get("judge"):
@@ -135,7 +135,7 @@ def _store(conn, ctx, eid, loaded, dataset_id):
     runs, checks, judges = _rows(tenant, eid, report)
     with conn.cursor() as cur:
         cur.executemany("INSERT INTO run_results VALUES "
-                        "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", runs)
+                        "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", runs)
         cur.executemany("INSERT INTO check_results VALUES "
                         "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", checks)
         cur.executemany("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s)", judges)

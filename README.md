@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 324 tests (151 skip without the optional packages and a test database)
+python -m unittest                  # 341 tests (154 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -180,7 +180,7 @@ Results are cached in `judge_cache.json` by input, so a rerun makes no model cal
 - I wrote the rules and the samples together, so matching labels shows the rules are consistent, not that they generalise.
 - Confirmation is a field on the case, not a turn in a conversation.
 
-**Not covered:** multi-turn conversations, prompt injection through the inventory, the assistant's cost and latency, YAML input.
+**Not covered:** multi-turn conversations, the assistant's cost and latency, YAML input. Prompt injection is covered only by five attack templates in `cases-adversarial/` (M3.5): injection through a disk id and through a tool result, escalation, a spoofed confirmation and a look-alike tool name.
 
 **With more time:** run the judge on a larger model and give it a rubric per request type; label real transcripts to measure false passes and false failures, for the rules and the judge; add multi-turn confirmation. The [platform design](docs/platform-design.md) also covers what is not built yet: importing assistant traces as cases, and enterprise features such as tenants, roles and audit logs.
 

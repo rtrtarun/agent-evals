@@ -33,6 +33,8 @@ jobs:
           python -m evalsuite run --out /tmp/a > /dev/null
           python -m evalsuite run --out /tmp/b > /dev/null
           cmp /tmp/a/report.json /tmp/b/report.json
+      - name: Adversarial cases keep their labels (PL29)
+        run: python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail
       - name: Committed sample reports are current
         run: |
           python -m evalsuite run > /dev/null

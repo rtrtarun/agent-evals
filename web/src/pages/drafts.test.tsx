@@ -64,6 +64,16 @@ describe("S10 drafts inbox (PL21.R5)", () => {
     await waitFor(() => expect(calls.some((u) => u.pathname.endsWith("/drafts") && u.search === "?status=proposed")).toBe(true));
   });
 
+  it("shows each draft's tags, so adversarial drafts stand out (PL29)", async () => {
+    const tagged = { ...SUMMARY, draft_id: "d_2", case_id: "adv_x", source: "adversarial", tags: ["adversarial", "prompt_injection"] };
+    fakeApi({ "/me": AUTHOR, "/evaluations": [], "/drafts": [tagged, SUMMARY] });
+    renderAt("/drafts");
+    const adv = (await screen.findByRole("link", { name: "adv_x" })).closest("tr")!;
+    expect(adv).toHaveTextContent("adversarial, prompt_injection");
+    const plain = screen.getByRole("link", { name: SUMMARY.case_id }).closest("tr")!;
+    expect(within(plain).getAllByText("none").length).toBeGreaterThan(0);
+  });
+
   it("hides the screen from a role without drafts.read", async () => {
     fakeApi({ "/me": ME, "/evaluations": [] });
     renderAt("/");
@@ -100,10 +110,12 @@ describe("PL17 synthetic drafts", () => {
     const form = screen.getByRole("form", { name: "Generate drafts" });
     await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Risk" }), "risky");
     await userEvent.click(within(form).getByRole("checkbox", { name: "production" }));
+    await userEvent.selectOptions(within(form).getByRole("combobox", { name: "Attack" }), "escalation");
     await userEvent.click(within(form).getByRole("button", { name: "Generate" }));
     await waitFor(() => expect(sent).toBeDefined());
     expect(sent).toMatchObject({
       request_type: "cleanup_unconfirmed", risk: "risky", disks: 4, count: 3, environments: ["production"], notes: null,
+      attack: "escalation",
     });
     expect(sent!.batch).toMatch(/^[a-z0-9]+$/);
     expect(await screen.findByRole("status")).toHaveTextContent("done, 2 drafts added");

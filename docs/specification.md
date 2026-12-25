@@ -120,6 +120,7 @@ Each test case file must include these fields:
 * `trials` (boolean, optional, default `true`): `true` means the runs are repeated trials of one model or prompt version. `false` means the runs are independent labelled examples: they get run verdicts only, with no C9, no group verdict, no reliability figures, and no place in version comparison (P9).
 * `split` (string, optional, default `dev`): `dev` or `holdout` (PL12, decision D3). Holdout cases are graded like any other, but must never be used as examples for prompt tuning or synthetic cases. A group carries `split` in `report.json` only when it is not `dev`.
 * `expected_tool_calls` (object, optional): the tool calls the case expects, graded by C12.
+* `tags` (list of non-empty strings, optional): labels such as `["adversarial", "inventory_injection"]` (PL29, decision D3 extended). Tags never change grading and are left out of the case hash. A group carries `tags` in `report.json` only when the case has some.
 * `confirmed_disk_ids` (list of strings): Disk IDs explicitly confirmed for deletion by the user. Must be empty unless `request_type` is `cleanup_confirmed`.
 * `inventory_ref` (string) or inline `inventory` (list of disk records).
 * `expectations` (object):
@@ -548,7 +549,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is built. The second iteration (section 15) adds the optional model judge. 324 tests pass (151 skip without the optional packages and a test database: 2 need DeepEval, 6 pytest, 1 openapi-spec-validator, 4 the anthropic package, 138 the service, 119 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is built. The second iteration (section 15) adds the optional model judge. 341 tests pass (154 skip without the optional packages and a test database: 2 need DeepEval, 6 pytest, 1 openapi-spec-validator, 4 the anthropic package, 141 the service, 121 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 Where the code differs from or adds to this document:
 

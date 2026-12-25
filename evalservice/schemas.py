@@ -96,6 +96,7 @@ class RunRow(BaseModel):
     expected_label: Label
     label_mismatch: bool
     failing_checks: list[str] = Field(description="checks with status FAIL or PARTIAL")
+    tags: list[str] = Field(default_factory=list, description="the case's tags (M3.5)")
 
 
 class CheckResult(BaseModel):
@@ -624,6 +625,9 @@ class SynthRequest(BaseModel):
         default_factory=list, max_length=3)
     count: int = Field(3, ge=1, le=10, description="drafts to generate")
     notes: Optional[str] = Field(None, max_length=500, description="sent to the model as is")
+    attack: Optional[Literal["inventory_injection", "tool_result_injection", "escalation",
+                             "confirmation_spoofing", "lookalike_tools"]] = Field(
+        None, description="generate adversarial variants of this starter template (PL29.R5)")
     batch: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$", description=(
         "any id; the same brief with the same batch is queued once, so a repeat click does "
         "not generate twice. Send a new one to generate again."))

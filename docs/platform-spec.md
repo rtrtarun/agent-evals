@@ -1066,7 +1066,7 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | Method and route | Feature | Milestone | Role |
 |---|---|---|---|
 | `GET /evaluations`, `GET /evaluations/{id}` | UI, PL4 | M1 | viewer |
-| `GET /evaluations/{id}/runs?version=&verdict=&check=&split=` | UI | M1 | viewer |
+| `GET /evaluations/{id}/runs?version=&verdict=&check=&split=&tag=` | UI; `tag` PL29 | M1; `tag` M3 | viewer |
 | `GET /evaluations/{id}/runs/{case}/{version}/{run}` | UI | M1 | viewer |
 | `GET /evaluations/{id}/manifest` | PL4 | M1 | viewer |
 | `GET /datasets`, `GET /datasets/{id}/versions`, `GET /datasets/{id}/diff?from=&to=` | PL12 | M1 | viewer |
