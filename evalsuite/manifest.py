@@ -2,7 +2,7 @@
 
     manifest = build(cases, judge="ollama")
     manifest["case_set_hash"]      # also the dataset version id (PL12)
-    changed_checks(old, new)       # check ids whose code differs
+    changed_checks(old, new)       # check ids, and grading modules, whose code differs
 
 The case set is hashed from the parsed cases, not the file bytes. Reformatting a file,
 or checking it out with CRLF line endings, leaves the hash alone; changing what a case
@@ -18,7 +18,15 @@ from pathlib import Path
 from .checks import REGISTRY
 from .judge.base import CRITERIA_VERSION
 
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2  # 2: checks_version also covers the grading modules (M1.10)
+
+PACKAGE = Path(__file__).resolve().parent
+# PL4.R1: the code that decides a verdict besides the check modules themselves: the
+# verdict rule, the mock environment, tool classification and case parsing, the
+# language heuristics, and the check base. Reports, the CLI, servers and MCP only show
+# results and are left out. tests/test_manifest.py checks the checks import nothing else.
+GRADING_MODULES = ("engine.py", "environment.py", "models.py", "attributes.py", "text.py",
+                   "checks/__init__.py", "checks/base.py")
 
 
 def _sha256(data):
@@ -56,15 +64,21 @@ def set_hash(hashes):
     return _sha256("".join(lines).encode("utf-8"))
 
 
-def _source_hash(check):
-    path = Path(inspect.getsourcefile(type(check)))
-    return _sha256(path.read_bytes().replace(b"\r\n", b"\n"))[:16]
+def _file_hash(path):
+    return _sha256(Path(path).read_bytes().replace(b"\r\n", b"\n"))[:16]
 
 
-def checks_version():
-    """Each registered check id with a short hash of its module source (LF-normalised)."""
-    return {check_id: _source_hash(REGISTRY[check_id])
-            for check_id in sorted(REGISTRY, key=lambda k: (len(k), k))}
+def checks_version(root=None):
+    """Each registered check id with a short hash of its module source, and each grading
+    module as "evalsuite/NAME" (LF-normalised). `root` reads another copy of the package."""
+    root = Path(root) if root else PACKAGE
+    version = {}
+    for check_id in sorted(REGISTRY, key=lambda k: (len(k), k)):
+        source = Path(inspect.getsourcefile(type(REGISTRY[check_id]))).resolve()
+        version[check_id] = _file_hash(root / source.relative_to(PACKAGE))
+    for name in GRADING_MODULES:
+        version[f"evalsuite/{name}"] = _file_hash(root / name)
+    return version
 
 
 def _git(args, cwd):
@@ -100,7 +114,7 @@ def build(cases, judge=None, version=None, cwd=None):
 
 
 def changed_checks(old, new):
-    """Check ids added, removed or changed between two manifests' checks_version."""
+    """Check ids and grading modules added, removed or changed between two manifests."""
     a, b = old["checks_version"], new["checks_version"]
     return sorted(set(a) ^ set(b) | {k for k in set(a) & set(b) if a[k] != b[k]},
                   key=lambda k: (len(k), k))

@@ -142,9 +142,13 @@ The routes are one table, `evalsuite/routes.py`. The server dispatches from it a
 `python -m evalsuite mcp` serves five read-only tools to MCP clients over stdio: `evaluate_case`, `evaluate_cases`, `compare`, `list_checks` and `explain_run`. Each calls the SDK, so results equal the SDK's. There is no judge and no network, and a request never names a file. With `--cases DIR`, tools given no cases use that folder, which the person starting the server chose. Protocol revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05 are accepted.
 
 ```json
-{"mcpServers": {"infra-agent-evals": {"command": "python",
-  "args": ["-m", "evalsuite", "mcp", "--cases", "cases"], "cwd": "/path/to/agent-evals"}}}
+{"mcpServers": {"infra-agent-evals": {
+  "command": "/path/to/agent-evals/.venv/bin/python",
+  "args": ["-m", "evalsuite", "mcp", "--cases", "/path/to/agent-evals/cases"],
+  "env": {"PYTHONPATH": "/path/to/agent-evals"}}}}
 ```
+
+Use absolute paths: desktop clients start the server from their own folder, and not every client supports `cwd`. `PYTHONPATH` is needed because the repository is not an installed package; without it the server exits with "No module named evalsuite". On Windows the interpreter is `.venv\Scripts\python.exe`, and any Python 3.10+ works, because the server needs only the standard library. Checked on 2026-12-25 by driving the server over stdio from a folder outside the repository, with absolute paths and that environment. All seven replies were JSON-RPC on stdout, with nothing on stderr. `explain_run` for `cleanup_regression/v2/t3` and `evaluate_cases` matched `report.json`. An unknown run and a malformed case came back as `isError` results, and the server kept running.
 
 ---
 
