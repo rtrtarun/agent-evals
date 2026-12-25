@@ -8,18 +8,20 @@
 
     one = api.evaluate_case(case_dict)             # a case object, inventory inline
     diff = api.compare("cases", "v1", "v2")        # same content as comparison.json
+    api.bisect("cases", ["v1", "v2"])             # first version where each case got worse
     api.write_report(result, "reports")            # report.json and report.md
     result, man = api.evaluate("cases", with_manifest=True)  # manifest: what produced it
     api.export_langfuse(api.load("cases"), result) # optional; needs requirements-langfuse.txt
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
+from . import bisect as _bisect
 from . import compare as _compare
 from . import engine, manifest, report
 from . import judge as _judge
 from .models import InputError, check_cases, load_cases, parse_case
 
-__all__ = ["InputError", "build_manifest", "compare", "compare_cases", "evaluate",
+__all__ = ["InputError", "bisect", "bisect_cases", "build_manifest", "compare", "compare_cases", "evaluate",
            "evaluate_case", "evaluate_cases", "export_langfuse", "load", "parse_cases",
            "write_report"]
 
@@ -80,6 +82,16 @@ def compare_cases(cases, base, new):
 def compare(cases_dir, base, new):
     """Compare two versions over a directory of case files."""
     return compare_cases(load_cases(cases_dir), base, new)
+
+
+def bisect_cases(cases, versions, case_id=None):
+    """PL13: the first version where each trial case (or one case) got worse."""
+    return _bisect.bisect(engine.evaluate(cases), list(versions), case_id)
+
+
+def bisect(cases_dir, versions, case_id=None):
+    """Bisect over a directory of case files."""
+    return bisect_cases(load_cases(cases_dir), versions, case_id)
 
 
 def export_langfuse(cases, result, prefix="agent-evals", client=None):

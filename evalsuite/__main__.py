@@ -1,10 +1,11 @@
-"""Command line: python -m evalsuite {run,compare,dataset,serve}"""
+"""Command line: python -m evalsuite {run,compare,bisect,dataset,serve}"""
 import argparse
 import json
 import sys
 from pathlib import Path
 
 from . import api, compare, datasets, manifest, report
+from . import bisect as _bisect
 from .judge import JudgeError
 from .langfuse_export import ExportError
 from .models import load_cases
@@ -34,6 +35,11 @@ def _parser():
     cmp.add_argument("new")
     cmp.add_argument("--fail-on-regression", action="store_true",
                      help="exit 1 if any case regressed (for CI)")
+    bis = commands.add_parser("bisect", help="find the first version where each case got worse")
+    bis.add_argument("versions", nargs="+", help="versions, oldest first, for example v1 v2 v3")
+    bis.add_argument("--case", help="only this case")
+    bis.add_argument("--cases", default="cases", help="directory of test case files")
+    bis.add_argument("--json", action="store_true", help="print JSON instead of lines")
     data = commands.add_parser("dataset", help="dataset version id, or the cases changed between two")
     actions = data.add_subparsers(dest="action", required=True)
     ver = actions.add_parser("version", help="print the dataset version id and split counts")
@@ -52,6 +58,14 @@ def main(argv=None):
     if args.command == "serve":
         from .server import serve
         serve(args.host, args.port)
+        return 0
+    if args.command == "bisect":
+        try:
+            found = api.bisect(args.cases, args.versions, args.case)
+        except ValueError as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        print(json.dumps(found, indent=2) if args.json else "\n".join(_bisect.lines(found)))
         return 0
     if args.command == "dataset":
         try:

@@ -9,9 +9,11 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 80 tests (2 skip without DeepEval)
+python -m unittest                  # 86 tests (2 skip without DeepEval)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
+python -m evalsuite bisect v1 v2    # first version where each case got worse
+python -m evalsuite dataset version # dataset version id and split counts
 ```
 
 `run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI).

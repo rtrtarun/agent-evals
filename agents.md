@@ -46,9 +46,11 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 80 tests (2 skip without DeepEval)
+python -m unittest                  # 86 tests (2 skip without DeepEval)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
+python -m evalsuite bisect v1 v2    # first version where each case got worse
+python -m evalsuite dataset version # dataset version id and split counts
 python -m evalsuite run --judge anthropic   # optional advisory judge; see requirements-judge.txt
 python -m evalsuite serve           # HTTP API on 127.0.0.1:8000
 python -m evalsuite run --langfuse  # optional export; see deploy/langfuse and requirements-langfuse.txt
