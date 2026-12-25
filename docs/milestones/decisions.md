@@ -1,6 +1,6 @@
 # Owner decisions: the options
 
-**Status: 18 of 19 decided on 2026-12-25; D8 is open.** Each decision in [platform-spec.md section 14](../platform-spec.md#14-decisions-for-the-owner) gives one recommendation. This page lists the options behind it, so the owner can choose. The recommended option is marked **(recommended)**.
+**Status: all 19 decided on 2026-12-25.** Each decision in [platform-spec.md section 14](../platform-spec.md#14-decisions-for-the-owner) gives one recommendation. This page lists the options behind it, so the owner can choose. The recommended option is marked **(recommended)**.
 
 **How to answer.** Reply with the decision id and the option letter, for example "D1 A, D2 B, D13 A". A decision is needed only before the milestone in its heading. When one is made, record it in the spec's decision table and in [decisions.md](../decisions.md).
 
@@ -15,7 +15,7 @@
 | D5 | Decided | A. One VM for M2–M4, Kubernetes from M5 |
 | D6 | Decided | A. Runs 1 year, drafts 90 days, audit 7 years |
 | D7 | Decided | A. Only traces tagged for evaluation |
-| D8 | **Open** | You sent options A and B. A is the pattern list plus a tenant list; B adds a named-entity model on top. The plans assume A until you choose. |
+| D8 | Decided | A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top. It fails closed if the model cannot run. |
 | D9 | Decided | A. Email and one generic webhook |
 | D10 | Decided | A. Each rubric a new criteria version |
 | D11 | Decided | A. 5% of traces, at most 10,000 a day per tenant |
@@ -127,6 +127,8 @@ Any option means data leaves the developer's machine, which needs approval.
 | C. Only traces a person picks one by one | Full control | Too slow to keep up with traffic |
 
 ## D8 What counts as personal data (M3)
+
+**Decided 2026-12-25:** A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top. The model runs locally, is pinned and cached, and the draft is held back if it cannot run (PL19.R6–R9).
 
 | Option | For | Against |
 |---|---|---|

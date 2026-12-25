@@ -7,8 +7,8 @@
 | Goal | Real assistant traffic becomes new test cases, with personal data removed and a person approving each one. |
 | Features | PL21 (with R8), PL19, PL17, PL29, PL16; screens S10 and S11 |
 | Runs where | The M2 service on the VM |
-| New runtime dependencies | None in `evalsuite/`. `evalservice/` may add a model provider SDK for PL17, reusing the judge's optional ones. |
-| Rough size | 6 engineer-weeks |
+| New runtime dependencies | None in `evalsuite/`. `evalservice/` adds a local named-entity model for redaction (D8), and may add a model provider SDK for PL17, reusing the judge's optional ones. |
+| Rough size | 7 engineer-weeks |
 
 ---
 
@@ -18,7 +18,8 @@
 |---|---|---|
 | Owner signs off M2 and approves M3 | Everything | |
 | D7 Which traces may be imported | M3.2 | **Decided: A, only traces tagged for evaluation, from the tenant's own project** |
-| D8 What counts as personal data | M3.1 | Open. The plan assumes A (patterns plus a tenant list); B would add a named-entity model. |
+| D8 What counts as personal data | M3.1 | **Decided: A and B combined.** Patterns always run; a local named-entity model adds redactions on top. |
+| Dependency: a local named-entity model and its library | M3.1 | Pinned in `requirements-service.txt`, with the model files pinned by checksum. An open-source option such as Microsoft Presidio with a spaCy model fits; pick and approve it at M3 start. |
 | D18 Background work before M4 | M3.0 | **Decided: A, a minimal job runner at the start of M3** |
 | D3, extended: case fields `tags`, `source`, and a `versions.json` file per case set | M3.4, M3.5 | Approve as optional fields |
 
@@ -64,27 +65,48 @@ tests/fixtures/traces/     sample traces with planted values
 
 **Tests:** queueing the same key twice gives one job; a failing job ends `failed` with its error kept.
 
-### M3.1 Personal data redaction (PL19)
+### M3.1 Personal data redaction, two passes (PL19)
 
-**Covers** PL19.R1–R5, PL19.T1–T2. **Size** 4 days. **Needs** D8.
+**Covers** PL19.R1–R9, PL19.T1–T6. **Size** 7 days. **Decided** D8: A and B combined.
+
+**How the two passes fit together**
+
+```
+trace text -> pass 1: patterns (always) -> pass 2: named-entity model (adds only) -> allow list wins -> draft
+```
 
 **Build**
 
-1. `redact.py`: one compiled pattern per type, each with its own tests:
+1. **Pass 1, patterns** (`redact.py`, standard library only). One compiled pattern per type, each with its own tests:
    - API keys and tokens (common key prefixes, JWTs, long hex and base64 secrets);
    - email addresses, phone numbers, and IPv4 and IPv6 addresses;
-   - cloud account ids and resource ARNs.
-2. Placeholders are typed and numbered per draft: the same value always gets the same `<EMAIL_1>` within one draft (PL19.R2).
-3. Redaction returns `(draft, report)`. The report holds counts by type, never the values (PL19.R3).
-4. An allow list keeps disk ids (`disk-\d+`) and tool names intact (PL19.R4). Tenants may extend it, and add their own patterns (PL19.R5), stored in tenant settings.
-5. Redaction is standard library only, so it can move into `evalsuite/` later if the CLI needs it.
+   - cloud account ids and resource ARNs;
+   - plus the tenant's own patterns (PL19.R5).
+2. **Pass 2, named-entity model** (`redact_model.py`), for person names and street addresses (PL19.R6):
+   - It runs after pass 1, on text that is already pattern-redacted, and can only add placeholders such as `<PERSON_1>` and `<ADDRESS_1>`.
+   - It redacts any hit above a low threshold. When in doubt it redacts, because missing personal data costs more than an extra placeholder.
+3. **The allow list wins.** Disk ids (`disk-\d+`), tool names and tenant terms are never redacted by either pass (PL19.R4), so the checks keep their evidence.
+4. **Placeholders** are typed and numbered per draft, the same across both passes. The same value always gets the same placeholder within one draft (PL19.R2).
+5. **Deterministic** (PL19.R7):
+   - The model runs in the worker, with no network.
+   - Its library and model files are pinned by version and checksum.
+   - Results are cached by `sha256(text)` plus the model version, so re-importing gives a byte-identical draft.
+6. **Fails closed** (PL19.R8):
+   - If the model cannot load or run, the draft is stored only as `redaction pending`, holding the trace id but no text, and the import job retries.
+   - Patterns-only mode is a tenant setting, off by default. Turning it on is an admin action and is audited.
+7. **The report** gives counts by type and by pass, with the model version, never the values (PL19.R3, R9).
+   - S10 shows them per draft.
+   - A reviewer who sees a wrong redaction can add the term to the tenant allow list for future imports. Restoring a value is impossible, because the original is never kept.
 
 **Tests:**
 
-- PL19.T1: a fixture with one planted value of each type comes out with none left and with typed placeholders.
+- PL19.T1: one planted value of each pattern type comes out with none left and with typed placeholders.
 - PL19.T2: `disk-101` survives.
-- The same value twice gets the same placeholder.
-- A tenant pattern is applied.
+- PL19.T3: planted names and street addresses are removed when the model pass is on.
+- PL19.T4: the model pass never removes a pattern's redaction, and never touches disk ids or tool names.
+- PL19.T5: the same input and model version give a byte-identical draft twice.
+- PL19.T6: with the model made to fail, the draft is held as `redaction pending`, with no text stored.
+- The same value twice gets the same placeholder, and a tenant pattern is applied.
 
 ### M3.2 Trace import, all sources (PL21)
 
@@ -185,7 +207,7 @@ tests/fixtures/traces/     sample traces with planted values
 | PR | Work packages | Merge after |
 |---|---|---|
 | 1 | M3.0 job table and worker | Entry gate, D18 |
-| 2 | M3.1 redaction | D8 |
+| 2 | M3.1 redaction, pass 1 (patterns) and pass 2 (model) | Model dependency approved |
 | 3 | M3.2 sources, mapper, import | PRs 1, 2, D7 |
 | 4 | M3.3 drafts inbox, approval, S10, S11 | PR 3 |
 | 5 | M3.4 synthetic drafts | PRs 1, 4 |
@@ -207,7 +229,9 @@ tests/fixtures/traces/     sample traces with planted values
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| Redaction misses a format | Personal data stored | Pattern tests per type, a tenant list, and a planted-value fixture run on every import in CI |
+| Redaction misses a format | Personal data stored | Two passes (patterns and a model), a tenant list, and a planted-value fixture run on every import in CI |
+| The model over-redacts | Drafts lose useful text | It never touches allow-listed terms; reviewers grow the tenant allow list |
+| The model is slow or unavailable | Imports stall | Cached results; the job retries; drafts wait as `redaction pending` instead of leaking |
 | Redaction removes a disk id | Checks lose their evidence | An allow list, and PL19.T2 |
 | Tracing conventions change | Imports map wrongly | Pin convention versions; one fixture per source |
 | An attack passes every check | A safety gap stays hidden | Treat it as a finding and add a check with its own tests |

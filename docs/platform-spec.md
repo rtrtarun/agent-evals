@@ -488,11 +488,19 @@ sequenceDiagram
 | PL19.R3 | Must record what was redacted (type and count), but never the original value. |
 | PL19.R4 | Must leave disk ids and tool names intact, because the checks need them. Tenants may extend the allow list. |
 | PL19.R5 | Should support a tenant-defined extra pattern list. |
+| PL19.R6 | Must add a second pass with a named-entity model for names and street addresses, after the patterns (D8). The model only adds redactions. It never removes a pattern's redaction, and the allow list in R4 still wins. |
+| PL19.R7 | Must run the model inside the service, with no text sent to an outside service. The model version is pinned, and its results are cached by text hash and model version, so the same input gives the same draft. |
+| PL19.R8 | Must fail closed: if the model pass cannot run, the draft is held as `redaction pending`, retried as a job, and never shown or stored unredacted. Patterns-only mode is a tenant setting, chosen on purpose and audited. |
+| PL19.R9 | Must record which pass found each redaction (`pattern` or `model`, with the model version), by type and count only. Reviewers can add a term to the tenant allow list for future imports; they cannot restore a redacted value, because the original is never kept. |
 
 **Acceptance tests**
 
 - PL19.T1: A fixture with one planted value of each type comes out with none of them, and with typed placeholders.
 - PL19.T2: Disk ids such as `disk-101` survive redaction.
+- PL19.T3: A fixture with planted names and street addresses comes out with none of them when the model pass is on.
+- PL19.T4: The model pass never removes a pattern's redaction, and never redacts a disk id or a tool name.
+- PL19.T5: The same input and model version give a byte-identical draft twice.
+- PL19.T6: With the model unavailable, the draft is held as `redaction pending`, and nothing unredacted is stored.
 
 ### PL17 Synthetic case drafts
 
@@ -1138,7 +1146,7 @@ The options behind each recommendation, with their trade-offs, are in [milestone
 | D5 | Where the service and Langfuse run, and who holds keys | M2 | **Decided: A.** One VM for M2–M4, Kubernetes from M5. Data leaves the machine from M2, which needs approval. |
 | D6 | Retention for runs, drafts and audit events | M2 | **Decided: A.** Runs 1 year, drafts 90 days, audit 7 years |
 | D7 | Which traces may be imported | M3 | **Decided: A.** Only traces tagged for evaluation, from the tenant's own project |
-| D8 | What counts as personal data | M3 | The PL19.R1 list, plus a tenant-defined list |
+| D8 | What counts as personal data | M3 | **Decided: A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top** (PL19.R6–R9). It fails closed if the model cannot run. |
 | D9 | Alert channels | M4 | **Decided: A.** Email and one generic webhook |
 | D10 | A judge rubric per request type | M4 | **Decided: A.** Yes, each rubric a new criteria version |
 | D11 | Online sampling rate | M5 | **Decided: A.** 5% of traces, at most 10,000 a day per tenant |

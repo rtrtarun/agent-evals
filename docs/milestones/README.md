@@ -16,7 +16,7 @@ The three platform documents divide the work:
 | M0 Foundation | [m0-foundation.md](m0-foundation.md) | Done | done | none |
 | M1 Insight | [m1-insight.md](m1-insight.md) | PL4, PL12, PL13, PL23, PL24–PL27 | 9 weeks | none open (D1 C, D2 C, D3 A, D13 A, D17 A) |
 | M2 Team | [m2-team.md](m2-team.md) | PL1, PL2, PL3, PL11 | 7 weeks | Approval for data to leave the machine (D4 A, D5 A, D6 A) |
-| M3 Data loop | [m3-data-loop.md](m3-data-loop.md) | PL21, PL19, PL17, PL29, PL16 | 6 weeks | D8 (D7 A, D18 A) |
+| M3 Data loop | [m3-data-loop.md](m3-data-loop.md) | PL21, PL19, PL17, PL29, PL16 | 7 weeks | none open (D7 A, D8 A+B, D18 A) |
 | M4 Operations | [m4-operations.md](m4-operations.md) | PL5, PL6, PL7, PL18, PL15, PL14, PL28, PL22 | 10 weeks | none open (D9 A, D10 A, D11 A, D14 A) |
 | M5 Scale | [m5-scale.md](m5-scale.md) | PL8, PL9 | 3 weeks | The cluster to use (D5 A, D15 A) |
 | M6 Ecosystem | [m6-ecosystem.md](m6-ecosystem.md) | PL10, PL20, PL30 | 8 weeks | none open (D3 A, D12 A with admins, D15 A, D16 A, D19 all three) |
