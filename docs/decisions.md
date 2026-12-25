@@ -78,7 +78,8 @@ The owner chose options for all the platform decisions, D1–D19. The log and th
 - **Pack approval by the owner or a tenant admin (D12).** An admin's approval covers only their tenant.
 - **All three pack isolation modes (D19).** A container is the default.
 - **Licence: Apache 2.0 (D15 A).** `LICENSE` and `NOTICE` are at the repository root.
-- **Personal data (D8, A and B combined).** The pattern list always runs, and a local named-entity model adds redactions on top. The draft is held back if the model cannot run.
+- **Personal data (D8, A and B combined).** The pattern list always runs, and a local named-entity model adds redactions on top. The draft is held back if the model cannot run. The model, chosen at M3 start: Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned by version and checksum.
+- **Case fields for M3 (D3, extended).** Optional `tags` and `source` on a case, and an optional `versions.json` per case set. Existing cases are unchanged.
 
 ## Layout
 

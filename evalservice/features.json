@@ -33,7 +33,7 @@
       "id": "PL5",
       "name": "Jobs, retry, dead letters",
       "milestone": "M4",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl5-job-queue-retry-and-dead-letter-queue"
     },
     {
@@ -110,14 +110,14 @@
       "id": "PL16",
       "name": "Prompt and model registry",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl16-prompt-and-model-registry-link"
     },
     {
       "id": "PL17",
       "name": "Synthetic drafts",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl17-synthetic-case-drafts"
     },
     {
@@ -131,7 +131,7 @@
       "id": "PL19",
       "name": "Redaction",
       "milestone": "M3",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl19-personal-data-redaction"
     },
     {
@@ -145,7 +145,7 @@
       "id": "PL21",
       "name": "Trace import",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl21-trace-import-from-langfuse"
     },
     {
@@ -201,7 +201,7 @@
       "id": "PL29",
       "name": "Adversarial cases",
       "milestone": "M3",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl29-adversarial-cases-f5"
     },
     {

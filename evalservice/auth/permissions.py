@@ -11,10 +11,17 @@ ACTIONS = {
     "evaluation.start": "author",     # start an evaluation
     "review.record": "author",        # record a review (PL11)
     "audit.read": "maintainer",       # read and verify the audit log (PL3)
+    "imports.create": "maintainer",   # queue a trace import from Langfuse (PL21)
+    "drafts.read": "author",          # the drafts inbox and a draft's case (S10, S11)
+    "drafts.edit": "author",          # fill in fields to confirm; ask GitHub about a PR
+    "drafts.reject": "author",        # reject a draft, with a reason
+    "drafts.approve": "maintainer",   # open the pull request that adds the case
+    "drafts.generate": "maintainer",  # queue synthetic drafts from a brief (PL17)
     "members.manage": "admin",        # members and roles
     "keys.manage": "admin",           # API keys
     "integrations.manage": "admin",   # Langfuse and GitHub credentials, limits
     "tenant.export": "admin",         # export this tenant (PL1.R6)
+    "redaction.manage": "admin",      # allow list, extra patterns, patterns-only mode (PL19)
 }
 
 # Actions no tenant role grants: they need users.service_admin (a person, never an API key).

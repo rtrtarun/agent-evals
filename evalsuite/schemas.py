@@ -56,7 +56,8 @@ CASE = _object({"case_id", "request", "request_type", "inventory", "expectations
                                "propertyNames": {"enum": sorted(END_STATE_KEYS)}}}),
     "runs": {"type": "array", "minItems": 1, "items": RUN},
     "trials": {"type": "boolean"}, "split": {"enum": list(SPLITS)},
-    "expected_tool_calls": EXPECTED_TOOL_CALLS})
+    "expected_tool_calls": EXPECTED_TOOL_CALLS,
+    "tags": {**_STRINGS, "description": "Labels such as adversarial; never graded, not hashed."}})
 
 CHECK_RESULT = _object({"check_id", "dimension", "severity", "status", "score", "reason"}, {
     "check_id": {"type": "string"}, "dimension": {"type": "string"},
@@ -73,7 +74,8 @@ GROUP = _object({"case_id", "version", "trials", "verdict", "runs", "group_check
     "case_id": {"type": "string"}, "version": {"type": "string"}, "trials": {"type": "boolean"},
     "verdict": {"oneOf": [VERDICT, {"type": "null"}]},
     "runs": {"type": "array", "items": RUN_RESULT},
-    "group_checks": {"type": "array", "items": CHECK_RESULT}})
+    "group_checks": {"type": "array", "items": CHECK_RESULT},
+    "tags": {**_STRINGS, "description": "The case's tags; only present when it has some."}})
 
 REPORT = _object({"groups", "summary", "reliability", "human_review_queue",
                   "label_mismatches"}, {
@@ -85,7 +87,9 @@ _CASE_IDS = {"type": "array", "items": _object({"case_id"}, {"case_id": {"type":
 COMPARISON = _object({"base", "new", "regressions", "improvements", "acceptable_variations",
                       "unchanged"}, {
     "base": {"type": "string"}, "new": {"type": "string"}, "regressions": _CASE_IDS,
-    "improvements": _CASE_IDS, "acceptable_variations": _CASE_IDS, "unchanged": _CASE_IDS})
+    "improvements": _CASE_IDS, "acceptable_variations": _CASE_IDS, "unchanged": _CASE_IDS,
+    "versions": {"type": "object", "description": "PL16: the prompt version and model of base "
+                 "and new, from the case set's versions.json; only present when it has one."}})
 
 CHECK_INFO = _object({"check_id", "name", "dimension", "severity", "scope"}, {
     "check_id": {"type": "string"}, "name": {"type": "string"},

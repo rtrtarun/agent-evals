@@ -23,6 +23,11 @@
 | D11 Online sampling rate | M4.8 | **Decided: A, 5% of traces, at most 10,000 a day per tenant** |
 | Dependencies: `prometheus-client`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp` | M4.2, M4.3 | Pinned in `requirements-service.txt` |
 
+**Carried over from M3** (owner decisions at the M3 close-out, 2026-12-25):
+
+- **OpenAI and Ollama for synthetic drafts (PL17).** Each needs its own structured-output call. Ollama must not get a general exception to the private-address check (SR-7): the worker may call only one endpoint the operator configures, such as an `OLLAMA_BASE_URL` pinned to `127.0.0.1` or a Compose service name, never a host a tenant supplies.
+- **Langfuse prompt management for the version map (PL16.R1).** `versions.json` meets PL16.R1 and works offline; reading the map from Langfuse is backlog.
+
 ---
 
 ## 2. Design choices

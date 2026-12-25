@@ -7,7 +7,7 @@ A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4
 | Scope | Branch `feat/m2-team` up to M2.7: migrations 0003–0009, `evalservice/`, `web/src/`, `deploy/vm/` |
 | Method | Code reading against the ASVS chapters below, then a test for each finding that could be fixed. Two findings came from writing those tests. No external scanner, fuzzer or penetration test was run |
 | Not yet covered | A real VM: Let's Encrypt on a public name, the provider's firewall, a real identity provider and object storage. The `deploy/vm` stack ran as a trial on the developer's machine (see the last section). The plan asks for the cross-tenant suite (PL1.T1) and the role suite (PL2.T1) to run again on the VM |
-| Result | **No open high findings.** SR-1 (high) and SR-2 (medium) were fixed in M2.6. SR-4 and SR-5 were fixed in M2.7, and SR-3 got its default limit. What stays open: rate limits at the proxy, `pip-audit`, and the accepted SR-6 and SR-7 |
+| Result | **No open high findings.** SR-1 (high) and SR-2 (medium) were fixed in M2.6. SR-4 and SR-5 were fixed in M2.7, and SR-3 got its default limit. What stays open: rate limits at the proxy, `pip-audit`, and the accepted SR-6. SR-7 was addressed in M3.2 |
 
 ## Findings
 
@@ -19,7 +19,7 @@ A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4
 | SR-4 | Low | **Fixed** (M2.7: `app.refused`) | Failed sign-ins and refused requests are not recorded beyond the web server's access log |
 | SR-5 | Low | **Fixed** (M2.7: migration 0009, `retention`) | Unauthenticated `GET /auth/login` writes a row; abandoned sessions are deleted only when presented |
 | SR-6 | Low | Accepted | `evals_service` may become `evals_platform`, so a SQL injection, if one existed, could reach every tenant |
-| SR-7 | Info | Note for later | The Langfuse host is stored but never called. When it is, block private addresses (SSRF) |
+| SR-7 | Info | Addressed in M3.2 | The Langfuse host is stored but never called. When it is, block private addresses (SSRF) |
 
 ### SR-1 High, fixed: the service logged in as the database owner
 
@@ -137,6 +137,8 @@ A separate process with its own login for tenant administration would remove thi
 ### SR-7 Info: SSRF when Langfuse export moves to the service
 
 Tenant admins store a Langfuse host (https only). The service does not call it yet. When it does, resolve the host and refuse private, loopback and link-local addresses, so a tenant cannot make the service call the VM's own network. The GitHub API host is fixed, and the OIDC issuer is operator configuration, so neither is affected.
+
+**Addressed in M3.2** ([03-trace-import.md](implementation/m3/03-trace-import.md)). The trace import resolves the host before any request and refuses every non-public address, unless the operator names the host in `EVALS_PRIVATE_SOURCE_HOSTS`. It does not follow redirects. What remains: `httpx` resolves the name again to connect, so DNS rebinding between the check and the connection is not closed.
 
 ## Checked and found sound
 

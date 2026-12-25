@@ -1,0 +1,5 @@
+{
+  "examples": {"prompt_version": "hand-written", "model": "hand-written"},
+  "v1": {"prompt_version": "disk-cleanup-prompt@1", "model": "assistant-model-2026-03"},
+  "v2": {"prompt_version": "disk-cleanup-prompt@2", "model": "assistant-model-2026-03"}
+}

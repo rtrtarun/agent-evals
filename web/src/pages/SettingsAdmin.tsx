@@ -7,6 +7,7 @@ import {
   useSetGithub,
   useSetLangfuse,
   useSetLimit,
+  useSetModel,
   useTenants,
 } from "../api/client";
 import { MutationError, Query } from "../components/States";
@@ -30,8 +31,13 @@ export function Integrations() {
   const github = useSetGithub();
   const langfuse = useSetLangfuse();
   const remove = useRemoveIntegration();
-  const gh = useFields({ app_id: "", installation_id: "", repository: "", base_branch: "main", cases_path: "cases", private_key: "" });
+  const gh = useFields({
+    app_id: "", installation_id: "", repository: "", base_branch: "main", cases_path: "cases", private_key: "",
+    webhook_secret: "",
+  });
   const lf = useFields({ host: "", public_key: "", secret_key: "" });
+  const setModel = useSetModel();
+  const md = useFields({ model: "", api_key: "" });
   return (
     <section aria-labelledby="integrations-heading">
       <h2 id="integrations-heading">Integrations</h2>
@@ -62,7 +68,7 @@ export function Integrations() {
         aria-label="Set up the GitHub App"
         onSubmit={(event) => {
           event.preventDefault();
-          github.mutate(gh.fields, { onSuccess: gh.reset });
+          github.mutate({ ...gh.fields, webhook_secret: gh.fields.webhook_secret || null }, { onSuccess: gh.reset });
         }}
       >
         <label>
@@ -82,6 +88,10 @@ export function Integrations() {
         </label>
         <label>
           Private key (PEM) <textarea required rows={4} autoComplete="off" spellCheck={false} {...gh.bind("private_key")} />
+        </label>
+        <label>
+          Webhook secret (optional: lets GitHub report merged drafts){" "}
+          <input type="password" minLength={20} maxLength={200} autoComplete="off" {...gh.bind("webhook_secret")} />
         </label>
         <button type="submit" disabled={github.isPending}>
           Save GitHub App
@@ -110,6 +120,36 @@ export function Integrations() {
           Save Langfuse
         </button>
         <MutationError mutation={langfuse} />
+      </form>
+      <h3>Model, for synthetic drafts</h3>
+      <p className="muted">
+        Generated drafts send the brief and up to three non-holdout cases to this provider. Leave the model empty for
+        the service default, Claude Sonnet 5.6. Claude Opus 5.6 needs an organization with 30-day data retention.
+      </p>
+      <form
+        className="stack"
+        aria-label="Set up the model"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setModel.mutate(
+            { provider: "anthropic", model: md.fields.model || null, api_key: md.fields.api_key },
+            { onSuccess: md.reset },
+          );
+        }}
+      >
+        <label>
+          Provider <input value="anthropic" readOnly />
+        </label>
+        <label>
+          Model <input placeholder="service default: claude-sonnet-5-6" {...md.bind("model")} />
+        </label>
+        <label>
+          API key <input type="password" required minLength={20} autoComplete="off" {...md.bind("api_key")} />
+        </label>
+        <button type="submit" disabled={setModel.isPending}>
+          Save model
+        </button>
+        <MutationError mutation={setModel} />
       </form>
     </section>
   );

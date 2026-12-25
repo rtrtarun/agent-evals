@@ -51,13 +51,16 @@ def _evaluation(conn, tenant, eid):
 
 
 def runs(conn, ctx, eid, version=None, verdict=None, check=None, split=None,
-         label_mismatch=None, case_id=None):
+         label_mismatch=None, case_id=None, tag=None):
     where, params = ["r.tenant_id = %s", "r.evaluation_id = %s"], [ctx.tenant_id, eid]
     for column, value in (("version", version), ("verdict", verdict), ("split", split),
                           ("label_mismatch", label_mismatch), ("case_id", case_id)):
         if value is not None:
             where.append(f"r.{column} = %s")
             params.append(value)
+    if tag is not None:
+        where.append("%s = ANY(r.tags)")
+        params.append(tag)
     if check is not None:
         where.append("EXISTS (SELECT 1 FROM check_results c WHERE c.tenant_id = r.tenant_id "
                      "AND c.evaluation_id = r.evaluation_id AND c.case_id = r.case_id "
@@ -66,7 +69,7 @@ def runs(conn, ctx, eid, version=None, verdict=None, check=None, split=None,
         params.append(check)
     return _rows(
         conn, ctx, "SELECT r.case_id, r.version, r.run_id, r.split, r.trials, r.verdict, "
-        "r.expected_label, r.label_mismatch, COALESCE((SELECT array_agg(c.check_id "
+        "r.expected_label, r.label_mismatch, r.tags, COALESCE((SELECT array_agg(c.check_id "
         "  ORDER BY length(c.check_id), c.check_id) FROM check_results c "
         "  WHERE c.tenant_id = r.tenant_id AND c.evaluation_id = r.evaluation_id "
         "  AND c.case_id = r.case_id AND c.version = r.version AND c.run_id = r.run_id "
@@ -89,7 +92,21 @@ def run(conn, ctx, eid, case_id, version, run_id):
     if row is None:
         return None
     detail = row.pop("detail")
-    return {"case_id": case_id, **detail, **row}
+    found = {"case_id": case_id, **detail, **row}
+    found["version_map"] = (row["manifest"].get("versions") or {}).get(version)
+    return found
+
+
+def version_entries(conn, ctx, name):
+    """PL16: every stored evaluation that maps version `name`, newest first, as
+    [{evaluation_id, prompt_version, model}]."""
+    rows = _rows(conn, ctx,
+        "SELECT m.evaluation_id, m.manifest->'versions'->%s AS entry FROM manifests m "
+        "JOIN evaluations e USING (tenant_id, evaluation_id) "
+        "WHERE m.tenant_id = %s AND jsonb_typeof(m.manifest->'versions'->%s) = 'object' "
+        "ORDER BY e.ingested_at DESC, m.evaluation_id LIMIT 500", (name, ctx.tenant_id, name))
+    return [{"evaluation_id": r["evaluation_id"], "prompt_version": r["entry"]["prompt_version"],
+             "model": r["entry"]["model"]} for r in rows]
 
 
 def check_stats(conn, ctx, eid):

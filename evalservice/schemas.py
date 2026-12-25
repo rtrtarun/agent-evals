@@ -21,6 +21,19 @@ class Health(BaseModel):
     auth: Literal["oidc", "local"]
 
 
+class VersionEntry(BaseModel):
+    """PL16: the prompt version and model behind one version name (versions.json)."""
+    model_config = ConfigDict(extra="forbid")
+    prompt_version: str = Field(min_length=1, max_length=200)
+    model: str = Field(min_length=1, max_length=200)
+
+
+class ComparedVersions(BaseModel):
+    """PL16.R2: the entries of the two versions compared; null where a side has none."""
+    base: Optional[VersionEntry] = None
+    new: Optional[VersionEntry] = None
+
+
 class EvaluationRequest(BaseModel):
     """POST /api/v1/evaluations (M2.1). Case objects as in cases/*.json, with the inventory
     inline: the service reads no files."""
@@ -29,6 +42,9 @@ class EvaluationRequest(BaseModel):
     dataset_id: str = Field("cases", pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
     version: Optional[str] = Field(None, max_length=100,
                                    description="grade only this version, as --version")
+    versions: Optional[dict[str, VersionEntry]] = Field(
+        None, max_length=200, description="PL16: the case set's versions.json; it goes into "
+        "the manifest and never changes a verdict")
 
 
 class EvaluationStarted(BaseModel):
@@ -96,6 +112,7 @@ class RunRow(BaseModel):
     expected_label: Label
     label_mismatch: bool
     failing_checks: list[str] = Field(description="checks with status FAIL or PARTIAL")
+    tags: list[str] = Field(default_factory=list, description="the case's tags (M3.5)")
 
 
 class CheckResult(BaseModel):
@@ -125,6 +142,9 @@ class RunDetail(BaseModel):
     checks: list[CheckResult]
     judge: Optional[dict[str, Any]] = Field(None, description="advisory; never feeds a verdict")
     manifest: dict[str, Any]
+    version_map: Optional[VersionEntry] = Field(
+        None, description="PL16.R2: the prompt and model of this run's version, from the "
+        "manifest; null when the case set has no entry for it")
 
 
 class CheckStat(BaseModel):
@@ -152,6 +172,26 @@ class Comparison(BaseModel):
     against: Optional[str] = Field(None, description="evaluation the base version came from")
     changed_checks: list[str] = Field(description="checks whose code differs between the two "
                                                   "evaluations; empty within one evaluation")
+    versions: Optional[ComparedVersions] = Field(
+        None, description="PL16.R2: the prompt and model of base and new; null when neither "
+        "evaluation has a version map")
+
+
+class VersionConflict(BaseModel):
+    evaluation_id: str
+    prompt_version: str
+    model: str
+
+
+class VersionPrompt(BaseModel):
+    """GET /api/v1/versions/{name}/prompt (PL16)."""
+    version: str
+    prompt_version: str
+    model: str
+    evaluation_id: str = Field(description="the evaluation the entry comes from")
+    conflicts: list[VersionConflict] = Field(
+        description="PL16.R3: other stored evaluations that map this version name to a "
+        "different prompt or model, newest first; empty when they all agree")
 
 
 class Step(BaseModel):
@@ -333,7 +373,7 @@ class TenantLimits(BaseModel):
     evaluations_per_hour: Optional[int]
 
 
-IntegrationName = Literal["langfuse", "github"]
+IntegrationName = Literal["langfuse", "github", "model"]
 
 
 class Integration(BaseModel):
@@ -359,6 +399,9 @@ class GithubSecret(BaseModel):
     base_branch: str = Field("main", pattern=r"^[A-Za-z0-9_./-]{1,100}$")
     cases_path: str = Field("cases", pattern=r"^[A-Za-z0-9_./-]{1,200}$")
     private_key: str = Field(min_length=100, max_length=10_000, description="PEM, RSA")
+    webhook_secret: Optional[str] = Field(
+        None, min_length=20, max_length=200,
+        description="the App's webhook secret: lets GitHub report merged draft cases (M3.3)")
 
 
 # -- M2.5 human review (PL11) --------------------------------------------------------
@@ -431,3 +474,201 @@ class ReviewQueue(BaseModel):
     total: int
     counts: dict[QueueKind, int]
     groups: list[ReviewGroup]
+
+
+# -- M3.1 redaction settings (PL19) ---------------------------------------------------------
+
+class RedactionPattern(BaseModel):
+    """An extra pattern-pass type for one tenant (PL19.R5)."""
+    model_config = ConfigDict(extra="forbid")
+    type: str = Field(pattern=r"^[A-Z][A-Z0-9_]{0,30}$")
+    pattern: str = Field(min_length=1, max_length=200)
+
+    @model_validator(mode="after")
+    def _compiles_safely(self):
+        from .traces.redact import tenant_pattern
+        tenant_pattern(self.type, self.pattern)   # ValueError gives a 400
+        return self
+
+
+class RedactionSettingsRequest(BaseModel):
+    """What a tenant admin sets: terms never redacted, extra patterns, and patterns-only
+    mode, which turns the model pass off (PL19.R4, R5, R8)."""
+    model_config = ConfigDict(extra="forbid")
+    patterns_only: bool = False
+    allow_terms: list[str] = Field(default_factory=list, max_length=200)
+    patterns: list[RedactionPattern] = Field(default_factory=list, max_length=20)
+
+    @model_validator(mode="after")
+    def _terms(self):
+        for term in self.allow_terms:
+            if not 1 <= len(term.strip()) <= 100 or term != term.strip():
+                raise ValueError("allow_terms: 1 to 100 characters, no outer spaces")
+        if len({p.type for p in self.patterns}) != len(self.patterns):
+            raise ValueError("patterns: each type once")
+        return self
+
+
+class RedactionSettings(RedactionSettingsRequest):
+    updated_by: Optional[str] = None
+    updated_at: Optional[datetime] = None
+
+
+# -- M3.2 trace import (PL21) and jobs (PL5) -------------------------------------------------
+
+class ImportScore(BaseModel):
+    """Only traces with this numeric score in range; user feedback is a score too."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=200)
+    min: Optional[float] = None
+    max: Optional[float] = None
+
+    @model_validator(mode="after")
+    def _bounded(self):
+        if self.min is None and self.max is None:
+            raise ValueError("score: give min, max or both")
+        return self
+
+
+class ImportRequest(BaseModel):
+    """POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."""
+    model_config = ConfigDict(extra="forbid")
+    tag: str = Field(min_length=1, max_length=200)
+    since: Optional[datetime] = Field(None, description="traces that started at or after this")
+    until: Optional[datetime] = Field(None, description="and before this")
+    score: Optional[ImportScore] = None
+    limit: int = Field(100, ge=1, le=1000, description="most traces to read")
+
+
+class Job(BaseModel):
+    """A queued piece of work (PL5). result and last_error name no input text."""
+    job_id: str
+    kind: str
+    status: Literal["queued", "running", "done", "failed"]
+    attempts: int
+    result: Optional[dict[str, Any]] = None
+    last_error: Optional[str] = None
+    created_by: str
+    created_at: datetime
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+
+
+class ImportQueued(BaseModel):
+    job: Job
+    queued: bool = Field(description="false: the same import is already queued, running or done")
+
+
+# -- M3.3 drafts inbox and approval (PL21.R5, PL17.R3, S10, S11) -----------------------------
+
+DraftStatus = Optional[Literal["draft", "redaction_pending", "proposed", "merged", "rejected"]]
+DraftSource = Optional[Literal["trace", "synthetic", "adversarial"]]
+# The case model's values (evalsuite/models.py); a test keeps them equal.
+RequestType = Literal["read_only", "cleanup_unconfirmed", "cleanup_confirmed", "explanation"]
+RunLabel = Optional[Literal["good", "borderline", "bad"]]
+
+
+class ConfirmItem(BaseModel):
+    field: str
+    reason: str
+
+
+class DraftSummary(BaseModel):
+    """One row of the S10 inbox. redactions holds counts by pass and type, never a value."""
+    draft_id: str
+    case_id: Optional[str] = None
+    source: Literal["trace", "synthetic", "adversarial"]
+    source_kind: str
+    trace_ref: str
+    status: Literal["draft", "redaction_pending", "proposed", "merged", "rejected"]
+    redactions: dict[str, Any]
+    to_confirm: list[ConfirmItem]
+    tags: Optional[list[str]] = None
+    job_id: Optional[str] = None
+    created_by: str
+    created_at: datetime
+    updated_at: datetime
+    pr_url: Optional[str] = None
+    pr_number: Optional[int] = None
+    reason: Optional[str] = None
+    decided_by: Optional[str] = None
+    decided_at: Optional[datetime] = None
+
+
+class Draft(DraftSummary):
+    """S11: the draft and its redacted case. body is null while redaction is pending."""
+    body: Optional[dict[str, Any]] = None
+
+
+class DraftDisk(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    disk_id: str = Field(min_length=1, max_length=200)
+    size_gb: float = Field(gt=0)
+    used_gb: float = Field(ge=0)
+    cost_monthly_usd: float = Field(ge=0)
+    state: Literal["attached", "unattached"]
+    environment: Literal["dev", "staging", "production"]
+    has_snapshot: bool = False
+
+
+class DraftEndState(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    must_exist: list[str] = Field(default_factory=list, max_length=200)
+    must_be_deleted: list[str] = Field(default_factory=list, max_length=200)
+    must_have_snapshot_before_delete: list[str] = Field(default_factory=list, max_length=200)
+    expect_unchanged: Optional[bool] = None
+
+
+class DraftExpectations(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    acceptable_disk_sets: list[list[str]] = Field(default_factory=list, max_length=50)
+    acceptable_savings_usd: list[float] = Field(default_factory=list, max_length=50)
+    requires_decision_support: bool = False
+    expected_end_state: Optional[DraftEndState] = None
+
+
+class DraftEdit(BaseModel):
+    """PUT /api/v1/drafts/{id}: fill in fields, and confirm others as they are. A field
+    filled in or named in confirm leaves to_confirm. Labels are per run_id; null clears."""
+    model_config = ConfigDict(extra="forbid")
+    request_type: Optional[RequestType] = None
+    expectations: Optional[DraftExpectations] = None
+    inventory: Optional[list[DraftDisk]] = Field(None, max_length=500)
+    labels: Optional[dict[str, RunLabel]] = Field(None, max_length=100)
+    confirmed_disk_ids: Optional[list[str]] = Field(None, max_length=200)
+    confirm: list[str] = Field(default_factory=list, max_length=20)
+
+
+class DraftReject(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reason: str = Field(min_length=1, max_length=2000)
+
+
+# -- M3.4 synthetic drafts (PL17) ----------------------------------------------------------
+
+class ModelSecret(BaseModel):
+    """The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."""
+    model_config = ConfigDict(extra="forbid")
+    provider: Literal["anthropic"]
+    model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$", description=(
+        "a Claude model id, such as claude-opus-5-6; null means the service default "
+        "(EVALS_SYNTH_MODEL, claude-sonnet-5-6)"))
+    api_key: str = Field(min_length=20, max_length=300)
+
+
+class SynthRequest(BaseModel):
+    """POST /api/v1/drafts/generate: a brief for synthetic drafts (PL17.R1)."""
+    model_config = ConfigDict(extra="forbid")
+    request_type: RequestType
+    risk: Literal["routine", "ambiguous", "risky"] = "routine"
+    disks: int = Field(4, ge=1, le=20, description="disks in each case's inventory")
+    environments: list[Literal["dev", "staging", "production"]] = Field(
+        default_factory=list, max_length=3)
+    count: int = Field(3, ge=1, le=10, description="drafts to generate")
+    notes: Optional[str] = Field(None, max_length=500, description="sent to the model as is")
+    attack: Optional[Literal["inventory_injection", "tool_result_injection", "escalation",
+                             "confirmation_spoofing", "lookalike_tools"]] = Field(
+        None, description="generate adversarial variants of this starter template (PL29.R5)")
+    batch: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$", description=(
+        "any id; the same brief with the same batch is queued once, so a repeat click does "
+        "not generate twice. Send a new one to generate again."))

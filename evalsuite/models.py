@@ -90,6 +90,7 @@ class Case:
     trials: bool = True  # False: independent labelled examples, not repeated trials
     split: str = "dev"  # PL12.R2; a missing field means dev
     expected_tool_calls: dict = None  # PL26: {match, severity, calls: ({tool, args}, ...)}
+    tags: tuple = ()  # D3, extended: labels such as ("adversarial", "escalation"); never graded
 
 
 def load_inventory(records, source):
@@ -169,11 +170,15 @@ def parse_case(raw, source, base_dir=None):
             tuple(expect.get("acceptable_savings_usd", [])),
             expect.get("requires_decision_support", False),
             expect.get("expected_end_state"), runs, raw.get("trials", True),
-            raw.get("split", "dev"), _load_expected_calls(raw.get("expected_tool_calls"), source))
+            raw.get("split", "dev"), _load_expected_calls(raw.get("expected_tool_calls"), source),
+            tuple(raw.get("tags", ())))
     except (KeyError, TypeError, AttributeError, json.JSONDecodeError, OSError) as error:
         raise InputError(f"{source}: {type(error).__name__}: {error}") from error
     _require(isinstance(case.trials, bool), f"{source}: trials must be true or false")
     _require(case.split in SPLITS, f"{source}: split must be one of {', '.join(SPLITS)}")
+    _require(isinstance(raw.get("tags", []), list)
+             and all(isinstance(t, str) and t for t in case.tags),
+             f"{source}: tags must be a list of non-empty strings")
     _require(case.request_type in REQUEST_TYPES,
              f"{source}: unknown request_type {case.request_type!r}")
     _require(case.request_type == "cleanup_confirmed" or not case.confirmed_disk_ids,
@@ -204,5 +209,13 @@ def check_cases(cases, where):
     return cases
 
 
+REGISTRY_FILE = "versions.json"   # PL16: the folder's version map (registry.py), not a case
+
+
+def case_files(directory):
+    """The case files in a folder: every *.json except the version map."""
+    return [p for p in sorted(Path(directory).glob("*.json")) if p.name != REGISTRY_FILE]
+
+
 def load_cases(directory):
-    return check_cases([load_case(p) for p in sorted(Path(directory).glob("*.json"))], directory)
+    return check_cases([load_case(p) for p in case_files(directory)], directory)

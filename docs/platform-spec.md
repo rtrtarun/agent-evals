@@ -467,7 +467,7 @@ sequenceDiagram
 | PL21.R7 | Should sample by rule: low feedback, failing online score (PL22), new tool name, or random share. |
 | PL21.R8 | Must accept traces from more than Langfuse: OTLP traces using OpenTelemetry GenAI or OpenInference conventions, and run exports from other tracing tools. Each source goes through the same mapping, redaction and draft rules. |
 
-**Interfaces.** CLI `python -m evalsuite import-traces --since 7d --tag prod`. API `POST /api/v1/imports`, which runs as a job (PL5).
+**Interfaces.** CLI `python -m evalservice import-traces --langfuse --since 7d --tag prod` (built in M3.2 in the service, not `evalsuite`, because it needs the database and the model; it also takes `--otlp` and `--run-export` files). API `POST /api/v1/imports`, which runs as a job (PL5).
 
 **Screens.** S10 Drafts inbox: source, redactions made, fields to confirm, approve or reject.
 
@@ -547,14 +547,14 @@ sequenceDiagram
 |---|---|
 | PL16.R1 | Must let a version name map to a prompt version and a model id, either declared in the case set or read from Langfuse prompt management. |
 | PL16.R2 | Must show that mapping on every run and comparison. |
-| PL16.R3 | Should warn when two runs with the same version name used different prompts or models. |
+| PL16.R3 | Should warn when stored evaluations map the same version name to different prompts or models (`GET /versions/{name}/prompt`, shown on S3). `versions.json` is the only source: runs carry no prompt or model fields (owner decision, 2026-12-25). |
 
 **Screens.** S3 Run detail (version panel) and S4 Compare (header).
 
 **Acceptance tests**
 
 - PL16.T1: Each run result in the sample shows a prompt version and a model for its version.
-- PL16.T2: A mismatch within one version name produces a warning.
+- PL16.T2: Two stored evaluations that map one version name to different prompts or models produce a warning.
 
 ---
 
@@ -923,7 +923,7 @@ flowchart TD
 | S13 | Alerts | Rules, recent alerts, mutes | Add rule, mute | view all; edit maintainer | M4 |
 | S14 | Audit log | Events with actor, action, target, time; chain status | Filter, verify chain | maintainer and up | M2 |
 | S15 | Members and roles | Members, roles, last seen | Invite, change role, remove | admin | M2 |
-| S16 | Settings | Tenant, API keys, integrations (Langfuse, GitHub, alert channels), limits | Create or revoke keys, connect integrations | admin | M2 |
+| S16 | Settings | Tenant, API keys, integrations (Langfuse, GitHub, the model for synthetic drafts, alert channels), limits | Create or revoke keys, connect integrations | admin | M2 |
 | S17 | Platform status | Each feature PL1–PL30: milestone, built or design, link to its spec section | none | all | M1 |
 
 ### 11.4 Wireframes
@@ -1066,7 +1066,7 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | Method and route | Feature | Milestone | Role |
 |---|---|---|---|
 | `GET /evaluations`, `GET /evaluations/{id}` | UI, PL4 | M1 | viewer |
-| `GET /evaluations/{id}/runs?version=&verdict=&check=&split=` | UI | M1 | viewer |
+| `GET /evaluations/{id}/runs?version=&verdict=&check=&split=&tag=` | UI; `tag` PL29 | M1; `tag` M3 | viewer |
 | `GET /evaluations/{id}/runs/{case}/{version}/{run}` | UI | M1 | viewer |
 | `GET /evaluations/{id}/manifest` | PL4 | M1 | viewer |
 | `GET /datasets`, `GET /datasets/{id}/versions`, `GET /datasets/{id}/diff?from=&to=` | PL12 | M1 | viewer |
@@ -1079,9 +1079,10 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `GET/POST/DELETE /tenants`, `GET /tenants/{id}/export` | PL1 | M2 | admin |
 | `GET /audit`, `POST /audit/verify` | PL3 | M2 | maintainer |
 | `GET /evaluations/{id}/review-queue`, `POST /reviews` | PL11 | M2 | author |
-| `POST /imports`, `GET /drafts`, `POST /drafts/{id}/approve`, `POST /drafts/{id}/reject` | PL21, PL17 | M3 | author; approve maintainer |
+| `POST /imports`, `GET /drafts`, `GET/PUT /drafts/{id}`, `POST /drafts/{id}/approve`, `POST /drafts/{id}/reject`, `POST /drafts/{id}/sync` | PL21, PL17 | M3 | author; imports and approve maintainer |
+| `POST /github/webhook` (signed with the GitHub App's webhook secret) | PL21.R5 | M3 | GitHub |
 | `POST /drafts/generate` | PL17 | M3 | maintainer |
-| `GET /versions/{name}/prompt` | PL16 | M3 | viewer |
+| `GET /versions/{name}/prompt?evaluation=` | PL16 | M3 | viewer |
 | `GET /jobs`, `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author; act maintainer |
 | `GET/POST/DELETE /alert-rules`, `POST /alert-rules/{id}/mute` | PL18 | M4 | maintainer |
 | `GET /judge/calibration?model=` | PL14 | M4 | viewer |
@@ -1141,12 +1142,12 @@ The options behind each recommendation, with their trade-offs, are in [milestone
 |---|---|---|---|
 | D1 | UI technology | M1 | **Decided: C.** A React single-page app over the JSON API, built with Vite and served by the service |
 | D2 | Where M1 stores evaluations | M1 | **Decided: C.** Postgres from M1, in `evalservice/`; the CLI stays file-based |
-| D3 | Case schema changes: `split` (PL12), turns (PL20) | M1 for `split`, M6 for turns | **Decided: A for both.** Optional `split`, default `dev`; optional `turns`, single-turn cases unchanged |
+| D3 | Case schema changes: `split` (PL12), turns (PL20) | M1 for `split`, M6 for turns | **Decided: A for both.** Optional `split`, default `dev`; optional `turns`, single-turn cases unchanged. **Extended for M3:** optional `tags` and `source` on a case, and an optional `versions.json` per case set |
 | D4 | Identity provider | M2 | **Decided: A.** The company OIDC provider |
 | D5 | Where the service and Langfuse run, and who holds keys | M2 | **Decided: A.** One VM for M2–M4, Kubernetes from M5. Data leaves the machine from M2, which needs approval. |
 | D6 | Retention for runs, drafts and audit events | M2 | **Decided: A.** Runs 1 year, drafts 90 days, audit 7 years |
 | D7 | Which traces may be imported | M3 | **Decided: A.** Only traces tagged for evaluation, from the tenant's own project |
-| D8 | What counts as personal data | M3 | **Decided: A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top** (PL19.R6–R9). It fails closed if the model cannot run. |
+| D8 | What counts as personal data | M3 | **Decided: A and B combined: the pattern list always runs, and a local named-entity model adds redactions on top** (PL19.R6–R9). It fails closed if the model cannot run. The model: Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned by version and checksum. |
 | D9 | Alert channels | M4 | **Decided: A.** Email and one generic webhook |
 | D10 | A judge rubric per request type | M4 | **Decided: A.** Yes, each rubric a new criteria version |
 | D11 | Online sampling rate | M5 | **Decided: A.** 5% of traces, at most 10,000 a day per tenant |

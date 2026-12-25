@@ -15,6 +15,7 @@ the one repository. Credentials come from vault.read and are never logged or ret
 """
 import base64
 import json
+import posixpath
 import re
 import time
 
@@ -104,3 +105,102 @@ def _body(review, proposal, path):
               "unchanged; merging this changes the cases, and the next evaluation shows the "
               "effect."]
     return "\n".join(lines) + "\n"
+
+
+# -- M3.3 approved drafts: a pull request that adds one case file ------------------------------
+
+DRAFT_BRANCH = "draft/"
+
+
+def _session(http, github):
+    """call(step, method, path, missing_ok=False, **kwargs) with an installation token. With
+    missing_ok, a 404 gives None instead of an error."""
+    def raw(step, method, path, token, missing_ok=False, **kwargs):
+        response = http.request(method, f"{API}{path}", headers={
+            **HEADERS, "Authorization": f"Bearer {token}"}, **kwargs)
+        if missing_ok and response.status_code == 404:
+            return None
+        if response.status_code >= 300:
+            raise GithubError(f"{step}: GitHub answered {response.status_code}")
+        return response.json() if response.content else {}
+
+    signed = app_jwt(github["app_id"], github["private_key"])
+    token = raw("installation token", "POST",
+                f"/app/installations/{github['installation_id']}/access_tokens", signed)["token"]
+    return lambda step, method, path, **kwargs: raw(step, method, path, token, **kwargs)
+
+
+def open_case_pr(http, github, draft, case_text, body):
+    """Open a pull request that adds the approved draft as {cases_path}/{case_id}.json, on
+    the branch draft/<draft_id>. Refuses to replace a case file that exists. Returns
+    (html_url, number). It never merges."""
+    repo, base = github["repository"], github["base_branch"]
+    case_id = draft["case_id"]
+    if not SAFE_NAME.match(case_id):
+        raise GithubError(f"case id {case_id!r} cannot name a file")
+    call = _session(http, github)
+    path = f"{github['cases_path']}/{case_id}.json"
+    if call("case file", "GET", f"/repos/{repo}/contents/{path}?ref={base}",
+            missing_ok=True) is not None:
+        raise GithubError(f"{path} already exists on {base}")
+    head = call("base branch", "GET", f"/repos/{repo}/git/ref/heads/{base}")
+    branch = f"{DRAFT_BRANCH}{draft['draft_id']}"
+    call("branch", "POST", f"/repos/{repo}/git/refs",
+         json={"ref": f"refs/heads/{branch}", "sha": head["object"]["sha"]})
+    title = f"Add case {case_id} from draft {draft['draft_id']}"
+    call("commit", "PUT", f"/repos/{repo}/contents/{path}", json={
+        "message": title, "branch": branch,
+        "content": base64.b64encode(case_text.encode("utf-8")).decode("ascii")})
+    pull = call("pull request", "POST", f"/repos/{repo}/pulls", json={
+        "title": title, "head": branch, "base": base, "body": body})
+    return pull["html_url"], pull["number"]
+
+
+def read_cases(http, github, limit=20):
+    """M3.4: up to limit case files from {cases_path} on the base branch, as parsed JSON,
+    in name order. An inventory_ref inside the repository is read and inlined, as the
+    loader does with files. A file that is not JSON, or whose inventory cannot be read, is
+    skipped. The caller removes holdout cases before any of them reach a model (PL12.R4)."""
+    repo, base, folder = github["repository"], github["base_branch"], github["cases_path"]
+    call = _session(http, github)
+    files = {}
+
+    def read(path):
+        if path not in files:
+            found = call("case file", "GET", f"/repos/{repo}/contents/{path}?ref={base}",
+                         missing_ok=True)
+            try:
+                files[path] = json.loads(base64.b64decode(found["content"]))
+            except (KeyError, TypeError, ValueError):
+                files[path] = None
+        return files[path]
+
+    listing = call("cases folder", "GET", f"/repos/{repo}/contents/{folder}?ref={base}",
+                   missing_ok=True) or []
+    names = sorted(e["path"] for e in listing if isinstance(e, dict) and e.get("type") == "file"
+                   and str(e.get("name", "")).endswith(".json")
+                   and e.get("name") != "versions.json")   # the version map (PL16), not a case
+    cases = []
+    for path in names[:limit]:
+        case = read(path)
+        if not isinstance(case, dict):
+            continue
+        ref = case.get("inventory_ref")
+        if isinstance(ref, str):
+            target = posixpath.normpath(posixpath.join(folder, ref))
+            inventory = None if target.startswith(("..", "/")) else read(target)
+            if not isinstance(inventory, list):
+                continue
+            case = {k: v for k, v in case.items() if k != "inventory_ref"} | {
+                "inventory": inventory}
+        cases.append(case)
+    return cases
+
+
+def pull_state(http, github, number):
+    """'merged', 'closed' or 'open' for one pull request of the cases repository."""
+    pull = _session(http, github)("pull request", "GET",
+                                  f"/repos/{github['repository']}/pulls/{int(number)}")
+    if pull.get("merged"):
+        return "merged"
+    return "closed" if pull.get("state") == "closed" else "open"

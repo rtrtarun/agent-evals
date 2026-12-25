@@ -54,7 +54,11 @@ def load(reports_dir, cases_dir):
     report = dict(report, label_mismatches=api.label_mismatches(report))
     notes = []
     if comparison is not None:
-        again = api.compare_results(report, report, comparison["base"], comparison["new"])
+        base, new = comparison["base"], comparison["new"]
+        again = api.compare_results(report, report, base, new)
+        pair = api.version_pair(manifest.get("versions"), base, new)   # PL16
+        if pair is not None:
+            again["versions"] = pair
         if _canonical(again) != _canonical(comparison):
             notes.append("comparison.json does not match report.json and was not stored")
             comparison = None
@@ -72,7 +76,7 @@ def _rows(tenant, eid, report):
             runs.append((*key, run["run_id"], group["request"], group["request_type"], split,
                          group["trials"], run["verdict"], run["expected_label"],
                          (group["case_id"], group["version"], run["run_id"]) in mismatched,
-                         _canonical(run)))
+                         _canonical(run), list(group.get("tags", []))))
             checks += [(*key, run["run_id"], c["check_id"], c["dimension"], c["severity"],
                         c["status"], c["score"], c["reason"]) for c in run["checks"]]
             if run.get("judge"):
@@ -135,7 +139,7 @@ def _store(conn, ctx, eid, loaded, dataset_id):
     runs, checks, judges = _rows(tenant, eid, report)
     with conn.cursor() as cur:
         cur.executemany("INSERT INTO run_results VALUES "
-                        "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", runs)
+                        "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", runs)
         cur.executemany("INSERT INTO check_results VALUES "
                         "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", checks)
         cur.executemany("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s)", judges)
@@ -153,13 +157,15 @@ def _insert_comparison(conn, tenant, eid, comparison):
     return cursor.rowcount == 1
 
 
-def from_cases(raw_cases, version=None):
+def from_cases(raw_cases, version=None, versions=None):
     """What store() needs, graded now from case objects (POST /api/v1/evaluations).
 
     Inventories must be inline (no inventory_ref: the service reads no files). The grading
     is evalsuite.api, as in the CLI, so the stored report equals the CLI's for these cases.
     """
     cases = api.parse_cases(raw_cases)
-    result, manifest = api.evaluate_cases(cases, version=version, with_manifest=True)
+    versions = None if versions is None else api.parse_versions(versions)
+    result, manifest = api.evaluate_cases(cases, version=version, with_manifest=True,
+                                          versions=versions)
     return {"report": result, "manifest": manifest, "comparison": None,
             "dataset": api.dataset_members(cases), "notes": []}

@@ -45,8 +45,11 @@ def _plain(value):
 
 
 def canonical_case(case):
-    """One case as canonical JSON text: sorted keys, no whitespace choices left."""
-    return json.dumps(_plain(asdict(case)), sort_keys=True, separators=(",", ":"))
+    """One case as canonical JSON text: sorted keys, no whitespace choices left. Tags are
+    left out: they label a case and never change how it is graded (D3, extended), so
+    tagging a case keeps its hash and the dataset version."""
+    fields = {k: v for k, v in asdict(case).items() if k != "tags"}
+    return json.dumps(_plain(fields), sort_keys=True, separators=(",", ":"))
 
 
 def case_hash(case):
@@ -99,10 +102,11 @@ def git_state(cwd=None):
     return sha, bool(_git(["status", "--porcelain"], cwd))
 
 
-def build(cases, judge=None, version=None, cwd=None):
-    """The manifest for grading `cases` (Case records) with this code."""
+def build(cases, judge=None, version=None, cwd=None, versions=None):
+    """The manifest for grading `cases` (Case records) with this code. `versions` is the
+    case folder's version map (PL16); the manifest has it only when there is one."""
     sha, dirty = git_state(cwd)
-    return {
+    built = {
         "manifest_version": MANIFEST_VERSION,
         "code_sha": sha,
         "dirty": dirty,
@@ -111,6 +115,9 @@ def build(cases, judge=None, version=None, cwd=None):
         "judge_criteria_version": CRITERIA_VERSION if judge else None,
         "version": version,
     }
+    if versions is not None:
+        built["versions"] = versions
+    return built
 
 
 def changed_checks(old, new):

@@ -14,6 +14,7 @@ import pytest
 
 from . import api
 from .engine import LABEL_VERDICT, RANK, verdict
+from .models import case_files
 from .checks.base import FAIL, PARTIAL, CheckResult
 
 _RESULTS = pytest.StashKey()
@@ -52,7 +53,7 @@ def pytest_collect_file(file_path, parent):
 
 
 def _case_files(folder):
-    return {p.resolve() for p in Path(folder).glob("*.json")}
+    return {p.resolve() for p in case_files(folder)}
 
 
 class EvalFailure(Exception):

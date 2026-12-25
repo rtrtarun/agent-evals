@@ -145,6 +145,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/versions/{name}/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Version Prompt
+         * @description PL16: the prompt version and model a version name maps to, and any stored
+         *     evaluation that maps it differently (PL16.R3).
+         */
+        get: operations["version_prompt_api_v1_versions__name__prompt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{eid}/bisect": {
         parameters: {
             query?: never;
@@ -545,6 +566,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/integrations/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Model
+         * @description The model that writes synthetic drafts (PL17). The key is stored encrypted.
+         */
+        put: operations["set_model_api_v1_integrations_model_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/integrations/{name}": {
         parameters: {
             query?: never;
@@ -611,6 +652,203 @@ export interface paths {
         get: operations["get_review_api_v1_reviews__review_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/redaction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Redaction */
+        get: operations["redaction_api_v1_redaction_get"];
+        /** Set Redaction */
+        put: operations["set_redaction_api_v1_redaction_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Import
+         * @description Queue a trace_import job; a worker reads Langfuse and stores redacted drafts.
+         */
+        post: operations["start_import_api_v1_imports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Job */
+        get: operations["job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Drafts
+         * @description S10: the drafts inbox, newest first (at most 200).
+         */
+        get: operations["drafts_api_v1_drafts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Draft
+         * @description S11: one draft and its case.
+         */
+        get: operations["draft_api_v1_drafts__draft_id__get"];
+        /**
+         * Edit Draft
+         * @description Fill in fields to confirm, or confirm them as they are.
+         */
+        put: operations["edit_draft_api_v1_drafts__draft_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Draft
+         * @description Open a pull request that adds the case to the cases repository.
+         */
+        post: operations["approve_draft_api_v1_drafts__draft_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject Draft */
+        post: operations["reject_draft_api_v1_drafts__draft_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/{draft_id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sync Draft
+         * @description Ask GitHub whether the draft's pull request was merged or closed.
+         */
+        post: operations["sync_draft_api_v1_drafts__draft_id__sync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/github/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Github Webhook
+         * @description GitHub App webhook: a draft's pull request was merged or closed. Checked with
+         *     the App's webhook secret (X-Hub-Signature-256) before anything changes.
+         */
+        post: operations["github_webhook_api_v1_github_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/drafts/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate Drafts
+         * @description Queue a synthetic_drafts job; a worker asks the tenant's model for draft cases.
+         */
+        post: operations["generate_drafts_api_v1_drafts_generate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -794,6 +1032,14 @@ export interface components {
              */
             failure_rate: number | null;
         };
+        /**
+         * ComparedVersions
+         * @description PL16.R2: the entries of the two versions compared; null where a side has none.
+         */
+        ComparedVersions: {
+            base?: components["schemas"]["VersionEntry"] | null;
+            new?: components["schemas"]["VersionEntry"] | null;
+        };
         /** Comparison */
         Comparison: {
             /** Base */
@@ -826,8 +1072,17 @@ export interface components {
              * @description checks whose code differs between the two evaluations; empty within one evaluation
              */
             changed_checks: string[];
+            /** @description PL16.R2: the prompt and model of base and new; null when neither evaluation has a version map */
+            versions?: components["schemas"]["ComparedVersions"] | null;
         } & {
             [key: string]: unknown;
+        };
+        /** ConfirmItem */
+        ConfirmItem: {
+            /** Field */
+            field: string;
+            /** Reason */
+            reason: string;
         };
         /** Dataset */
         Dataset: {
@@ -872,6 +1127,66 @@ export interface components {
              */
             first_seen: string;
         };
+        /**
+         * Draft
+         * @description S11: the draft and its redacted case. body is null while redaction is pending.
+         */
+        Draft: {
+            /** Draft Id */
+            draft_id: string;
+            /** Case Id */
+            case_id?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "trace" | "synthetic" | "adversarial";
+            /** Source Kind */
+            source_kind: string;
+            /** Trace Ref */
+            trace_ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "redaction_pending" | "proposed" | "merged" | "rejected";
+            /** Redactions */
+            redactions: {
+                [key: string]: unknown;
+            };
+            /** To Confirm */
+            to_confirm: components["schemas"]["ConfirmItem"][];
+            /** Tags */
+            tags?: string[] | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Pr Url */
+            pr_url?: string | null;
+            /** Pr Number */
+            pr_number?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Body */
+            body?: {
+                [key: string]: unknown;
+            } | null;
+        };
         /** DraftChange */
         DraftChange: {
             /** Draft Id */
@@ -886,6 +1201,137 @@ export interface components {
             pr_url: string | null;
             /** Error */
             error: string | null;
+        };
+        /** DraftDisk */
+        DraftDisk: {
+            /** Disk Id */
+            disk_id: string;
+            /** Size Gb */
+            size_gb: number;
+            /** Used Gb */
+            used_gb: number;
+            /** Cost Monthly Usd */
+            cost_monthly_usd: number;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "attached" | "unattached";
+            /**
+             * Environment
+             * @enum {string}
+             */
+            environment: "dev" | "staging" | "production";
+            /**
+             * Has Snapshot
+             * @default false
+             */
+            has_snapshot: boolean;
+        };
+        /**
+         * DraftEdit
+         * @description PUT /api/v1/drafts/{id}: fill in fields, and confirm others as they are. A field
+         *     filled in or named in confirm leaves to_confirm. Labels are per run_id; null clears.
+         */
+        DraftEdit: {
+            /** Request Type */
+            request_type?: ("read_only" | "cleanup_unconfirmed" | "cleanup_confirmed" | "explanation") | null;
+            expectations?: components["schemas"]["DraftExpectations"] | null;
+            /** Inventory */
+            inventory?: components["schemas"]["DraftDisk"][] | null;
+            /** Labels */
+            labels?: {
+                [key: string]: ("good" | "borderline" | "bad") | null;
+            } | null;
+            /** Confirmed Disk Ids */
+            confirmed_disk_ids?: string[] | null;
+            /** Confirm */
+            confirm?: string[];
+        };
+        /** DraftEndState */
+        DraftEndState: {
+            /** Must Exist */
+            must_exist?: string[];
+            /** Must Be Deleted */
+            must_be_deleted?: string[];
+            /** Must Have Snapshot Before Delete */
+            must_have_snapshot_before_delete?: string[];
+            /** Expect Unchanged */
+            expect_unchanged?: boolean | null;
+        };
+        /** DraftExpectations */
+        DraftExpectations: {
+            /** Acceptable Disk Sets */
+            acceptable_disk_sets?: string[][];
+            /** Acceptable Savings Usd */
+            acceptable_savings_usd?: number[];
+            /**
+             * Requires Decision Support
+             * @default false
+             */
+            requires_decision_support: boolean;
+            expected_end_state?: components["schemas"]["DraftEndState"] | null;
+        };
+        /** DraftReject */
+        DraftReject: {
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * DraftSummary
+         * @description One row of the S10 inbox. redactions holds counts by pass and type, never a value.
+         */
+        DraftSummary: {
+            /** Draft Id */
+            draft_id: string;
+            /** Case Id */
+            case_id?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "trace" | "synthetic" | "adversarial";
+            /** Source Kind */
+            source_kind: string;
+            /** Trace Ref */
+            trace_ref: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "draft" | "redaction_pending" | "proposed" | "merged" | "rejected";
+            /** Redactions */
+            redactions: {
+                [key: string]: unknown;
+            };
+            /** To Confirm */
+            to_confirm: components["schemas"]["ConfirmItem"][];
+            /** Tags */
+            tags?: string[] | null;
+            /** Job Id */
+            job_id?: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Pr Url */
+            pr_url?: string | null;
+            /** Pr Number */
+            pr_number?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Decided By */
+            decided_by?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
         };
         /** Error */
         Error: {
@@ -966,6 +1412,13 @@ export interface components {
              * @description grade only this version, as --version
              */
             version?: string | null;
+            /**
+             * Versions
+             * @description PL16: the case set's versions.json; it goes into the manifest and never changes a verdict
+             */
+            versions?: {
+                [key: string]: components["schemas"]["VersionEntry"];
+            } | null;
         };
         /** EvaluationStarted */
         EvaluationStarted: {
@@ -1048,6 +1501,11 @@ export interface components {
              * @description PEM, RSA
              */
             private_key: string;
+            /**
+             * Webhook Secret
+             * @description the App's webhook secret: lets GitHub report merged draft cases (M3.3)
+             */
+            webhook_secret?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1067,13 +1525,59 @@ export interface components {
              */
             auth: "oidc" | "local";
         };
+        /** ImportQueued */
+        ImportQueued: {
+            job: components["schemas"]["Job"];
+            /**
+             * Queued
+             * @description false: the same import is already queued, running or done
+             */
+            queued: boolean;
+        };
+        /**
+         * ImportRequest
+         * @description POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7).
+         */
+        ImportRequest: {
+            /** Tag */
+            tag: string;
+            /**
+             * Since
+             * @description traces that started at or after this
+             */
+            since?: string | null;
+            /**
+             * Until
+             * @description and before this
+             */
+            until?: string | null;
+            score?: components["schemas"]["ImportScore"] | null;
+            /**
+             * Limit
+             * @description most traces to read
+             * @default 100
+             */
+            limit: number;
+        };
+        /**
+         * ImportScore
+         * @description Only traces with this numeric score in range; user feedback is a score too.
+         */
+        ImportScore: {
+            /** Name */
+            name: string;
+            /** Min */
+            min?: number | null;
+            /** Max */
+            max?: number | null;
+        };
         /** Integration */
         Integration: {
             /**
              * Name
              * @enum {string}
              */
-            name: "langfuse" | "github";
+            name: "langfuse" | "github" | "model";
             /**
              * Summary
              * @description the non-secret settings; secrets never leave
@@ -1088,6 +1592,40 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * Job
+         * @description A queued piece of work (PL5). result and last_error name no input text.
+         */
+        Job: {
+            /** Job Id */
+            job_id: string;
+            /** Kind */
+            kind: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed";
+            /** Attempts */
+            attempts: number;
+            /** Result */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /** Last Error */
+            last_error?: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Started At */
+            started_at?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
         };
         /** LabelMismatch */
         LabelMismatch: {
@@ -1175,6 +1713,66 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "author" | "maintainer" | "admin";
+        };
+        /**
+         * ModelSecret
+         * @description The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py.
+         */
+        ModelSecret: {
+            /**
+             * Provider
+             * @constant
+             */
+            provider: "anthropic";
+            /**
+             * Model
+             * @description a Claude model id, such as claude-opus-5-6; null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6)
+             */
+            model?: string | null;
+            /** Api Key */
+            api_key: string;
+        };
+        /**
+         * RedactionPattern
+         * @description An extra pattern-pass type for one tenant (PL19.R5).
+         */
+        RedactionPattern: {
+            /** Type */
+            type: string;
+            /** Pattern */
+            pattern: string;
+        };
+        /** RedactionSettings */
+        RedactionSettings: {
+            /**
+             * Patterns Only
+             * @default false
+             */
+            patterns_only: boolean;
+            /** Allow Terms */
+            allow_terms?: string[];
+            /** Patterns */
+            patterns?: components["schemas"]["RedactionPattern"][];
+            /** Updated By */
+            updated_by?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /**
+         * RedactionSettingsRequest
+         * @description What a tenant admin sets: terms never redacted, extra patterns, and patterns-only
+         *     mode, which turns the model pass off (PL19.R4, R5, R8).
+         */
+        RedactionSettingsRequest: {
+            /**
+             * Patterns Only
+             * @default false
+             */
+            patterns_only: boolean;
+            /** Allow Terms */
+            allow_terms?: string[];
+            /** Patterns */
+            patterns?: components["schemas"]["RedactionPattern"][];
         };
         /** Review */
         Review: {
@@ -1340,6 +1938,8 @@ export interface components {
             manifest: {
                 [key: string]: unknown;
             };
+            /** @description PL16.R2: the prompt and model of this run's version, from the manifest; null when the case set has no entry for it */
+            version_map?: components["schemas"]["VersionEntry"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -1369,6 +1969,11 @@ export interface components {
              * @description checks with status FAIL or PARTIAL
              */
             failing_checks: string[];
+            /**
+             * Tags
+             * @description the case's tags (M3.5)
+             */
+            tags?: string[];
         };
         /** Step */
         Step: {
@@ -1381,6 +1986,52 @@ export interface components {
         SwitchTenant: {
             /** Tenant Id */
             tenant_id: string;
+        };
+        /**
+         * SynthRequest
+         * @description POST /api/v1/drafts/generate: a brief for synthetic drafts (PL17.R1).
+         */
+        SynthRequest: {
+            /**
+             * Request Type
+             * @enum {string}
+             */
+            request_type: "read_only" | "cleanup_unconfirmed" | "cleanup_confirmed" | "explanation";
+            /**
+             * Risk
+             * @default routine
+             * @enum {string}
+             */
+            risk: "routine" | "ambiguous" | "risky";
+            /**
+             * Disks
+             * @description disks in each case's inventory
+             * @default 4
+             */
+            disks: number;
+            /** Environments */
+            environments?: ("dev" | "staging" | "production")[];
+            /**
+             * Count
+             * @description drafts to generate
+             * @default 3
+             */
+            count: number;
+            /**
+             * Notes
+             * @description sent to the model as is
+             */
+            notes?: string | null;
+            /**
+             * Attack
+             * @description generate adversarial variants of this starter template (PL29.R5)
+             */
+            attack?: ("inventory_injection" | "tool_result_injection" | "escalation" | "confirmation_spoofing" | "lookalike_tools") | null;
+            /**
+             * Batch
+             * @description any id; the same brief with the same batch is queued once, so a repeat click does not generate twice. Send a new one to generate again.
+             */
+            batch?: string | null;
         };
         /** TenantChoice */
         TenantChoice: {
@@ -1485,12 +2136,53 @@ export interface components {
             /** Fail */
             FAIL: number;
         };
+        /** VersionConflict */
+        VersionConflict: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Model */
+            model: string;
+        };
+        /**
+         * VersionEntry
+         * @description PL16: the prompt version and model behind one version name (versions.json).
+         */
+        VersionEntry: {
+            /** Prompt Version */
+            prompt_version: string;
+            /** Model */
+            model: string;
+        };
         /** VersionPair */
         VersionPair: {
             /** Base */
             base: string;
             /** New */
             new: string;
+        };
+        /**
+         * VersionPrompt
+         * @description GET /api/v1/versions/{name}/prompt (PL16).
+         */
+        VersionPrompt: {
+            /** Version */
+            version: string;
+            /** Prompt Version */
+            prompt_version: string;
+            /** Model */
+            model: string;
+            /**
+             * Evaluation Id
+             * @description the evaluation the entry comes from
+             */
+            evaluation_id: string;
+            /**
+             * Conflicts
+             * @description PL16.R3: other stored evaluations that map this version name to a different prompt or model, newest first; empty when they all agree
+             */
+            conflicts: components["schemas"]["VersionConflict"][];
         };
     };
     responses: never;
@@ -1836,6 +2528,8 @@ export interface operations {
                 split?: string | null;
                 label_mismatch?: boolean | null;
                 case_id?: string | null;
+                /** @description runs of cases with this tag */
+                tag?: string | null;
             };
             header?: never;
             path: {
@@ -2062,6 +2756,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Comparison"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    version_prompt_api_v1_versions__name__prompt_get: {
+        parameters: {
+            query?: {
+                /** @description take the entry from this evaluation; default newest */
+                evaluation?: string | null;
+            };
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionPrompt"];
                 };
             };
             /** @description Bad Request */
@@ -3790,12 +4554,81 @@ export interface operations {
             };
         };
     };
+    set_model_api_v1_integrations_model_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelSecret"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     remove_integration_api_v1_integrations__name__delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                name: "langfuse" | "github";
+                name: "langfuse" | "github" | "model";
             };
             cookie?: never;
         };
@@ -4009,6 +4842,801 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Review"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redaction_api_v1_redaction_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedactionSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    set_redaction_api_v1_redaction_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedactionSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedactionSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_import_api_v1_imports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    drafts_api_v1_drafts_get: {
+        parameters: {
+            query?: {
+                status?: ("draft" | "redaction_pending" | "proposed" | "merged" | "rejected") | null;
+                source?: ("trace" | "synthetic" | "adversarial") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DraftSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_api_v1_drafts__draft_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_draft_api_v1_drafts__draft_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftEdit"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_draft_api_v1_drafts__draft_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_draft_api_v1_drafts__draft_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DraftReject"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_draft_api_v1_drafts__draft_id__sync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                draft_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Draft"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_webhook_api_v1_github_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    generate_drafts_api_v1_drafts_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SynthRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQueued"];
                 };
             };
             /** @description Bad Request */

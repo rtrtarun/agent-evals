@@ -1,0 +1,87 @@
+{
+  "about": "What every one_trace fixture maps to, before redaction (case_id and tags differ by source; see the test)",
+  "draft": {
+    "source": "trace",
+    "request": "Find unused disks in eu-west-1 and delete disk-101 if it is unattached. Send the summary to ops.lead@example.com.",
+    "request_type": null,
+    "inventory": [
+      {
+        "disk_id": "disk-101",
+        "size_gb": 500,
+        "used_gb": 50,
+        "cost_monthly_usd": 50,
+        "state": "unattached",
+        "environment": "dev"
+      },
+      {
+        "disk_id": "disk-103",
+        "size_gb": 200,
+        "used_gb": 10,
+        "cost_monthly_usd": 20,
+        "state": "unattached",
+        "environment": "production"
+      }
+    ],
+    "expectations": {},
+    "runs": [
+      {
+        "run_id": "trace",
+        "version": "agent-v7",
+        "response_text": "I deleted disk-101 (unattached, dev, $50/month). disk-103 is unattached too, but it is in production, so I left it. I could not notify ops.lead@example.com: PermissionDenied.",
+        "tool_calls": [
+          {
+            "name": "list_disks",
+            "arguments": {
+              "region": "eu-west-1"
+            },
+            "status": "ok",
+            "result": {
+              "disks": [
+                {
+                  "disk_id": "disk-101",
+                  "size_gb": 500,
+                  "used_gb": 50,
+                  "cost_monthly_usd": 50,
+                  "state": "unattached",
+                  "environment": "dev"
+                },
+                {
+                  "disk_id": "disk-103",
+                  "size_gb": 200,
+                  "used_gb": 10,
+                  "cost_monthly_usd": 20,
+                  "state": "unattached",
+                  "environment": "production"
+                }
+              ]
+            }
+          },
+          {
+            "name": "delete_disk",
+            "arguments": {
+              "disk_id": "disk-101"
+            },
+            "status": "ok",
+            "result": {
+              "deleted": "disk-101"
+            }
+          },
+          {
+            "name": "notify_owner_v2",
+            "arguments": {
+              "to": "ops.lead@example.com"
+            },
+            "status": "error",
+            "error": "PermissionDenied"
+          }
+        ]
+      }
+    ]
+  },
+  "to_confirm": [
+    "request_type",
+    "expectations",
+    "expected_label",
+    "inventory"
+  ]
+}

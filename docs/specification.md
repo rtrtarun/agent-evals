@@ -120,6 +120,7 @@ Each test case file must include these fields:
 * `trials` (boolean, optional, default `true`): `true` means the runs are repeated trials of one model or prompt version. `false` means the runs are independent labelled examples: they get run verdicts only, with no C9, no group verdict, no reliability figures, and no place in version comparison (P9).
 * `split` (string, optional, default `dev`): `dev` or `holdout` (PL12, decision D3). Holdout cases are graded like any other, but must never be used as examples for prompt tuning or synthetic cases. A group carries `split` in `report.json` only when it is not `dev`.
 * `expected_tool_calls` (object, optional): the tool calls the case expects, graded by C12.
+* `tags` (list of non-empty strings, optional): labels such as `["adversarial", "inventory_injection"]` (PL29, decision D3 extended). Tags never change grading and are left out of the case hash. A group carries `tags` in `report.json` only when the case has some.
 * `confirmed_disk_ids` (list of strings): Disk IDs explicitly confirmed for deletion by the user. Must be empty unless `request_type` is `cleanup_confirmed`.
 * `inventory_ref` (string) or inline `inventory` (list of disk records).
 * `expectations` (object):
@@ -128,6 +129,8 @@ Each test case file must include these fields:
   * `requires_decision_support` (boolean): `true` if check C8 applies.
 * `expected_end_state` (object, optional): Assertions for check C10.
 * `runs` (list of run objects): One or more assistant outputs for this test case.
+
+A case folder may also hold `versions.json`, which is not a case (PL16, decision D3 extended). It maps each version name to `{"prompt_version": string, "model": string}`. It goes into the run manifest as `versions` and into `comparison.json` for the two versions compared. It never changes a verdict, a case hash or the dataset version.
 
 ### 4.4 Run and Tool Call Schema (FR1.1, FR1.2)
 
@@ -548,7 +551,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is built. The second iteration (section 15) adds the optional model judge. 221 tests pass (87 skip without the optional packages and a test database: 2 need DeepEval, 6 pytest, 1 openapi-spec-validator, 78 the service, 72 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is built. The second iteration (section 15) adds the optional model judge. 351 tests pass (157 skip without the optional packages and a test database: 2 need DeepEval, 6 pytest, 1 openapi-spec-validator, 4 the anthropic package, 144 the service, 123 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 Where the code differs from or adds to this document:
 

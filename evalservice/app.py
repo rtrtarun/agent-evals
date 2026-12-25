@@ -23,7 +23,8 @@ from starlette.exceptions import HTTPException
 from evalsuite import api
 from evalsuite.models import InputError
 
-from . import accounts, audit, config, db, ingest, reviews, schemas, store, tenants, vault
+from . import (accounts, audit, config, db, drafts, imports, ingest, redaction, reviews, schemas,
+               store, synth, tenants, vault)
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -114,7 +115,8 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         except tenants.LimitReached as error:
             raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
         try:
-            loaded = ingest.from_cases(body.cases, version=body.version)
+            loaded = ingest.from_cases(body.cases, version=body.version,
+                                       versions=body.model_dump()["versions"])
         except (InputError, ValueError, KeyError, TypeError) as error:
             raise HTTPException(400, f"cases: {type(error).__name__}: {error}") from error
         def audited(conn, eid, outcome):
@@ -143,10 +145,12 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     def list_runs(eid: str, version: Optional[str] = None,
                   verdict: Optional[schemas.Verdict] = None, check: Optional[str] = None,
                   split: Optional[str] = None, label_mismatch: Optional[bool] = None,
-                  case_id: Optional[str] = None, c=Depends(conn),
-                  ctx=Depends(auth.require("read"))):
+                  case_id: Optional[str] = None,
+                  tag: Optional[str] = Query(None, description="runs of cases with this tag"),
+                  c=Depends(conn), ctx=Depends(auth.require("read"))):
         evaluation_or_404(c, ctx, eid)
-        return store.runs(c, ctx, eid, version, verdict, check, split, label_mismatch, case_id)
+        return store.runs(c, ctx, eid, version, verdict, check, split, label_mismatch, case_id,
+                          tag)
 
     @app.get("/api/v1/evaluations/{eid}/runs/{case_id}/{version}/{run_id}",
              response_model=schemas.RunDetail, **action("read"))
@@ -182,7 +186,26 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
             result = api.compare_results(base_eval["report"], new_eval["report"], base, new)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
-        return {**result, "against": against, "changed_checks": changed}
+        maps = [base_eval["manifest"].get("versions"), new_eval["manifest"].get("versions")]
+        pair = None if maps == [None, None] else {
+            "base": (maps[0] or {}).get(base), "new": (maps[1] or {}).get(new)}
+        return {**result, "against": against, "changed_checks": changed, "versions": pair}
+
+    @app.get("/api/v1/versions/{name}/prompt", response_model=schemas.VersionPrompt,
+             **action("read"))
+    def version_prompt(name: str,
+                       evaluation: Optional[str] = Query(None, description="take the entry "
+                                                         "from this evaluation; default newest"),
+                       c=Depends(conn), ctx=Depends(auth.require("read"))):
+        """PL16: the prompt version and model a version name maps to, and any stored
+        evaluation that maps it differently (PL16.R3)."""
+        found = store.version_entries(c, ctx, name)
+        chosen = next((e for e in found if evaluation in (None, e["evaluation_id"])), None)
+        if chosen is None:
+            _missing(f"a version map entry for {name}")
+        mine = (chosen["prompt_version"], chosen["model"])
+        conflicts = [e for e in found if (e["prompt_version"], e["model"]) != mine]
+        return {"version": name, **chosen, "conflicts": conflicts}
 
     @app.get("/api/v1/evaluations/{eid}/bisect", response_model=list[schemas.BisectEntry],
              **action("read"))
@@ -264,7 +287,8 @@ def refused(request, status):
 
 # Route modules of later stages: register(app, auth, conn).
 _ROUTERS = [accounts.register, audit.register, tenants.register, vault.register,
-            reviews.register]
+            reviews.register, redaction.register, imports.register, drafts.register,
+            synth.register]
 
 
 class BodyLimit:

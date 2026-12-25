@@ -6,13 +6,14 @@ import unittest
 import urllib.request
 
 from evalsuite import api, openapi, routes, schemas
+from evalsuite.models import case_files
 from evalsuite.server import make_server
 
 from .helpers import ROOT
 from .schema_check import problems
 from .test_api import inline
 
-SAMPLES = sorted(p.stem for p in (ROOT / "cases").glob("*.json"))
+SAMPLES = sorted(p.stem for p in case_files(ROOT / "cases"))
 
 
 def refs(node):

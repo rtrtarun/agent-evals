@@ -1,6 +1,6 @@
 # M3 Data loop: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
+**Status: built** on branch `feat/m3-data-loop` (pull request #8), waiting for review. The close-out is in [docs/implementation/m3/](../implementation/m3/README.md#close-out). M3.0, the minimal job runner, M3.1, redaction, M3.2, trace import, M3.3, the drafts inbox and approval, M3.4, synthetic drafts, M3.5, adversarial cases, and M3.6, the prompt and model registry link, are built; see [docs/implementation/m3/](../implementation/m3/README.md). What each feature must do is in [platform-spec.md section 7](../platform-spec.md#7-m3-data-loop-traces-into-cases). This page says how to build it.
 
 | | |
 |---|---|
@@ -16,12 +16,12 @@
 
 | Item | Needed for | Status |
 |---|---|---|
-| Owner signs off M2 and approves M3 | Everything | |
+| Owner signs off M2 and approves M3 | Everything | **Done 2026-12-25:** M2 merged, M3 started |
 | D7 Which traces may be imported | M3.2 | **Decided: A, only traces tagged for evaluation, from the tenant's own project** |
 | D8 What counts as personal data | M3.1 | **Decided: A and B combined.** Patterns always run; a local named-entity model adds redactions on top. |
-| Dependency: a local named-entity model and its library | M3.1 | Pinned in `requirements-service.txt`, with the model files pinned by checksum. An open-source option such as Microsoft Presidio with a spaCy model fits; pick and approve it at M3 start. |
+| Dependency: a local named-entity model and its library | M3.1 | **Approved 2026-12-25:** Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned in `requirements-service.txt`, with the model files pinned by checksum |
 | D18 Background work before M4 | M3.0 | **Decided: A, a minimal job runner at the start of M3** |
-| D3, extended: case fields `tags`, `source`, and a `versions.json` file per case set | M3.4, M3.5 | Approve as optional fields |
+| D3, extended: case fields `tags`, `source`, and a `versions.json` file per case set | M3.5, M3.6 | **Approved 2026-12-25** as optional fields |
 
 **D18 Background work before M4 (decided: A).** Trace import and draft generation run as jobs (PL5), but the full job queue is in M4. The plan recommends building the PL5 job table and a single-attempt worker at the start of M3 (M3.0). M4 then adds leases, retries and dead letters to the same table. The alternative is to run M4 before M3.
 
@@ -195,10 +195,10 @@ trace text -> pass 1: patterns (always) -> pass 2: named-entity model (adds only
 
 1. An optional `versions.json` in a case set maps each version name to `{prompt_version, model}`. When Langfuse prompt management is connected, the mapping may be read from there instead (PL16.R1).
 2. Each run result stores the mapping it was graded with. S3 shows it in the version panel, and S4 in the header (PL16.R2).
-3. A warning appears when two runs under one version name carry different prompts or models in their trace metadata (PL16.R3).
+3. A warning appears when stored evaluations map one version name to different prompts or models (PL16.R3). Runs carry no prompt or model fields; `versions.json` is the only source (owner decision, 2026-12-25).
 4. `GET /versions/{name}/prompt` returns the mapping.
 
-**Tests:** PL16.T1, the samples with a `versions.json` show a prompt and model per run. PL16.T2, a fixture with a mismatch warns.
+**Tests:** PL16.T1, the samples with a `versions.json` show a prompt and model per run. PL16.T2, two stored evaluations that map one name differently warn.
 
 ---
 

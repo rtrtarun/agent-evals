@@ -1,10 +1,25 @@
 import { Link, useParams } from "react-router";
-import { useChecks, useReviewQueue, useRun } from "../api/client";
+import { useChecks, useReviewQueue, useRun, useVersionPrompt } from "../api/client";
 import { CheckStatus, JudgeBadge, Label, Severity, Verdict } from "../components/Badges";
 import { ReviewForm, ReviewList } from "../components/ReviewPanel";
 import { ErrorState, Loading, Query, RecordedText } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
 import { short } from "../format";
+
+/** PL16.R3: other stored evaluations that map this version name differently. */
+function VersionConflicts({ version, eid }: { version: string; eid?: string }) {
+  const found = useVersionPrompt(version, eid, true);
+  const conflicts = found.data?.conflicts ?? [];
+  if (conflicts.length === 0) return null;
+  return (
+    <p className="warning" role="note">
+      <span aria-hidden="true">⚠ </span>
+      {conflicts.length === 1 ? "Another evaluation maps" : `${conflicts.length} other evaluations map`} {version} to a
+      different prompt or model:{" "}
+      {conflicts.map((c) => `${c.prompt_version} with ${c.model} (${short(c.evaluation_id, 12)})`).join("; ")}.
+    </p>
+  );
+}
 
 type ToolCall = { step: number; name: string; arguments: Record<string, unknown>; status: string; error?: string | null };
 
@@ -107,7 +122,20 @@ export function RunDetail() {
                     <dd>
                       <code>{short(manifest.case_set_hash, 12)}</code>
                     </dd>
+                    <dt>Prompt version</dt>
+                    <dd>
+                      {r.version_map ? (
+                        <code>{r.version_map.prompt_version}</code>
+                      ) : (
+                        <span className="muted">not recorded</span>
+                      )}
+                    </dd>
+                    <dt>Model</dt>
+                    <dd>
+                      {r.version_map ? <code>{r.version_map.model}</code> : <span className="muted">not recorded</span>}
+                    </dd>
                   </dl>
+                  {r.version_map && <VersionConflicts version={version} eid={eid} />}
                 </section>
               </div>
               <section aria-labelledby="review-heading">

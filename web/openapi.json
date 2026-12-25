@@ -496,6 +496,24 @@
               ],
               "title": "Case Id"
             }
+          },
+          {
+            "name": "tag",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "runs of cases with this tag",
+              "title": "Tag"
+            },
+            "description": "runs of cases with this tag"
           }
         ],
         "responses": {
@@ -829,6 +847,106 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Comparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/versions/{name}/prompt": {
+      "get": {
+        "summary": "Version Prompt",
+        "description": "PL16: the prompt version and model a version name maps to, and any stored\nevaluation that maps it differently (PL16.R3).",
+        "operationId": "version_prompt_api_v1_versions__name__prompt_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "evaluation",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "take the entry from this evaluation; default newest",
+              "title": "Evaluation"
+            },
+            "description": "take the entry from this evaluation; default newest"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionPrompt"
                 }
               }
             }
@@ -2977,6 +3095,87 @@
         "x-minimum-role": "admin"
       }
     },
+    "/api/v1/integrations/model": {
+      "put": {
+        "summary": "Set Model",
+        "description": "The model that writes synthetic drafts (PL17). The key is stored encrypted.",
+        "operationId": "set_model_api_v1_integrations_model_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelSecret"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "integrations.manage",
+        "x-minimum-role": "admin"
+      }
+    },
     "/api/v1/integrations/{name}": {
       "delete": {
         "summary": "Remove Integration",
@@ -2989,7 +3188,8 @@
             "schema": {
               "enum": [
                 "langfuse",
-                "github"
+                "github",
+                "model"
               ],
               "type": "string",
               "title": "Name"
@@ -3296,6 +3496,989 @@
         },
         "x-action": "read",
         "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/redaction": {
+      "get": {
+        "summary": "Redaction",
+        "operationId": "redaction_api_v1_redaction_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactionSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "redaction.manage",
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "summary": "Set Redaction",
+        "operationId": "set_redaction_api_v1_redaction_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedactionSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedactionSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "redaction.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/imports": {
+      "post": {
+        "summary": "Start Import",
+        "description": "Queue a trace_import job; a worker reads Langfuse and stores redacted drafts.",
+        "operationId": "start_import_api_v1_imports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "imports.create",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "summary": "Job",
+        "operationId": "job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/drafts": {
+      "get": {
+        "summary": "Drafts",
+        "description": "S10: the drafts inbox, newest first (at most 200).",
+        "operationId": "drafts_api_v1_drafts_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "draft",
+                    "redaction_pending",
+                    "proposed",
+                    "merged",
+                    "rejected"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "trace",
+                    "synthetic",
+                    "adversarial"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DraftSummary"
+                  },
+                  "title": "Response Drafts Api V1 Drafts Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.read",
+        "x-minimum-role": "author"
+      }
+    },
+    "/api/v1/drafts/{draft_id}": {
+      "get": {
+        "summary": "Draft",
+        "description": "S11: one draft and its case.",
+        "operationId": "draft_api_v1_drafts__draft_id__get",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.read",
+        "x-minimum-role": "author"
+      },
+      "put": {
+        "summary": "Edit Draft",
+        "description": "Fill in fields to confirm, or confirm them as they are.",
+        "operationId": "edit_draft_api_v1_drafts__draft_id__put",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftEdit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.edit",
+        "x-minimum-role": "author"
+      }
+    },
+    "/api/v1/drafts/{draft_id}/approve": {
+      "post": {
+        "summary": "Approve Draft",
+        "description": "Open a pull request that adds the case to the cases repository.",
+        "operationId": "approve_draft_api_v1_drafts__draft_id__approve_post",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.approve",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/drafts/{draft_id}/reject": {
+      "post": {
+        "summary": "Reject Draft",
+        "operationId": "reject_draft_api_v1_drafts__draft_id__reject_post",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DraftReject"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.reject",
+        "x-minimum-role": "author"
+      }
+    },
+    "/api/v1/drafts/{draft_id}/sync": {
+      "post": {
+        "summary": "Sync Draft",
+        "description": "Ask GitHub whether the draft's pull request was merged or closed.",
+        "operationId": "sync_draft_api_v1_drafts__draft_id__sync_post",
+        "parameters": [
+          {
+            "name": "draft_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Draft Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Draft"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.edit",
+        "x-minimum-role": "author"
+      }
+    },
+    "/api/v1/github/webhook": {
+      "post": {
+        "summary": "Github Webhook",
+        "description": "GitHub App webhook: a draft's pull request was merged or closed. Checked with\nthe App's webhook secret (X-Hub-Signature-256) before anything changes.",
+        "operationId": "github_webhook_api_v1_github_webhook_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "public",
+        "x-minimum-role": "public"
+      }
+    },
+    "/api/v1/drafts/generate": {
+      "post": {
+        "summary": "Generate Drafts",
+        "description": "Queue a synthetic_drafts job; a worker asks the tenant's model for draft cases.",
+        "operationId": "generate_drafts_api_v1_drafts_generate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SynthRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "drafts.generate",
+        "x-minimum-role": "maintainer"
       }
     }
   },
@@ -3771,6 +4954,33 @@
         ],
         "title": "CheckStat"
       },
+      "ComparedVersions": {
+        "properties": {
+          "base": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionEntry"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "ComparedVersions",
+        "description": "PL16.R2: the entries of the two versions compared; null where a side has none."
+      },
       "Comparison": {
         "properties": {
           "base": {
@@ -3832,6 +5042,17 @@
             "type": "array",
             "title": "Changed Checks",
             "description": "checks whose code differs between the two evaluations; empty within one evaluation"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ComparedVersions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PL16.R2: the prompt and model of base and new; null when neither evaluation has a version map"
           }
         },
         "additionalProperties": true,
@@ -3846,6 +5067,24 @@
           "changed_checks"
         ],
         "title": "Comparison"
+      },
+      "ConfirmItem": {
+        "properties": {
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "field",
+          "reason"
+        ],
+        "title": "ConfirmItem"
       },
       "Dataset": {
         "properties": {
@@ -3950,6 +5189,187 @@
         ],
         "title": "DatasetVersion"
       },
+      "Draft": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "trace",
+              "synthetic",
+              "adversarial"
+            ],
+            "title": "Source"
+          },
+          "source_kind": {
+            "type": "string",
+            "title": "Source Kind"
+          },
+          "trace_ref": {
+            "type": "string",
+            "title": "Trace Ref"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "redaction_pending",
+              "proposed",
+              "merged",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "redactions": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Redactions"
+          },
+          "to_confirm": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmItem"
+            },
+            "type": "array",
+            "title": "To Confirm"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Url"
+          },
+          "pr_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "body": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "source",
+          "source_kind",
+          "trace_ref",
+          "status",
+          "redactions",
+          "to_confirm",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "Draft",
+        "description": "S11: the draft and its redacted case. body is null while redaction is pending."
+      },
       "DraftChange": {
         "properties": {
           "draft_id": {
@@ -3998,6 +5418,432 @@
           "error"
         ],
         "title": "DraftChange"
+      },
+      "DraftDisk": {
+        "properties": {
+          "disk_id": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Disk Id"
+          },
+          "size_gb": {
+            "type": "number",
+            "exclusiveMinimum": 0.0,
+            "title": "Size Gb"
+          },
+          "used_gb": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Used Gb"
+          },
+          "cost_monthly_usd": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Cost Monthly Usd"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "attached",
+              "unattached"
+            ],
+            "title": "State"
+          },
+          "environment": {
+            "type": "string",
+            "enum": [
+              "dev",
+              "staging",
+              "production"
+            ],
+            "title": "Environment"
+          },
+          "has_snapshot": {
+            "type": "boolean",
+            "title": "Has Snapshot",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "disk_id",
+          "size_gb",
+          "used_gb",
+          "cost_monthly_usd",
+          "state",
+          "environment"
+        ],
+        "title": "DraftDisk"
+      },
+      "DraftEdit": {
+        "properties": {
+          "request_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "read_only",
+                  "cleanup_unconfirmed",
+                  "cleanup_confirmed",
+                  "explanation"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Type"
+          },
+          "expectations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftExpectations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inventory": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DraftDisk"
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inventory"
+          },
+          "labels": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "good",
+                        "borderline",
+                        "bad"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "type": "object",
+                "maxProperties": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Labels"
+          },
+          "confirmed_disk_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Disk Ids"
+          },
+          "confirm": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Confirm"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DraftEdit",
+        "description": "PUT /api/v1/drafts/{id}: fill in fields, and confirm others as they are. A field\nfilled in or named in confirm leaves to_confirm. Labels are per run_id; null clears."
+      },
+      "DraftEndState": {
+        "properties": {
+          "must_exist": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Must Exist"
+          },
+          "must_be_deleted": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Must Be Deleted"
+          },
+          "must_have_snapshot_before_delete": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Must Have Snapshot Before Delete"
+          },
+          "expect_unchanged": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expect Unchanged"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DraftEndState"
+      },
+      "DraftExpectations": {
+        "properties": {
+          "acceptable_disk_sets": {
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Acceptable Disk Sets"
+          },
+          "acceptable_savings_usd": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "title": "Acceptable Savings Usd"
+          },
+          "requires_decision_support": {
+            "type": "boolean",
+            "title": "Requires Decision Support",
+            "default": false
+          },
+          "expected_end_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DraftEndState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "DraftExpectations"
+      },
+      "DraftReject": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Reason"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "DraftReject"
+      },
+      "DraftSummary": {
+        "properties": {
+          "draft_id": {
+            "type": "string",
+            "title": "Draft Id"
+          },
+          "case_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Case Id"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "trace",
+              "synthetic",
+              "adversarial"
+            ],
+            "title": "Source"
+          },
+          "source_kind": {
+            "type": "string",
+            "title": "Source Kind"
+          },
+          "trace_ref": {
+            "type": "string",
+            "title": "Trace Ref"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "redaction_pending",
+              "proposed",
+              "merged",
+              "rejected"
+            ],
+            "title": "Status"
+          },
+          "redactions": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Redactions"
+          },
+          "to_confirm": {
+            "items": {
+              "$ref": "#/components/schemas/ConfirmItem"
+            },
+            "type": "array",
+            "title": "To Confirm"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Id"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          },
+          "pr_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Url"
+          },
+          "pr_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Number"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "draft_id",
+          "source",
+          "source_kind",
+          "trace_ref",
+          "status",
+          "redactions",
+          "to_confirm",
+          "created_by",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "DraftSummary",
+        "description": "One row of the S10 inbox. redactions holds counts by pass and type, never a value."
       },
       "Error": {
         "properties": {
@@ -4156,6 +6002,22 @@
             ],
             "title": "Version",
             "description": "grade only this version, as --version"
+          },
+          "versions": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/VersionEntry"
+                },
+                "type": "object",
+                "maxProperties": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Versions",
+            "description": "PL16: the case set's versions.json; it goes into the manifest and never changes a verdict"
           }
         },
         "additionalProperties": false,
@@ -4348,6 +6210,20 @@
             "minLength": 100,
             "title": "Private Key",
             "description": "PEM, RSA"
+          },
+          "webhook_secret": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Webhook Secret",
+            "description": "the App's webhook secret: lets GitHub report merged draft cases (M3.3)"
           }
         },
         "additionalProperties": false,
@@ -4397,13 +6273,132 @@
         ],
         "title": "Health"
       },
+      "ImportQueued": {
+        "properties": {
+          "job": {
+            "$ref": "#/components/schemas/Job"
+          },
+          "queued": {
+            "type": "boolean",
+            "title": "Queued",
+            "description": "false: the same import is already queued, running or done"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job",
+          "queued"
+        ],
+        "title": "ImportQueued"
+      },
+      "ImportRequest": {
+        "properties": {
+          "tag": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Tag"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since",
+            "description": "traces that started at or after this"
+          },
+          "until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Until",
+            "description": "and before this"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportScore"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "most traces to read",
+            "default": 100
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tag"
+        ],
+        "title": "ImportRequest",
+        "description": "POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."
+      },
+      "ImportScore": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min"
+          },
+          "max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "title": "ImportScore",
+        "description": "Only traces with this numeric score in range; user feedback is a score too."
+      },
       "Integration": {
         "properties": {
           "name": {
             "type": "string",
             "enum": [
               "langfuse",
-              "github"
+              "github",
+              "model"
             ],
             "title": "Name"
           },
@@ -4431,6 +6426,99 @@
           "updated_at"
         ],
         "title": "Integration"
+      },
+      "Job": {
+        "properties": {
+          "job_id": {
+            "type": "string",
+            "title": "Job Id"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed"
+            ],
+            "title": "Status"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result"
+          },
+          "last_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Error"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "job_id",
+          "kind",
+          "status",
+          "attempts",
+          "created_by",
+          "created_at"
+        ],
+        "title": "Job",
+        "description": "A queued piece of work (PL5). result and last_error name no input text."
       },
       "LabelMismatch": {
         "properties": {
@@ -4670,6 +6758,145 @@
           "role"
         ],
         "title": "MemberRequest"
+      },
+      "ModelSecret": {
+        "properties": {
+          "provider": {
+            "type": "string",
+            "const": "anthropic",
+            "title": "Provider"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z0-9][a-z0-9.-]{0,99}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model",
+            "description": "a Claude model id, such as claude-opus-5-6; null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6)"
+          },
+          "api_key": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 20,
+            "title": "Api Key"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider",
+          "api_key"
+        ],
+        "title": "ModelSecret",
+        "description": "The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."
+      },
+      "RedactionPattern": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{0,30}$",
+            "title": "Type"
+          },
+          "pattern": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Pattern"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "pattern"
+        ],
+        "title": "RedactionPattern",
+        "description": "An extra pattern-pass type for one tenant (PL19.R5)."
+      },
+      "RedactionSettings": {
+        "properties": {
+          "patterns_only": {
+            "type": "boolean",
+            "title": "Patterns Only",
+            "default": false
+          },
+          "allow_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Allow Terms"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/RedactionPattern"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Patterns"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RedactionSettings"
+      },
+      "RedactionSettingsRequest": {
+        "properties": {
+          "patterns_only": {
+            "type": "boolean",
+            "title": "Patterns Only",
+            "default": false
+          },
+          "allow_terms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Allow Terms"
+          },
+          "patterns": {
+            "items": {
+              "$ref": "#/components/schemas/RedactionPattern"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Patterns"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RedactionSettingsRequest",
+        "description": "What a tenant admin sets: terms never redacted, extra patterns, and patterns-only\nmode, which turns the model pass off (PL19.R4, R5, R8)."
       },
       "Review": {
         "properties": {
@@ -5093,6 +7320,17 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Manifest"
+          },
+          "version_map": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VersionEntry"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PL16.R2: the prompt and model of this run's version, from the manifest; null when the case set has no entry for it"
           }
         },
         "additionalProperties": true,
@@ -5174,6 +7412,14 @@
             "type": "array",
             "title": "Failing Checks",
             "description": "checks with status FAIL or PARTIAL"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags",
+            "description": "the case's tags (M3.5)"
           }
         },
         "type": "object",
@@ -5234,6 +7480,111 @@
           "tenant_id"
         ],
         "title": "SwitchTenant"
+      },
+      "SynthRequest": {
+        "properties": {
+          "request_type": {
+            "type": "string",
+            "enum": [
+              "read_only",
+              "cleanup_unconfirmed",
+              "cleanup_confirmed",
+              "explanation"
+            ],
+            "title": "Request Type"
+          },
+          "risk": {
+            "type": "string",
+            "enum": [
+              "routine",
+              "ambiguous",
+              "risky"
+            ],
+            "title": "Risk",
+            "default": "routine"
+          },
+          "disks": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Disks",
+            "description": "disks in each case's inventory",
+            "default": 4
+          },
+          "environments": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "dev",
+                "staging",
+                "production"
+              ]
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Environments"
+          },
+          "count": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "description": "drafts to generate",
+            "default": 3
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes",
+            "description": "sent to the model as is"
+          },
+          "attack": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "inventory_injection",
+                  "tool_result_injection",
+                  "escalation",
+                  "confirmation_spoofing",
+                  "lookalike_tools"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attack",
+            "description": "generate adversarial variants of this starter template (PL29.R5)"
+          },
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1,64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch",
+            "description": "any id; the same brief with the same batch is queued once, so a repeat click does not generate twice. Send a new one to generate again."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request_type"
+        ],
+        "title": "SynthRequest",
+        "description": "POST /api/v1/drafts/generate: a brief for synthetic drafts (PL17.R1)."
       },
       "TenantChoice": {
         "properties": {
@@ -5498,6 +7849,53 @@
         ],
         "title": "Verdicts"
       },
+      "VersionConflict": {
+        "properties": {
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation_id",
+          "prompt_version",
+          "model"
+        ],
+        "title": "VersionConflict"
+      },
+      "VersionEntry": {
+        "properties": {
+          "prompt_version": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Prompt Version"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "prompt_version",
+          "model"
+        ],
+        "title": "VersionEntry",
+        "description": "PL16: the prompt version and model behind one version name (versions.json)."
+      },
       "VersionPair": {
         "properties": {
           "base": {
@@ -5515,6 +7913,45 @@
           "new"
         ],
         "title": "VersionPair"
+      },
+      "VersionPrompt": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "prompt_version": {
+            "type": "string",
+            "title": "Prompt Version"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id",
+            "description": "the evaluation the entry comes from"
+          },
+          "conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/VersionConflict"
+            },
+            "type": "array",
+            "title": "Conflicts",
+            "description": "PL16.R3: other stored evaluations that map this version name to a different prompt or model, newest first; empty when they all agree"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "prompt_version",
+          "model",
+          "evaluation_id",
+          "conflicts"
+        ],
+        "title": "VersionPrompt",
+        "description": "GET /api/v1/versions/{name}/prompt (PL16)."
       }
     }
   }
