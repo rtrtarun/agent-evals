@@ -35,6 +35,12 @@ inputs:
   upload:
     description: Upload the reports as a workflow artifact.
     default: "true"
+  comment:
+    description: Post the results as one pull-request comment, updated on each push. Needs permissions pull-requests write; skipped for forks.
+    default: "false"
+  github-token:
+    description: Token used to post the comment.
+    default: ${{ github.token }}
 
 outputs:
   pass:
@@ -78,6 +84,8 @@ runs:
         EVALS_FAIL_ON_REGRESSION: ${{ inputs.fail-on-regression }}
         EVALS_JUDGE: ${{ inputs.judge }}
         EVALS_JUDGE_MODEL: ${{ inputs.judge-model }}
+        EVALS_COMMENT: ${{ inputs.comment }}
+        GITHUB_TOKEN: ${{ inputs.comment == 'true' && inputs.github-token || '' }}
         DEEPEVAL_TELEMETRY_OPT_OUT: "1"
       run: |
         status=0

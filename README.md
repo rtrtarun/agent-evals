@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 94 tests (2 skip without DeepEval)
+python -m unittest                  # 106 tests (2 skip without DeepEval)
 python -m evalsuite run             # writes reports/report.md and report.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -37,6 +37,8 @@ curl -X POST localhost:8000/evaluate -d @case.json   # a case with its inventory
 - uses: OWNER/agent-evals@v1                    # GitHub Action, in any repository's workflow
   with: { cases: cases, base: v1, new: v2, fail-on-regression: "true" }
 ```
+
+With `comment: "true"` and `permissions: pull-requests: write`, the action also posts one results comment on the pull request and edits it on each push. Inputs are listed in the [platform design](docs/platform-design.md#31-using-it).
 
 Results can also go to a self-hosted [Langfuse](https://langfuse.com), as datasets, dataset runs and scores: `python -m evalsuite run --langfuse`. Setup is in [deploy/langfuse](deploy/langfuse/README.md). Details and what was verified are in the [platform design](docs/platform-design.md).
 

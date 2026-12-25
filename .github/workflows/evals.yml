@@ -39,6 +39,9 @@ jobs:
     name: Evaluate the sample cases
     needs: test
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write  # the results comment (PL24); forks get no write token and skip it
     steps:
       - uses: actions/checkout@v7
       # This repository's own action. The samples include a planned FAIL and a planned
@@ -50,6 +53,7 @@ jobs:
           cases: cases
           base: v1
           new: v2
+          comment: "true"
       - name: Show the counts
         env:
           PASS: ${{ steps.evals.outputs.pass }}

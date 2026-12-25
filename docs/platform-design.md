@@ -148,6 +148,9 @@ on: pull_request
 jobs:
   evals:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write                 # only for comment: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: OWNER/agent-evals@v1         # or a commit SHA
@@ -157,6 +160,7 @@ jobs:
           new: v2
           fail-on-fail: "true"
           fail-on-regression: "true"
+          comment: "true"
 ```
 
 | Input | Default | Meaning |
@@ -169,6 +173,8 @@ jobs:
 | `judge`, `judge-model` | empty | Optional advisory judge |
 | `python-version` | `3.12` | 3.10 or newer; 3.11 or newer with the judge or Langfuse |
 | `upload` | `true` | Upload the reports as a workflow artifact |
+| `comment` | `false` | Post the results as one pull-request comment, edited on each push. Needs `pull-requests: write`; skipped for forks; a refused post only warns. See [05-pr-comments.md](implementation/m1/05-pr-comments.md). |
+| `github-token` | `github.token` | Token for the comment |
 
 Outputs: `pass`, `borderline`, `fail`, `label-mismatches` and `regressions`, all counts.
 
@@ -188,6 +194,7 @@ sequenceDiagram
     CI->>API: load, evaluate_cases, compare_cases
     API-->>CI: report and comparison
     CI->>GH: reports, job summary, step outputs
+    CI->>PR: one results comment, if comment is true (created or edited)
     CI-->>ACT: exit 0, 1 or 2
     ACT->>GH: upload the reports artifact (always)
     ACT->>PR: step passes or fails on the gates
@@ -203,7 +210,7 @@ The upload step runs before the gate step and runs even when the evaluation fail
    - the unit and end-to-end tests;
    - a determinism check, which runs twice and compares the `report.json` files byte for byte;
    - a check that committed reports are current, which regenerates them and fails on any diff.
-2. **Evaluate the sample cases**: the action itself (`uses: ./`), with `base: v1` and `new: v2`.
+2. **Evaluate the sample cases**: the action itself (`uses: ./`), with `base: v1`, `new: v2` and `comment: "true"`. Only this job has `pull-requests: write`.
 
 In job 2, the planned v1 to v2 regression in `cleanup_regression` is expected. This repository leaves `fail-on-regression` at its default, off, for that reason.
 
