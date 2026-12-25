@@ -5,7 +5,7 @@
       "id": "PL1",
       "name": "Multi-tenancy",
       "milestone": "M2",
-      "status": "design",
+      "status": "in progress",
       "spec": "docs/platform-spec.md#pl1-multi-tenancy"
     },
     {

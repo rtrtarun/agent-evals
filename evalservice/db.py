@@ -34,8 +34,10 @@ def _files():
         yield path.stem, hashlib.sha256(sql).hexdigest(), sql.decode("utf-8")
 
 
-def migrate(url=None):
+def migrate(url=None, until=None):
     """Apply every migration not yet applied, in one transaction. Returns their names.
+    With until (a file stem such as "0002_app_role"), stop after that file: tests use it to
+    build an older database and upgrade it.
 
     Applied files are recorded with their sha256; a file changed after it was applied is
     refused, because the databases that already ran it would silently differ."""
@@ -47,6 +49,8 @@ def migrate(url=None):
         applied = dict(conn.execute("SELECT name, sha256 FROM schema_migrations").fetchall())
         done = []
         for name, digest, sql in _files():
+            if until is not None and name > until:
+                break
             if name in applied:
                 if applied[name] != digest:
                     raise MigrationError(f"migration {name} changed after it was applied; "

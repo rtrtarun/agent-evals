@@ -1,0 +1,45 @@
+# M2 Team: implementation notes
+
+The plan is [milestones/m2-team.md](../../milestones/m2-team.md), and the requirements are in [platform-spec.md section 6](../../platform-spec.md#6-m2-team-accounts-tenants-review). These notes record what was built, stage by stage, and why.
+
+| Stage | Note | Status |
+|---|---|---|
+| M2.1 Tenant scoping and the first write route (PL1.R1, R2) | [01-tenant-scoping.md](01-tenant-scoping.md) | Built |
+| M2.3 Sign-in, sessions, API keys and roles (PL2) | 02-accounts-roles.md | Next |
+| M2.4 Audit log (PL3) | 03-audit-log.md | Planned |
+| M2.2 Tenants: create, export, delete, secrets, limits (PL1) | 04-tenants.md | Planned |
+| M2.5 Human review and draft pull requests (PL11) | 05-review.md | Planned |
+| M2 screens S8, S9, S14, S15, S16 and the tenant switcher | 06-screens.md | Planned |
+| M2.6 Security review | 07-security-review.md | Planned |
+| M2.7 Deploy on one VM (D5) | 08-deploy.md | Waits for the owner's approval for data to leave the machine |
+
+The order differs from the plan's numbering:
+
+- Sign-in (M2.3) comes straight after scoping, because every later write route needs its guard.
+- The audit log (M2.4) comes before tenant management (M2.2), because exporting and deleting a tenant must themselves be audited.
+
+## M2 at a glance
+
+```mermaid
+flowchart LR
+    subgraph callers["Callers"]
+        P["person: browser<br/>OIDC session cookie"]
+        K["CI or script:<br/>API key"]
+        L["developer laptop:<br/>local mode, loopback only"]
+    end
+    subgraph svc["evalservice/"]
+        A["auth: credential to<br/>TenantContext + role"]
+        G["require(action):<br/>permission table"]
+        R["routes"]
+        S["scoped.tx:<br/>SET app.tenant_id"]
+        AU["audit chain"]
+    end
+    PG[("Postgres<br/>row-level security")]
+    CORE["evalsuite.api<br/>(tenant-blind)"]
+    P --> A
+    K --> A
+    L --> A
+    A --> G --> R --> S --> PG
+    R --> AU --> PG
+    R --> CORE
+```

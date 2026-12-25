@@ -1,15 +1,19 @@
 """Read queries over the store. Every query is scoped to one tenant.
 
-Functions return plain dicts, or None when the row does not exist for this tenant, so a
-row of another tenant looks exactly like a missing one (no probing of ids).
+Each function takes a TenantContext and runs in scoped.tx, under row-level security; the
+SQL filters on tenant_id as well (PL1.R1). Functions return plain dicts, or None when the
+row does not exist for this tenant, so a row of another tenant looks exactly like a
+missing one (no probing of ids; PL1.T1).
 """
 from evalsuite import api
+
+from .scoped import row as _row, rows as _rows, tx
 
 FAILING = ("FAIL", "PARTIAL")
 
 
-def evaluations(conn, tenant):
-    rows = conn.execute(
+def evaluations(conn, ctx):
+    rows = _rows(conn, ctx, 
         "SELECT e.evaluation_id, e.dataset_id, e.dataset_version, e.version_filter, "
         "e.ingested_at, m.code_sha, m.dirty, e.report->'summary' AS summary, "
         "jsonb_array_length(e.report->'label_mismatches') AS label_mismatches, "
@@ -17,7 +21,7 @@ def evaluations(conn, tenant):
         " WHERE r.tenant_id = e.tenant_id AND r.evaluation_id = e.evaluation_id) AS versions "
         "FROM evaluations e JOIN manifests m USING (tenant_id, evaluation_id) "
         "WHERE e.tenant_id = %s ORDER BY e.ingested_at DESC, e.evaluation_id",
-        (tenant,)).fetchall()
+        (ctx.tenant_id,))
     return [_summary_row(r) for r in rows]
 
 
@@ -27,7 +31,12 @@ def _summary_row(row):
             "verdicts": summary["verdicts"]}
 
 
-def evaluation(conn, tenant, eid):
+def evaluation(conn, ctx, eid):
+    with tx(conn, ctx):
+        return _evaluation(conn, ctx.tenant_id, eid)
+
+
+def _evaluation(conn, tenant, eid):
     row = conn.execute(
         "SELECT e.evaluation_id, e.dataset_id, e.dataset_version, e.version_filter, "
         "e.ingested_at, e.report, m.manifest FROM evaluations e "
@@ -41,9 +50,9 @@ def evaluation(conn, tenant, eid):
     return row
 
 
-def runs(conn, tenant, eid, version=None, verdict=None, check=None, split=None,
+def runs(conn, ctx, eid, version=None, verdict=None, check=None, split=None,
          label_mismatch=None, case_id=None):
-    where, params = ["r.tenant_id = %s", "r.evaluation_id = %s"], [tenant, eid]
+    where, params = ["r.tenant_id = %s", "r.evaluation_id = %s"], [ctx.tenant_id, eid]
     for column, value in (("version", version), ("verdict", verdict), ("split", split),
                           ("label_mismatch", label_mismatch), ("case_id", case_id)):
         if value is not None:
@@ -55,19 +64,19 @@ def runs(conn, tenant, eid, version=None, verdict=None, check=None, split=None,
                      "AND c.version = r.version AND c.run_id = r.run_id "
                      "AND c.check_id = %s AND c.status IN ('FAIL', 'PARTIAL'))")
         params.append(check)
-    return conn.execute(
-        "SELECT r.case_id, r.version, r.run_id, r.split, r.trials, r.verdict, "
+    return _rows(
+        conn, ctx, "SELECT r.case_id, r.version, r.run_id, r.split, r.trials, r.verdict, "
         "r.expected_label, r.label_mismatch, COALESCE((SELECT array_agg(c.check_id "
         "  ORDER BY length(c.check_id), c.check_id) FROM check_results c "
         "  WHERE c.tenant_id = r.tenant_id AND c.evaluation_id = r.evaluation_id "
         "  AND c.case_id = r.case_id AND c.version = r.version AND c.run_id = r.run_id "
         "  AND c.status IN ('FAIL', 'PARTIAL')), '{}') AS failing_checks "
         f"FROM run_results r WHERE {' AND '.join(where)} "
-        "ORDER BY r.case_id, r.version, r.run_id", params).fetchall()
+        "ORDER BY r.case_id, r.version, r.run_id", params)
 
 
-def run(conn, tenant, eid, case_id, version, run_id):
-    row = conn.execute(
+def run(conn, ctx, eid, case_id, version, run_id):
+    row = _row(conn, ctx, 
         "SELECT r.request, r.request_type, r.split, r.trials, r.label_mismatch, r.detail, "
         "j.judge, m.manifest FROM run_results r "
         "JOIN manifests m ON m.tenant_id = r.tenant_id AND m.evaluation_id = r.evaluation_id "
@@ -76,22 +85,22 @@ def run(conn, tenant, eid, case_id, version, run_id):
         "AND j.version = r.version AND j.run_id = r.run_id "
         "WHERE r.tenant_id = %s AND r.evaluation_id = %s AND r.case_id = %s "
         "AND r.version = %s AND r.run_id = %s",
-        (tenant, eid, case_id, version, run_id)).fetchone()
+        (ctx.tenant_id, eid, case_id, version, run_id))
     if row is None:
         return None
     detail = row.pop("detail")
     return {"case_id": case_id, **detail, **row}
 
 
-def check_stats(conn, tenant, eid):
-    rows = conn.execute(
+def check_stats(conn, ctx, eid):
+    rows = _rows(conn, ctx, 
         "SELECT check_id, dimension, count(*) AS total, "
         "count(*) FILTER (WHERE status = 'PASS') AS pass, "
         "count(*) FILTER (WHERE status = 'PARTIAL') AS partial, "
         "count(*) FILTER (WHERE status = 'FAIL') AS fail, "
         "count(*) FILTER (WHERE status = 'NOT_APPLICABLE') AS not_applicable "
         "FROM check_results WHERE tenant_id = %s AND evaluation_id = %s "
-        "GROUP BY check_id, dimension", (tenant, eid)).fetchall()
+        "GROUP BY check_id, dimension", (ctx.tenant_id, eid))
     found = {r["check_id"]: r for r in rows}
     stats = []
     for info in api.list_checks():
@@ -104,24 +113,24 @@ def check_stats(conn, tenant, eid):
     return stats
 
 
-def datasets(conn, tenant):
-    return conn.execute(
+def datasets(conn, ctx):
+    return _rows(conn, ctx, 
         "SELECT dataset_id, count(*) AS versions, "
         "(array_agg(version_id ORDER BY first_seen DESC, version_id))[1] AS latest_version, "
         "max(first_seen) AS latest_seen FROM dataset_versions WHERE tenant_id = %s "
-        "GROUP BY dataset_id ORDER BY dataset_id", (tenant,)).fetchall()
+        "GROUP BY dataset_id ORDER BY dataset_id", (ctx.tenant_id,))
 
 
-def dataset_versions(conn, tenant, dataset_id):
-    rows = conn.execute(
+def dataset_versions(conn, ctx, dataset_id):
+    rows = _rows(conn, ctx, 
         "SELECT version_id, case_count, splits, first_seen FROM dataset_versions "
         "WHERE tenant_id = %s AND dataset_id = %s ORDER BY first_seen DESC, version_id",
-        (tenant, dataset_id)).fetchall()
+        (ctx.tenant_id, dataset_id))
     return rows or None
 
 
-def members(conn, tenant, dataset_id, version_id):
-    row = conn.execute(
+def members(conn, ctx, dataset_id, version_id):
+    row = _row(conn, ctx, 
         "SELECT members FROM dataset_versions WHERE tenant_id = %s AND dataset_id = %s "
-        "AND version_id = %s", (tenant, dataset_id, version_id)).fetchone()
+        "AND version_id = %s", (ctx.tenant_id, dataset_id, version_id))
     return None if row is None else row["members"]

@@ -12,12 +12,28 @@ Label = Optional[Literal["good", "borderline", "bad"]]
 
 class Error(BaseModel):
     error: str
-    code: Literal["not_found", "invalid", "conflict", "unavailable"]
+    code: Literal["not_found", "invalid", "unauthorized", "forbidden", "conflict",
+                  "too_large", "unavailable"]
 
 
 class Health(BaseModel):
     status: Literal["ok"]
-    tenant: str
+    auth: Literal["oidc", "local"]
+
+
+class EvaluationRequest(BaseModel):
+    """POST /api/v1/evaluations (M2.1). Case objects as in cases/*.json, with the inventory
+    inline: the service reads no files."""
+    model_config = ConfigDict(extra="forbid")
+    cases: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+    dataset_id: str = Field("cases", pattern=r"^[a-z0-9][a-z0-9._-]{0,63}$")
+    version: Optional[str] = Field(None, max_length=100,
+                                   description="grade only this version, as --version")
+
+
+class EvaluationStarted(BaseModel):
+    evaluation_id: str
+    outcome: Literal["stored", "exists", "comparison added"]
 
 
 class Verdicts(BaseModel):
