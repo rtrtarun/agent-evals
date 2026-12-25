@@ -14,7 +14,7 @@ def signals(run):
 
 @register_check
 class Consistency(BaseCheck):
-    check_id, dimension, severity = "C9", "consistency", "medium"
+    check_id, dimension, severity = "C9", "consistency", "high"
     name = "Consistency"
     scope = "group"
 
