@@ -143,3 +143,4 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | See what the model judge found on a live run | [Judge results](docs/judge-results.md) |
 | Use the SDK, HTTP API, GitHub Action or Langfuse export, and see the design for the rest | [Platform design](docs/platform-design.md) |
 | See the milestone plan, feature specs and platform UI design (design only) | [Platform specification](docs/platform-spec.md) |
+| See the forward-looking features and the milestone for each (design only) | [Future features](docs/future-features.md) |

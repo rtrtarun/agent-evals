@@ -373,7 +373,7 @@ Grading stays synchronous and cheap. Anything slow or networked goes through the
 
 ## 6. Other evaluation-platform features
 
-These are common in evaluation platforms and fit this tool. They are listed by value to this assistant. Each is specified in [platform-spec.md](platform-spec.md), together with the platform UI.
+These are common in evaluation platforms and fit this tool. They are listed by value to this assistant. Each is specified in [platform-spec.md](platform-spec.md), together with the platform UI. [future-features.md](future-features.md) lists the forward-looking features PL24–PL30.
 
 | Feature | What it gives | Notes |
 |---|---|---|
