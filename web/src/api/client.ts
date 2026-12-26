@@ -483,3 +483,45 @@ export const useStartJudge = () =>
     (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/judge", { params: { path: { eid } } })),
     JOB_QUERIES,
   );
+
+// M4.6 S5 judge tab (PL14): calibration over time, criteria versions and alignments
+
+export type Calibration = Schemas["Calibration"];
+export type Criteria = Schemas["Criteria"];
+export type Alignment = Schemas["Alignment"];
+
+export const useCalibration = () =>
+  useQuery({ queryKey: ["calibration"], queryFn: () => unwrap(client.GET("/api/v1/judge/calibration")) });
+
+export const useCriteria = (enabled = true) =>
+  useQuery({ queryKey: ["criteria"], enabled, queryFn: () => unwrap(client.GET("/api/v1/judge/criteria")) });
+
+export const useAddCriteria = () =>
+  useWrite((body: Schemas["CriteriaRequest"]) => unwrap(client.POST("/api/v1/judge/criteria", { body })), [
+    "criteria",
+    "audit",
+  ]);
+
+export const useAlignments = (eid: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ["alignments", eid],
+    enabled: enabled && !!eid,
+    queryFn: () => unwrap(client.GET("/api/v1/judge/alignments", { params: { query: { evaluation_id: eid } } })),
+  });
+
+/** Polls while any result is pending: the worker fills them in. */
+export const useAlignment = (aid?: string) =>
+  useQuery({
+    queryKey: ["alignment", aid],
+    enabled: !!aid,
+    refetchInterval: (query) => (query.state.data?.versions.some((v) => v.pending > 0) ? 5000 : false),
+    queryFn: () => unwrap(client.GET("/api/v1/judge/alignments/{aid}", { params: { path: { aid: aid! } } })),
+  });
+
+export const useStartAlignment = () =>
+  useWrite((body: Schemas["AlignmentRequest"]) => unwrap(client.POST("/api/v1/judge/alignments", { body })), [
+    "alignments",
+    "alignment",
+    "jobs",
+    "audit",
+  ]);

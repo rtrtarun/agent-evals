@@ -21,23 +21,30 @@
     api.dataset_members(cases); api.diff_members(a, b)        # PL12 without the files
     api.holdout_ids(cases)                                     # PL12.R4: never as examples
     api.parse_versions(raw); api.version_pair(versions, "v1", "v2")   # PL16
+    api.judge_criteria(name, steps); api.judge_agreement(rows)  # PL14 alignment
+    api.replay_judged(cases, report, cache)                   # a judged report, no model call
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
+import json
+
 from . import bisect as _bisect
 from . import compare as _compare
 from . import clusters as _clusters
 from . import datasets, engine, manifest, registry, report
 from . import judge as _judge
+from .judge import criteria as _criteria
+from .judge import summary as _judge_summary
 from .checks import all_checks
 from .models import InputError, check_cases, load_cases, parse_case
 
-__all__ = ["InputError", "bisect", "bisect_cases", "bisect_result", "build_manifest",
+__all__ = ["InputError", "bisect", "builtin_criteria", "bisect_cases", "bisect_result", "build_manifest",
            "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
            "diff_members", "evaluate", "evaluate_case", "evaluate_cases", "export_langfuse",
-           "holdout_ids", "judge_item", "judge_items", "label_mismatches", "list_checks", "load",
-           "load_versions", "make_judge", "parse_cases", "parse_versions", "version_pair",
-           "write_report"]
+           "holdout_ids", "judge_agreement", "judge_criteria", "judge_item", "judge_items",
+           "judge_steps", "label_mismatches", "list_checks", "load",
+           "load_versions", "make_judge", "parse_cases", "parse_versions", "replay_judged",
+           "version_pair", "write_report"]
 
 
 def load(cases_dir="cases"):
@@ -93,11 +100,63 @@ def judge_usage(judge):
     return getattr(judge, "usage", None)
 
 
-def judge_item(judge, item):
+def judge_item(judge, item, steps=None):
     """Score one judge input (judge_items) now. The J1 entry; advisory, never a verdict.
-    Raises judge.JudgeError when the judge cannot run."""
-    score, reason = judge.score(item)
+    `steps` are a candidate's (judge_steps); None is the J1 rubric. Raises
+    judge.JudgeError when the judge cannot run."""
+    score, reason = judge.score(item) if steps is None else judge.score(item, steps)
     return _judge.entry(judge, score, reason)
+
+
+def judge_criteria(name, steps, by_request_type=None):
+    """A candidate criteria version (PL14.R4, R5): {version, name, steps, by_request_type}.
+    The version id is a hash of the text, so changed text is a new version. ValueError if
+    the text is not usable. builtin_criteria() gives the J1 rubric, version "1"."""
+    return _criteria.make(name, steps, by_request_type)
+
+
+def builtin_criteria():
+    """The criteria versions that ship with the judge: {"1": the J1 rubric}."""
+    return {k: dict(v) for k, v in _criteria.BUILTIN.items()}
+
+
+def judge_steps(criteria, request_type):
+    """The steps a criteria version gives a run of this request type (PL14.R3, D10)."""
+    return _criteria.steps_for(criteria, request_type)
+
+
+def judge_agreement(rows):
+    """Agreement of judge pass or fail with labels (PL14.R4). rows: dicts with
+    expected_label and passed. Only good and bad are compared. Returns compared,
+    agreements, agreement_rate, precision_fail, recall_fail and the wrong rows."""
+    return _judge_summary.agreement(rows)
+
+
+class _CacheOnly:
+    """A judge that answers from the cache only: a miss is an error, never a model call."""
+
+    def __init__(self, provider, model):
+        self.provider, self.model = provider, model
+
+    def score(self, item, steps=None):
+        raise _judge.JudgeError("a run's judge result is not in the cache")
+
+
+def replay_judged(cases, report_data, cache_data, versions=None):
+    """Grade the cases again with a committed judge cache and no model call. Returns the
+    manifest when the result equals report_data (a judged report.json), else raises
+    InputError; judge.JudgeError when a result is not in the cache."""
+    first = next((r["judge"] for g in report_data.get("groups", []) for r in g["runs"]
+                  if r.get("judge")), None)
+    if first is None:
+        raise InputError("the report has no judge results")
+    groups = engine.evaluate(cases)
+    cache = _judge.Cache()
+    cache.data = dict(cache_data)
+    _judge.apply(cases, groups, _CacheOnly(first["provider"], first["model"]), cache)
+    if json.loads(json.dumps(report.data(groups))) != report_data:
+        raise InputError("the cases and the judge cache do not give this report")
+    return build_manifest(cases, judge=first["provider"], versions=versions)
 
 
 def build_manifest(cases, judge=None, version=None, versions=None):

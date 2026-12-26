@@ -2,7 +2,9 @@
 
 Reads report.json and manifest.json (written by python -m evalsuite run), and
 comparison.json if present. The evaluation id comes from the manifest, so loading the
-same files again stores nothing new. store() is shared with POST /api/v1/evaluations
+same files again stores nothing new. A judged folder committed without its manifest, such
+as reports/judge-ollama, is graded again from its judge_cache.json with no model call, and
+stored only if that gives the same report (PL14.R1). store() is shared with POST /api/v1/evaluations
 (M2.1): it writes under the caller's tenant context, so row-level security checks each row.
 """
 import hashlib
@@ -10,6 +12,7 @@ import json
 from pathlib import Path
 
 from evalsuite import api
+from evalsuite.judge import JudgeError
 
 from . import scoped
 
@@ -45,9 +48,12 @@ def _read(folder, name, required=True):
 
 def load(reports_dir, cases_dir):
     """Read and cross-check the files. Returns what store() needs."""
-    report, manifest = _read(reports_dir, "report.json"), _read(reports_dir, "manifest.json")
+    report = _read(reports_dir, "report.json")
+    manifest = _read(reports_dir, "manifest.json", required=False)
     comparison = _read(reports_dir, "comparison.json", required=False)
     cases = api.load(cases_dir)
+    if manifest is None:
+        manifest = _replayed(reports_dir, cases_dir, cases, report)
     dataset = api.dataset_members(cases)
     if dataset["version"] != manifest.get("case_set_hash"):
         raise IngestError(f"the cases in {cases_dir} are not the ones that produced this report "
@@ -65,6 +71,19 @@ def load(reports_dir, cases_dir):
             comparison = None
     return {"report": report, "manifest": manifest, "comparison": comparison,
             "dataset": dataset, "notes": notes, "judge_items": api.judge_items(cases)}
+
+
+def _replayed(folder, cases_dir, cases, report):
+    """The manifest of a judged report kept without one: grade the cases again with the
+    folder's judge cache (no model call); the result must equal report.json."""
+    cache = _read(folder, "judge_cache.json", required=False)
+    if cache is None:
+        _read(folder, "manifest.json")   # raises: the manifest is missing
+    try:
+        return api.replay_judged(cases, report, cache, api.load_versions(cases_dir))
+    except (ValueError, JudgeError) as error:
+        raise IngestError(f"{folder} has no manifest.json, and replaying its judge cache "
+                          f"failed: {error}") from error
 
 
 def _judge_inputs(tenant, eid, report, items):
@@ -152,7 +171,10 @@ def _store(conn, ctx, eid, loaded, dataset_id):
                         "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", runs)
         cur.executemany("INSERT INTO check_results VALUES "
                         "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", checks)
-        cur.executemany("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s)", judges)
+        cur.executemany("INSERT INTO judge_results (tenant_id, evaluation_id, case_id, "
+                        "version, run_id, judge, criteria_version) VALUES "
+                        "(%s, %s, %s, %s, %s, %s, %s)",
+                        [(*j, manifest.get("judge_criteria_version") or "1") for j in judges])
     _insert_judge_inputs(conn, tenant, eid, loaded)
     if comparison:
         _insert_comparison(conn, tenant, eid, comparison)

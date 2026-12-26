@@ -1,19 +1,38 @@
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { useChecks } from "../api/client";
 import { Severity } from "../components/Badges";
 import { ErrorState, Loading, Query } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
 import { percent } from "../format";
+import { JudgeTab } from "./Judge";
 
-/** S5: each check, how often it applies and how often it fails. The judge tab is M4. */
+/** S5: each check, how often it applies and how often it fails; the judge tab (M4.6). */
 export function Checks() {
   const { eid, isPending, error } = useEvaluationId();
-  const checks = useChecks(eid);
+  const [params] = useSearchParams();
+  const judge = params.get("tab") === "judge";
   if (error) return <ErrorState error={error} />;
   if (isPending) return <Loading what="evaluations" />;
   return (
     <>
-      <h1>Checks</h1>
+      <h1>Checks and judge</h1>
+      <nav aria-label="Checks and judge" className="tabs">
+        <Link to={withEvaluation("/checks", eid)} aria-current={judge ? undefined : "page"}>
+          Checks
+        </Link>
+        <Link to={withEvaluation("/checks", eid, { tab: "judge" })} aria-current={judge ? "page" : undefined}>
+          Judge
+        </Link>
+      </nav>
+      {judge ? <JudgeTab eid={eid} /> : <CheckTable eid={eid} />}
+    </>
+  );
+}
+
+function CheckTable({ eid }: { eid?: string }) {
+  const checks = useChecks(eid);
+  return (
+    <>
       <Query query={checks} what="checks" empty="No check results stored.">
         {(rows) => (
           <table>

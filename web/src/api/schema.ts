@@ -953,10 +953,234 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/judge/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calibration
+         * @description Agreement of the advisory judge with labels, per judged evaluation, judge model and
+         *     criteria version, oldest first, with the disagreeing runs (PL14.R1, R2).
+         */
+        get: operations["get_calibration_api_v1_judge_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Criteria
+         * @description Criteria versions: the built-in J1 rubric ("1") and the tenant's candidates.
+         */
+        get: operations["get_criteria_api_v1_judge_criteria_get"];
+        put?: never;
+        /**
+         * Post Criteria
+         * @description Save a candidate as a new criteria version (PL14.R5). The same text again
+         *     returns the same version with 200; nothing is ever edited.
+         */
+        post: operations["post_criteria_api_v1_judge_criteria_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/alignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alignments */
+        get: operations["get_alignments_api_v1_judge_alignments_get"];
+        put?: never;
+        /**
+         * Post Alignment
+         * @description Run criteria versions over labelled runs of one evaluation (PL14.R4): one judge job
+         *     per run and version. Advisory: no verdict, check or stored report changes (R6).
+         */
+        post: operations["post_alignment_api_v1_judge_alignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/alignments/{aid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alignment */
+        get: operations["get_alignment_api_v1_judge_alignments__aid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Alignment
+         * @description Criteria versions side by side on the same runs. Advisory (PL14.R6).
+         */
+        Alignment: {
+            /** Alignment Id */
+            alignment_id: string;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Criteria Versions */
+            criteria_versions: string[];
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Versions */
+            versions: components["schemas"]["AlignmentVersion"][];
+            /** Runs */
+            runs: components["schemas"]["AlignmentRun"][];
+        };
+        /**
+         * AlignmentRequest
+         * @description POST /judge/alignments (PL14.R4).
+         */
+        AlignmentRequest: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Criteria Versions */
+            criteria_versions: string[];
+            /**
+             * Runs
+             * @description [case_id, version, run_id] of good or bad labelled runs; omitted: the evaluation's labelled examples
+             */
+            runs?: [
+                string,
+                string,
+                string
+            ][] | null;
+        };
+        /** AlignmentResult */
+        AlignmentResult: {
+            /** Criteria Version */
+            criteria_version: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "pending" | "missing";
+            /** Score */
+            score?: number | null;
+            /** Passed */
+            passed?: boolean | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** AlignmentRun */
+        AlignmentRun: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /** Run Id */
+            run_id: string;
+            /** Expected Label */
+            expected_label: ("good" | "borderline" | "bad") | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Results */
+            results: components["schemas"]["AlignmentResult"][];
+        };
+        /** AlignmentSummary */
+        AlignmentSummary: {
+            /** Alignment Id */
+            alignment_id: string;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Criteria Versions */
+            criteria_versions: string[];
+            /** Runs */
+            runs: number;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AlignmentVersion */
+        AlignmentVersion: {
+            /**
+             * Compared
+             * @description good and bad labelled runs; borderline is not compared
+             */
+            compared: number;
+            /** Agreements */
+            agreements: number;
+            /** Agreement Rate */
+            agreement_rate: number | null;
+            /**
+             * Precision Fail
+             * @description of the runs the judge failed, the share labelled bad
+             */
+            precision_fail: number | null;
+            /**
+             * Recall Fail
+             * @description of the runs labelled bad, the share the judge failed
+             */
+            recall_fail: number | null;
+            /** Criteria Version */
+            criteria_version: string;
+            /** Name */
+            name: string | null;
+            /** Done */
+            done: number;
+            /** Pending */
+            pending: number;
+            /**
+             * Missing
+             * @description its judge job ended without a result
+             */
+            missing: number;
+            /** Wrong */
+            wrong: components["schemas"]["JudgedRun"][];
+        };
         /** ApiKey */
         ApiKey: {
             /** Key Id */
@@ -1077,6 +1301,49 @@ export interface components {
             last_good: string | null;
             /** Timeline */
             timeline: components["schemas"]["Step"][];
+        };
+        /**
+         * Calibration
+         * @description GET /judge/calibration: one judged evaluation, judge model and criteria version.
+         */
+        Calibration: {
+            /**
+             * Compared
+             * @description good and bad labelled runs; borderline is not compared
+             */
+            compared: number;
+            /** Agreements */
+            agreements: number;
+            /** Agreement Rate */
+            agreement_rate: number | null;
+            /**
+             * Precision Fail
+             * @description of the runs the judge failed, the share labelled bad
+             */
+            precision_fail: number | null;
+            /**
+             * Recall Fail
+             * @description of the runs labelled bad, the share the judge failed
+             */
+            recall_fail: number | null;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /**
+             * At
+             * Format: date-time
+             * @description when the evaluation was stored
+             */
+            at: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Criteria Version */
+            criteria_version: string;
+            /** Labelled Runs */
+            labelled_runs: number;
+            /** Disagreements */
+            disagreements: components["schemas"]["JudgedRun"][];
         };
         /** CheckResult */
         CheckResult: {
@@ -1232,6 +1499,48 @@ export interface components {
             field: string;
             /** Reason */
             reason: string;
+        };
+        /** Criteria */
+        Criteria: {
+            /**
+             * Version
+             * @description "1" is the built-in J1 rubric; candidates are c + hash
+             */
+            version: string;
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: string[];
+            /** By Request Type */
+            by_request_type: {
+                [key: string]: string[];
+            };
+            /** Builtin */
+            builtin: boolean;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /**
+         * CriteriaRequest
+         * @description POST /judge/criteria: a candidate rubric. Saved as a new version, never edited.
+         */
+        CriteriaRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Steps
+             * @description the judge's steps
+             */
+            steps: string[];
+            /**
+             * By Request Type
+             * @description a rubric per request type that replaces steps for runs of that type (PL14.R3)
+             */
+            by_request_type?: {
+                [key: string]: string[];
+            };
         };
         /** Dataset */
         Dataset: {
@@ -1825,6 +2134,32 @@ export interface components {
             model: string;
             /** Jobs */
             jobs: string[];
+        };
+        /**
+         * JudgedRun
+         * @description A labelled run with the judge's result, beside the rules' verdict (PL14).
+         */
+        JudgedRun: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /** Run Id */
+            run_id: string;
+            /** Expected Label */
+            expected_label: ("good" | "borderline" | "bad") | null;
+            /**
+             * Verdict
+             * @description the rules' verdict; the judge never changes it
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Score */
+            score: number;
+            /** Passed */
+            passed: boolean;
+            /** Reason */
+            reason: string;
         };
         /** LabelMismatch */
         LabelMismatch: {
@@ -6234,6 +6569,401 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JudgeQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_api_v1_judge_calibration_get: {
+        parameters: {
+            query?: {
+                model?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calibration"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_criteria_api_v1_judge_criteria_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Criteria"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_criteria_api_v1_judge_criteria_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriteriaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Criteria"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_alignments_api_v1_judge_alignments_get: {
+        parameters: {
+            query?: {
+                evaluation_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlignmentSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_alignment_api_v1_judge_alignments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alignment"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_alignment_api_v1_judge_alignments__aid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alignment"];
                 };
             };
             /** @description Bad Request */

@@ -4984,10 +4984,871 @@
         "x-action": "judge.start",
         "x-minimum-role": "maintainer"
       }
+    },
+    "/api/v1/judge/calibration": {
+      "get": {
+        "summary": "Get Calibration",
+        "description": "Agreement of the advisory judge with labels, per judged evaluation, judge model and\ncriteria version, oldest first, with the disagreeing runs (PL14.R1, R2).",
+        "operationId": "get_calibration_api_v1_judge_calibration_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Calibration"
+                  },
+                  "title": "Response Get Calibration Api V1 Judge Calibration Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/judge/criteria": {
+      "get": {
+        "summary": "Get Criteria",
+        "description": "Criteria versions: the built-in J1 rubric (\"1\") and the tenant's candidates.",
+        "operationId": "get_criteria_api_v1_judge_criteria_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Criteria"
+                  },
+                  "type": "array",
+                  "title": "Response Get Criteria Api V1 Judge Criteria Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      },
+      "post": {
+        "summary": "Post Criteria",
+        "description": "Save a candidate as a new criteria version (PL14.R5). The same text again\nreturns the same version with 200; nothing is ever edited.",
+        "operationId": "post_criteria_api_v1_judge_criteria_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriteriaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Criteria"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/judge/alignments": {
+      "post": {
+        "summary": "Post Alignment",
+        "description": "Run criteria versions over labelled runs of one evaluation (PL14.R4): one judge job\nper run and version. Advisory: no verdict, check or stored report changes (R6).",
+        "operationId": "post_alignment_api_v1_judge_alignments_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlignmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      },
+      "get": {
+        "summary": "Get Alignments",
+        "operationId": "get_alignments_api_v1_judge_alignments_get",
+        "parameters": [
+          {
+            "name": "evaluation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Evaluation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlignmentSummary"
+                  },
+                  "title": "Response Get Alignments Api V1 Judge Alignments Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/judge/alignments/{aid}": {
+      "get": {
+        "summary": "Get Alignment",
+        "operationId": "get_alignment_api_v1_judge_alignments__aid__get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      }
     }
   },
   "components": {
     "schemas": {
+      "Alignment": {
+        "properties": {
+          "alignment_id": {
+            "type": "string",
+            "title": "Alignment Id"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "criteria_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Criteria Versions"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AlignmentVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AlignmentRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alignment_id",
+          "evaluation_id",
+          "provider",
+          "model",
+          "criteria_versions",
+          "created_by",
+          "created_at",
+          "versions",
+          "runs"
+        ],
+        "title": "Alignment",
+        "description": "Criteria versions side by side on the same runs. Advisory (PL14.R6)."
+      },
+      "AlignmentRequest": {
+        "properties": {
+          "evaluation_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Evaluation Id"
+          },
+          "criteria_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Criteria Versions"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 3,
+                  "minItems": 3
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs",
+            "description": "[case_id, version, run_id] of good or bad labelled runs; omitted: the evaluation's labelled examples"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evaluation_id",
+          "criteria_versions"
+        ],
+        "title": "AlignmentRequest",
+        "description": "POST /judge/alignments (PL14.R4)."
+      },
+      "AlignmentResult": {
+        "properties": {
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "missing"
+            ],
+            "title": "Status"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criteria_version",
+          "status"
+        ],
+        "title": "AlignmentResult"
+      },
+      "AlignmentRun": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "borderline",
+                  "bad"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "BORDERLINE",
+              "FAIL"
+            ],
+            "title": "Verdict"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AlignmentResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "version",
+          "run_id",
+          "expected_label",
+          "verdict",
+          "results"
+        ],
+        "title": "AlignmentRun"
+      },
+      "AlignmentSummary": {
+        "properties": {
+          "alignment_id": {
+            "type": "string",
+            "title": "Alignment Id"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "criteria_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Criteria Versions"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alignment_id",
+          "evaluation_id",
+          "provider",
+          "model",
+          "criteria_versions",
+          "runs",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AlignmentSummary"
+      },
+      "AlignmentVersion": {
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "title": "Compared",
+            "description": "good and bad labelled runs; borderline is not compared"
+          },
+          "agreements": {
+            "type": "integer",
+            "title": "Agreements"
+          },
+          "agreement_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Rate"
+          },
+          "precision_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision Fail",
+            "description": "of the runs the judge failed, the share labelled bad"
+          },
+          "recall_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Fail",
+            "description": "of the runs labelled bad, the share the judge failed"
+          },
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "description": "its judge job ended without a result"
+          },
+          "wrong": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedRun"
+            },
+            "type": "array",
+            "title": "Wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compared",
+          "agreements",
+          "agreement_rate",
+          "precision_fail",
+          "recall_fail",
+          "criteria_version",
+          "name",
+          "done",
+          "pending",
+          "missing",
+          "wrong"
+        ],
+        "title": "AlignmentVersion"
+      },
       "ApiKey": {
         "properties": {
           "key_id": {
@@ -5330,6 +6191,104 @@
           "timeline"
         ],
         "title": "BisectEntry"
+      },
+      "Calibration": {
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "title": "Compared",
+            "description": "good and bad labelled runs; borderline is not compared"
+          },
+          "agreements": {
+            "type": "integer",
+            "title": "Agreements"
+          },
+          "agreement_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Rate"
+          },
+          "precision_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision Fail",
+            "description": "of the runs the judge failed, the share labelled bad"
+          },
+          "recall_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Fail",
+            "description": "of the runs labelled bad, the share the judge failed"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "when the evaluation was stored"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version"
+          },
+          "labelled_runs": {
+            "type": "integer",
+            "title": "Labelled Runs"
+          },
+          "disagreements": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedRun"
+            },
+            "type": "array",
+            "title": "Disagreements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compared",
+          "agreements",
+          "agreement_rate",
+          "precision_fail",
+          "recall_fail",
+          "evaluation_id",
+          "at",
+          "provider",
+          "model",
+          "criteria_version",
+          "labelled_runs",
+          "disagreements"
+        ],
+        "title": "Calibration",
+        "description": "GET /judge/calibration: one judged evaluation, judge model and criteria version."
       },
       "CheckResult": {
         "properties": {
@@ -5706,6 +6665,111 @@
           "reason"
         ],
         "title": "ConfirmItem"
+      },
+      "Criteria": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "\"1\" is the built-in J1 rubric; candidates are c + hash"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "by_request_type": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "By Request Type"
+          },
+          "builtin": {
+            "type": "boolean",
+            "title": "Builtin"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "steps",
+          "by_request_type",
+          "builtin"
+        ],
+        "title": "Criteria"
+      },
+      "CriteriaRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "description": "the judge's steps"
+          },
+          "by_request_type": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "By Request Type",
+            "description": "a rubric per request type that replaces steps for runs of that type (PL14.R3)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "title": "CriteriaRequest",
+        "description": "POST /judge/criteria: a candidate rubric. Saved as a new version, never edited."
       },
       "Dataset": {
         "properties": {
@@ -7238,6 +8302,73 @@
         ],
         "title": "JudgeQueued",
         "description": "POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."
+      },
+      "JudgedRun": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "borderline",
+                  "bad"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "BORDERLINE",
+              "FAIL"
+            ],
+            "title": "Verdict",
+            "description": "the rules' verdict; the judge never changes it"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "version",
+          "run_id",
+          "expected_label",
+          "verdict",
+          "score",
+          "passed",
+          "reason"
+        ],
+        "title": "JudgedRun",
+        "description": "A labelled run with the judge's result, beside the rules' verdict (PL14)."
       },
       "LabelMismatch": {
         "properties": {

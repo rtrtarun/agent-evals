@@ -2,7 +2,7 @@
 
 Playwright starts this as its web server. It evaluates and compares cases/ and
 evaluates the hostile fixture into a temporary folder, ingests both (the second
-as dataset "hostile"),
+as dataset "hostile"), and the committed Ollama judge run as dataset "judged" (M4.6),
 then serves the API and web/dist on --port. Needs EVALS_DATABASE_URL and
 requirements-service.txt. Ingest is idempotent, so a reused database is fine.
 """
@@ -34,6 +34,8 @@ def main():
         _python("-m", "evalsuite", "run", "--cases", HOSTILE, "--out", hostile)
         _python("-m", "evalservice", "ingest", samples, "--cases", ROOT / "cases")
         _python("-m", "evalservice", "ingest", hostile, "--cases", HOSTILE, "--dataset", "hostile")
+    _python("-m", "evalservice", "ingest", ROOT / "reports" / "judge-ollama", "--cases",
+            ROOT / "cases", "--dataset", "judged")
     sys.path.insert(0, str(ROOT))
     from evalservice.__main__ import main as service
     # In this process, so stopping the web server stops uvicorn too.

@@ -96,7 +96,7 @@
       "id": "PL14",
       "name": "Judge calibration tracking",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl14-judge-calibration-tracking"
     },
     {

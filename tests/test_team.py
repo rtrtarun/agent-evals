@@ -725,6 +725,11 @@ class AuditLog(unittest.TestCase):
             ("POST", "/api/v1/imports", "acme", lambda: admin.post(
                 "/api/v1/imports", json={"tag": "eval"})),
             ("POST", "/api/v1/evaluations/{eid}/judge", "acme", judge),
+            ("POST", "/api/v1/judge/criteria", "acme", lambda: admin.post(
+                "/api/v1/judge/criteria", json={"name": "Audited", "steps": ["Check facts."]})),
+            ("POST", "/api/v1/judge/alignments", "acme", lambda: admin.post(
+                "/api/v1/judge/alignments",
+                json={"evaluation_id": key["eid"], "criteria_versions": ["1"]})),
             ("POST", "/api/v1/jobs/{job_id}/discard", "acme",
              lambda: admin.post(f"/api/v1/jobs/{key['job']}/discard")),
             ("POST", "/api/v1/jobs/{job_id}/retry", "acme",
@@ -755,13 +760,12 @@ class AuditLog(unittest.TestCase):
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
         actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:20]
-        self.assertEqual(actions, ["job.retry", "job.discard", "judge.queue",
-                                   "import.queue", "redaction.set", "review.record",
-                                   "integration.remove", "draft.reject", "draft.merge",
-                                   "draft.approve", "draft.edit", "synth.queue",
+        self.assertEqual(actions, ["job.retry", "job.discard", "judge.align", "judge.criteria",
+                                   "judge.queue", "import.queue", "redaction.set",
+                                   "review.record", "integration.remove", "draft.reject",
+                                   "draft.merge", "draft.approve", "draft.edit", "synth.queue",
                                    "integration.set", "integration.set", "integration.set",
-                                   "api_key.revoke", "api_key.create", "member.remove",
-                                   "member.add", "evaluation.start"])
+                                   "api_key.revoke", "api_key.create", "member.remove"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
@@ -976,7 +980,7 @@ class Tenants(unittest.TestCase):
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
                "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
                "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"],
-               "draft_id": draft}
+               "draft_id": draft, "aid": "al_000000000000"}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}

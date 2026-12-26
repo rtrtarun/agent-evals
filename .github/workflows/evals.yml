@@ -41,6 +41,14 @@ jobs:
           python -m evalsuite run > /dev/null
           python -m evalsuite compare v1 v2 > /dev/null
           git diff --exit-code -- reports/
+      - name: The committed judge run replays from its cache, with no model (PL14.R1)
+        run: |
+          cp reports/judge-ollama/judge_cache.json /tmp/judge-cache.json
+          python -m evalsuite run --out /tmp/judge --judge ollama --judge-model qwen2.5:7b \
+              --judge-cache /tmp/judge-cache.json > /dev/null
+          cmp /tmp/judge/report.json reports/judge-ollama/report.json
+          cmp /tmp/judge/report.md reports/judge-ollama/report.md
+          cmp /tmp/judge-cache.json reports/judge-ollama/judge_cache.json
 
   audit:
     name: Dependency audit

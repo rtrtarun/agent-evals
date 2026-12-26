@@ -1086,8 +1086,8 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `GET /jobs?kind=&status=`, `GET /jobs/{id}` (with every error), `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author (one job: viewer); act maintainer |
 | `POST /evaluations/{id}/judge` (one advisory judge job per run) | PL5.R6 | M4 | maintainer |
 | `GET/POST/DELETE /alert-rules`, `POST /alert-rules/{id}/mute` | PL18 | M4 | maintainer |
-| `GET /judge/calibration?model=` | PL14 | M4 | viewer |
-| `POST /judge/alignments`, `GET /judge/alignments/{id}` | PL14.R4 | M4 | maintainer |
+| `GET /judge/calibration?model=`, `GET /judge/criteria` | PL14 | M4 | viewer (`GET /judge/criteria`: maintainer) |
+| `POST /judge/criteria`, `POST /judge/alignments`, `GET /judge/alignments?evaluation_id=`, `GET /judge/alignments/{id}` | PL14.R4, R5 | M4 | maintainer (`judge.align`) |
 | `GET /evaluations/{id}/clusters` | PL28 | M4 | viewer |
 | `GET /metrics` (Prometheus, no `/api/v1`) | PL6 | M4 | scraper token |
 | `GET /online/summary` | PL22 | M4 | viewer |

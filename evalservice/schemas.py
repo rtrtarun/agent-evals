@@ -617,6 +617,122 @@ class JudgeQueued(BaseModel):
     jobs: list[str]
 
 
+class JudgedRun(BaseModel):
+    """A labelled run with the judge's result, beside the rules' verdict (PL14)."""
+    case_id: str
+    version: str
+    run_id: str
+    expected_label: Label
+    verdict: Verdict = Field(description="the rules' verdict; the judge never changes it")
+    score: float
+    passed: bool
+    reason: str
+
+
+class Agreement(BaseModel):
+    compared: int = Field(description="good and bad labelled runs; borderline is not compared")
+    agreements: int
+    agreement_rate: Optional[float]
+    precision_fail: Optional[float] = Field(
+        description="of the runs the judge failed, the share labelled bad")
+    recall_fail: Optional[float] = Field(
+        description="of the runs labelled bad, the share the judge failed")
+
+
+class Calibration(Agreement):
+    """GET /judge/calibration: one judged evaluation, judge model and criteria version."""
+    evaluation_id: str
+    at: datetime = Field(description="when the evaluation was stored")
+    provider: str
+    model: str
+    criteria_version: str
+    labelled_runs: int
+    disagreements: list[JudgedRun]
+
+
+Steps = list[str]
+
+
+class CriteriaRequest(BaseModel):
+    """POST /judge/criteria: a candidate rubric. Saved as a new version, never edited."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    steps: Steps = Field(min_length=1, max_length=12, description="the judge's steps")
+    by_request_type: dict[str, Steps] = Field(
+        default_factory=dict, description="a rubric per request type that replaces steps "
+                                          "for runs of that type (PL14.R3)")
+
+
+class Criteria(BaseModel):
+    version: str = Field(description='"1" is the built-in J1 rubric; candidates are c + hash')
+    name: str
+    steps: Steps
+    by_request_type: dict[str, Steps]
+    builtin: bool
+    created_by: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class AlignmentRequest(BaseModel):
+    """POST /judge/alignments (PL14.R4)."""
+    model_config = ConfigDict(extra="forbid")
+    evaluation_id: str = Field(min_length=1, max_length=64)
+    criteria_versions: list[str] = Field(min_length=1, max_length=4)
+    runs: Optional[list[tuple[str, str, str]]] = Field(
+        None, max_length=500, description="[case_id, version, run_id] of good or bad labelled "
+                                          "runs; omitted: the evaluation's labelled examples")
+
+
+class AlignmentVersion(Agreement):
+    criteria_version: str
+    name: Optional[str]
+    done: int
+    pending: int
+    missing: int = Field(description="its judge job ended without a result")
+    wrong: list[JudgedRun]
+
+
+class AlignmentResult(BaseModel):
+    criteria_version: str
+    status: Literal["done", "pending", "missing"]
+    score: Optional[float] = None
+    passed: Optional[bool] = None
+    reason: Optional[str] = None
+
+
+class AlignmentRun(BaseModel):
+    case_id: str
+    version: str
+    run_id: str
+    expected_label: Label
+    verdict: Verdict
+    results: list[AlignmentResult]
+
+
+class AlignmentSummary(BaseModel):
+    alignment_id: str
+    evaluation_id: str
+    provider: str
+    model: str
+    criteria_versions: list[str]
+    runs: int
+    created_by: str
+    created_at: datetime
+
+
+class Alignment(BaseModel):
+    """Criteria versions side by side on the same runs. Advisory (PL14.R6)."""
+    alignment_id: str
+    evaluation_id: str
+    provider: str
+    model: str
+    criteria_versions: list[str]
+    created_by: str
+    created_at: datetime
+    versions: list[AlignmentVersion]
+    runs: list[AlignmentRun]
+
+
 class ImportQueued(BaseModel):
     job: Job
     queued: bool = Field(description="false: the same import is already queued, running or done")

@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: in progress.** M4.1 and M4.2 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: in progress.** M4.1, M4.2, M4.3, M4.5, M4.6 and M4.7 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -132,7 +132,7 @@
 
 ### M4.6 Judge calibration and alignment (PL14)
 
-**Covers** PL14.R1–R6, PL14.T1–T2. **Size** 5 days. **Decided** D10 A for R3.
+**Covers** PL14.R1–R6, PL14.T1–T2. **Size** 5 days. **Decided** D10 A for R3. **Status: built** ([06-calibration.md](../implementation/m4/06-calibration.md)). Calibration is computed from the stored, insert-only judge results rather than copied into a table. Alignment results are kept apart from the run's own judge result.
 
 **Build**
 

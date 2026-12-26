@@ -15,6 +15,9 @@ ids, the provider and the model, never recorded text.
 - Idempotent (PL5.R3): the job key is the sha256 of the evaluation, run, provider, model and
   criteria version, and a job whose result is already stored ends without a model call.
 - A judge error is stored as its type name only: a provider's message could quote the run.
+- An alignment's jobs (M4.6, alignment.py) carry an alignment id and a criteria version.
+  They score with that version's steps for the run's request type and store into
+  alignment_results; they never change a run's own judge result or status.
 """
 import hashlib
 import json
@@ -34,9 +37,12 @@ class NotJudgeable(Exception):
 
 
 def key(payload):
-    material = json.dumps(["judge", payload["evaluation_id"], payload["case_id"],
-                           payload["version"], payload["run_id"], payload["provider"],
-                           payload["model"], judge_base.CRITERIA_VERSION], sort_keys=True)
+    parts = ["judge", payload["evaluation_id"], payload["case_id"], payload["version"],
+             payload["run_id"], payload["provider"], payload["model"],
+             payload.get("criteria_version", judge_base.CRITERIA_VERSION)]
+    if payload.get("alignment_id"):   # an alignment's job; a plain one keeps its old key
+        parts.append(payload["alignment_id"])
+    material = json.dumps(parts, sort_keys=True)
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
@@ -96,12 +102,20 @@ def install(settings, make=None):
     def judge(conn, ctx, payload):
         ids = (ctx.tenant_id, payload["evaluation_id"], payload["case_id"],
                payload["version"], payload["run_id"])
-        stored = conn.execute(f"SELECT judge FROM judge_results WHERE {_RUN}", ids).fetchone()
+        aligned = payload.get("alignment_id")
+        if aligned:
+            stored = conn.execute(f"SELECT judge FROM alignment_results WHERE {_RUN} "
+                                  "AND alignment_id = %s AND criteria_version = %s",
+                                  (*ids, aligned, payload["criteria_version"])).fetchone()
+        else:
+            stored = conn.execute(f"SELECT judge FROM judge_results WHERE {_RUN}",
+                                  ids).fetchone()
         if stored is not None:   # a second run of the same job: nothing to do (PL5.R3)
             return {"score": stored["judge"]["score"], "already_stored": True}
         row = conn.execute(f"SELECT item FROM judge_inputs WHERE {_RUN}", ids).fetchone()
         if row is None:
             raise jobs.JobError("the run has no judge input", retry=False)
+        steps = _steps(conn, ctx, payload, ids) if aligned else None
         try:
             config = _model(conn, ctx, settings)
         except NotJudgeable as error:
@@ -114,14 +128,24 @@ def install(settings, make=None):
                                         "version": payload["version"],
                                         "judge.provider": payload["provider"],
                                         "judge.model": payload["model"]}):
-                entry = api.judge_item(judge, row["item"])
+                entry = api.judge_item(judge, row["item"], steps)
         except judge_base.JudgeError as error:
             cause = error.__cause__ or error
             raise jobs.JobError(f"the {payload['provider']} judge could not score the run "
                                 f"({type(cause).__name__})",
                                 retry=not isinstance(cause, ImportError)) from error
-        conn.execute("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s) "
-                     "ON CONFLICT DO NOTHING", (*ids, json.dumps(entry, sort_keys=True)))
+        if aligned:
+            conn.execute("INSERT INTO alignment_results (tenant_id, evaluation_id, case_id, "
+                         "version, run_id, alignment_id, criteria_version, judge) VALUES "
+                         "(%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                         (*ids, aligned, payload["criteria_version"],
+                          json.dumps(entry, sort_keys=True)))
+        else:
+            conn.execute("INSERT INTO judge_results (tenant_id, evaluation_id, case_id, "
+                         "version, run_id, judge, criteria_version) VALUES "
+                         "(%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+                         (*ids, json.dumps(entry, sort_keys=True),
+                          judge_base.CRITERIA_VERSION))
         spend.record(conn, ctx, ctx.actor.removeprefix("job:"), payload["evaluation_id"],
                      payload["model"], api.judge_usage(judge))
         return {"score": entry["score"], "passed": entry["passed"]}
@@ -129,12 +153,23 @@ def install(settings, make=None):
     return judge
 
 
+def _steps(conn, ctx, payload, ids):
+    """The steps of an alignment job's criteria version for the run's request type."""
+    from . import alignment
+    found = alignment.criteria(conn, ctx, payload["criteria_version"])
+    if found is None:
+        raise jobs.JobError(f"no criteria version {payload['criteria_version']}", retry=False)
+    run = conn.execute(f"SELECT request_type FROM run_results WHERE {_RUN}", ids).fetchone()
+    return api.judge_steps(found, run["request_type"])
+
+
 def status_of(conn, ctx, eid, case_id, version, run_id):
     """The judge status of one run when it has no result: pending, missing or None."""
     found = scoped.row(
         conn, ctx, "SELECT bool_or(status IN ('queued', 'running')) AS pending, "
         "bool_or(status IN ('dead', 'discarded', 'failed')) AS missing FROM jobs "
-        "WHERE tenant_id = %s AND kind = 'judge' AND payload->>'evaluation_id' = %s "
+        "WHERE tenant_id = %s AND kind = 'judge' AND NOT payload ? 'alignment_id' "
+        "AND payload->>'evaluation_id' = %s "
         "AND payload->>'case_id' = %s AND payload->>'version' = %s AND payload->>'run_id' = %s",
         (ctx.tenant_id, eid, case_id, version, run_id))
     if found and found["pending"]:

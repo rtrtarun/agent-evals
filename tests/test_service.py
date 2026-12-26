@@ -316,7 +316,7 @@ class Service(unittest.TestCase):
                                             "/api/v1/redaction", "/api/v1/drafts"))
                  and "review" not in r.path]
         self.assertGreaterEqual(len(paths), 13)
-        writable = {"/api/v1/evaluations"}
+        writable = {"/api/v1/evaluations", "/api/v1/judge/criteria", "/api/v1/judge/alignments"}
         for path in paths:
             for method in ("POST", "PUT", "PATCH", "DELETE"):
                 if path in writable and method == "POST":

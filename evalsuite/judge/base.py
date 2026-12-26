@@ -7,8 +7,10 @@ import hashlib
 import json
 from pathlib import Path
 
+from . import criteria
+
 CHECK_ID, NAME = "J1", "Answer quality (model judge)"
-CRITERIA_VERSION = "1"  # bump when the judge criteria change, so old cache entries miss
+CRITERIA_VERSION = criteria.DEFAULT  # the CLI judge's criteria; candidates: criteria.py
 THRESHOLD = 0.5
 
 
@@ -74,7 +76,7 @@ class FakeJudge:
         self.scores = scores or {}
         self.calls = 0
 
-    def score(self, item):
+    def score(self, item, steps=None):
         self.calls += 1
         value = self.scores.get(item["response"], 1.0)
         return value, f"Fake score {value}."

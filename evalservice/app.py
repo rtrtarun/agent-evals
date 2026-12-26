@@ -23,8 +23,8 @@ from starlette.exceptions import HTTPException
 from evalsuite import api
 from evalsuite.models import InputError
 
-from . import (accounts, audit, config, db, drafts, imports, ingest, jobs, judging, metrics,
-               redaction, reviews, schemas, store, synth, tenants, tracing, vault)
+from . import (accounts, alignment, audit, config, db, drafts, imports, ingest, jobs, judging,
+               metrics, redaction, reviews, schemas, store, synth, tenants, tracing, vault)
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -308,7 +308,8 @@ def refused(request, status):
 # Route modules of later stages: register(app, auth, conn).
 _ROUTERS = [accounts.register, audit.register, tenants.register, vault.register,
             reviews.register, redaction.register, imports.register, drafts.register,
-            synth.register, jobs.register, judging.register, metrics.register]
+            synth.register, jobs.register, judging.register, alignment.register,
+            metrics.register]
 
 
 class BodyLimit:

@@ -23,7 +23,8 @@ from .scoped import TenantContext
 # audit tables, children before parents. A test compares both lists with the catalogue.
 KEPT_ON_DELETE = ("audit_events", "audit_heads")
 DELETE_ORDER = ("draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
-                "comparisons", "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
+                "comparisons", "alignment_results", "judge_alignments", "judge_criteria",
+                "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
                 "evaluations",
                 "dataset_versions", "datasets", "api_keys", "memberships", "tenant_secrets",
                 "tenant_limits", "tenant_redaction", "tenants")
@@ -32,6 +33,7 @@ EXPORT = {   # table: columns (secrets and hashes of credentials are never expor
     "evaluations": "*", "manifests": "*", "run_results": "*", "check_results": "*",
     "judge_results": "*", "comparisons": "*", "reviews": "*", "draft_changes": "*", "jobs": "*",
     "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "judge_spend": "*",
+    "judge_criteria": "*", "judge_alignments": "*", "alignment_results": "*",
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "tenant_redaction": "*", "audit_events": "*", "audit_heads": "*",
@@ -41,6 +43,8 @@ ORDER = {"audit_events": "seq", "jobs": "created_at, job_id", "reviews": "create
          "run_results": "evaluation_id, case_id, version, run_id",
          "check_results": "evaluation_id, case_id, version, run_id, check_id",
          "job_errors": "job_id, error_id", "judge_spend": "spend_id",
+         "judge_criteria": "created_at, version", "judge_alignments": "created_at, alignment_id",
+         "alignment_results": "alignment_id, criteria_version, case_id, version, run_id",
          "judge_inputs": "evaluation_id, case_id, version, run_id"}
 
 
