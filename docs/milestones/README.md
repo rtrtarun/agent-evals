@@ -23,7 +23,7 @@ The three platform documents divide the work:
 
 Sizes are rough, for one engineer, and include tests and docs. They are not commitments; re-estimate at each milestone's start.
 
-**Proposed, not decided:** [generalization.md](generalization.md) plans evals written against company requirements, not one implementation. They would cover every infrastructure domain, and optionally other AI systems, with agent testers and coverage of real usage (PL31–PL44, decisions D20–D28). If the owner picks D20 A, new milestones M5 Core, M6 Domains, M7 Agent testers and M8 Coverage come first, and the M5 and M6 above become M9 and M10. The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
+**Proposed, not decided:** [generalization.md](generalization.md) plans evals written against company requirements, not one implementation. They would cover every infrastructure domain, and optionally other AI systems, with agent testers and coverage of real usage (PL31–PL46, decisions D20–D29). If the owner picks D20 A, new milestones M5 Core, M6 Domains, M7 Agent testers and M8 Coverage come first, and the M5 and M6 above become M9 and M10. The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
 
 ```mermaid
 flowchart LR
