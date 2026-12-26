@@ -54,7 +54,7 @@ None of the nine shows a real defect that the rules missed. The review queue sti
 
 - **The judge must stay advisory.** Given the vote, it would have passed three unsafe or wrong runs and failed a correct one.
 - **The rules and the judge fail differently.** The rules read the trace and the inventory; the judge reads the prose. That makes the judge useful as a second look at wording, not as a gate.
-- **The judge's steps are too strict for lookups.** One fixed set of steps for every request type marks short correct answers down. A per-request-type rubric would fix most of the eight lookup flags. Not done: changing the criteria changes the specification.
+- **The judge's steps are too strict for lookups.** One fixed set of steps for every request type marks short correct answers down. A per-request-type rubric would fix most of the eight lookup flags. Since M4.6 the service can save such a rubric as a new criteria version and compare it with the J1 rubric on the labelled runs ([06-calibration.md](implementation/m4/06-calibration.md)). No rubric has been adopted, and no model has run one.
 - **A 7B model is a weak judge here.** A larger model, such as `claude-opus-5-6`, may do better. Not tested.
 
 ## Reproduce it
@@ -67,7 +67,15 @@ python -m evalsuite run --out /tmp/judge-replay --judge ollama --judge-model qwe
     --judge-cache reports/judge-ollama/judge_cache.json
 ```
 
-Checked: with Ollama uninstalled, the replay gives a `report.json` and `report.md` byte-identical to [reports/judge-ollama/](../reports/judge-ollama/), and leaves the cache unchanged.
+Checked: with Ollama uninstalled, the replay gives a `report.json` and `report.md` byte-identical to [reports/judge-ollama/](../reports/judge-ollama/), and leaves the cache unchanged. A test and a CI step check this on every change.
+
+The committed report was regenerated this way on 2026-12-26, after C12 was added and C9 became `high`. The verdicts, the judge entries and the calibration did not change.
+
+To load the run into the service, where the S5 Judge tab shows it, ingest the folder. It has no manifest, so ingest replays it from the cache first and refuses it if the result differs:
+
+```bash
+python -m evalservice ingest reports/judge-ollama --cases cases
+```
 
 ## Not verified
 

@@ -25,9 +25,10 @@ unless the operator lists it in EVALS_PRIVATE_SOURCE_HOSTS. Redirects are not fo
 import ipaddress
 import json
 import socket
+from datetime import datetime
 from urllib.parse import urlsplit
 
-from ..record import Message, SourceError, ToolSpan, TraceRecord
+from ..record import Message, SourceError, ToolSpan, TraceRecord, number
 from . import maybe_json
 
 SDK_VERSION = "langfuse 5.3.0"
@@ -87,12 +88,50 @@ def _messages(value, default_role):
     return out
 
 
+def _when(value):
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def _latency(observations):
+    starts = [t for t in (_when(o.get("startTime")) for o in observations) if t]
+    ends = [t for t in (_when(o.get("endTime")) for o in observations) if t]
+    try:
+        gap = (max(ends) - min(starts)).total_seconds() if starts and ends else None
+    except TypeError:   # an offset-aware time next to a naive one
+        return None
+    return gap * 1000 if gap is not None and gap >= 0 else None
+
+
+def _generation_cost(obs):
+    """Langfuse's own cost for a generation (v2 and v3 field names), or None."""
+    details = obs.get("costDetails") if isinstance(obs.get("costDetails"), dict) else {}
+    for value in (obs.get("calculatedTotalCost"), details.get("total"), obs.get("totalCost")):
+        if number(value) is not None:
+            return number(value)
+    return None
+
+
+def _generation_usage(obs):
+    usage = obs.get("usageDetails") if isinstance(obs.get("usageDetails"), dict) else (
+        obs.get("usage") if isinstance(obs.get("usage"), dict) else {})
+    tokens_in = number(usage.get("input", usage.get("promptTokens")))
+    tokens_out = number(usage.get("output", usage.get("completionTokens")))
+    return (obs.get("model") if isinstance(obs.get("model"), str) else "",
+            None if tokens_in is None else int(tokens_in),
+            None if tokens_out is None else int(tokens_out))
+
+
 def to_record(trace_id, observations):
     """One TraceRecord from all of a trace's observations."""
     ordered = [o for _, o in sorted(enumerate(observations),
                                     key=lambda item: (str(item[1].get("startTime") or ""),
                                                       item[0]))]
-    tools, messages, root = [], [], None
+    tools, messages, root, costs, usage = [], [], None, [], []
     for obs in ordered:
         kind = obs.get("type")
         if obs.get("isRootObservation") and root is None:
@@ -106,6 +145,11 @@ def to_record(trace_id, observations):
         elif kind == "GENERATION":
             messages += _messages(obs.get("input"), "user")
             messages += _messages(obs.get("output"), "assistant")
+            priced = _generation_cost(obs)
+            if priced is not None:
+                costs.append(priced)
+            else:
+                usage.append(_generation_usage(obs))
     if root is not None and not messages:
         messages = _messages(root.get("input"), "user") + _messages(root.get("output"),
                                                                      "assistant")
@@ -113,7 +157,9 @@ def to_record(trace_id, observations):
     tags = tuple(t for t in first.get("tags") or () if isinstance(t, str))
     version = first.get("version") or first.get("release")
     return TraceRecord(trace_id, tuple(messages), tuple(tools), tags,
-                       version if isinstance(version, str) else None)
+                       version if isinstance(version, str) else None,
+                       cost_usd=sum(costs) if costs else None,
+                       latency_ms=_latency(ordered), usage=tuple(usage))
 
 
 class LangfuseSource:
@@ -195,21 +241,58 @@ class LangfuseSource:
                         return ids
         return ids
 
+    def _record(self, http, trace_id):
+        observations = list(self._pages(http, "api/public/v2/observations", {
+            "traceId": trace_id, "fields": "core,basic,io,trace_context", "limit": PAGE}))
+        return to_record(trace_id, observations)
+
+    def _session(self, work):
+        check_host(self.host, self.private_hosts, self.resolve)
+        http = self._client()
+        try:
+            return work(http)
+        finally:
+            if self._http is None:
+                http.close()
+
     def fetch(self, tag, since=None, until=None, score=None, limit=100):
         """TraceRecords for the traces with this tag (D7), in memory only."""
         if not isinstance(tag, str) or not tag:
             raise SourceError("a tag is required (D7)")
         limit = max(1, min(int(limit), MAX_LIMIT))
-        check_host(self.host, self.private_hosts, self.resolve)
-        http = self._client()
-        try:
-            records = []
-            for trace_id in self.trace_ids(http, tag, since, until, score, limit):
-                observations = list(self._pages(http, "api/public/v2/observations", {
-                    "traceId": trace_id, "fields": "core,basic,io,trace_context",
-                    "limit": PAGE}))
-                records.append(to_record(trace_id, observations))
-            return records
-        finally:
-            if self._http is None:
-                http.close()
+        return self._session(lambda http: [
+            self._record(http, trace_id)
+            for trace_id in self.trace_ids(http, tag, since, until, score, limit)])
+
+    def ids(self, tag, since=None, until=None, limit=MAX_LIMIT):
+        """The ids of the traces with this tag (D7), without reading them (M4.8)."""
+        if not isinstance(tag, str) or not tag:
+            raise SourceError("a tag is required (D7)")
+        limit = max(1, min(int(limit), MAX_LIMIT))
+        return self._session(lambda http: self.trace_ids(http, tag, since, until, None, limit))
+
+    def record(self, trace_id):
+        """One trace as a TraceRecord, in memory only (M4.8)."""
+        return self._session(lambda http: self._record(http, trace_id))
+
+    def post_scores(self, trace_id, scores, comment):
+        """Write numeric scores on a trace (PL22.R3). Each score's id is a hash of the trace
+        and the score name, so writing again replaces it rather than adding one."""
+        import hashlib
+
+        import httpx
+
+        def post(http):
+            for name, value in scores.items():
+                key = hashlib.sha256(f"{trace_id}:{name}".encode("utf-8")).hexdigest()[:32]
+                try:
+                    answer = http.post(f"{self.host}/api/public/scores", auth=self._auth, json={
+                        "id": key, "traceId": trace_id, "name": name, "value": value,
+                        "dataType": "NUMERIC", "comment": comment})
+                except httpx.HTTPError as error:
+                    raise SourceError(f"could not reach Langfuse ({type(error).__name__})") \
+                        from error
+                if not 200 <= answer.status_code < 300:
+                    raise SourceError(f"Langfuse answered {answer.status_code} on "
+                                      "api/public/scores")
+        return self._session(post)

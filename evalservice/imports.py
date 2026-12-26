@@ -16,8 +16,9 @@ Every source goes through the same steps (PL21.R8):
    as redaction_pending, which a later import completes.
 
 If the model pass cannot run (PL19.R8), each draft is stored as redaction_pending with no
-body: the trace id and nothing else. The job then ends failed (jobs.Incomplete), so it can
-be queued again; the next run fills in the held drafts.
+body: the trace id and nothing else. The handler returns jobs.Incomplete, so the job is
+retried after a backoff (M4.1) and the next run fills in the held drafts. After its last
+attempt it ends failed, and a maintainer can retry it.
 
 One audit row per import (traces.import), with counts only.
 """
@@ -58,9 +59,11 @@ def _model(rules, load_model):
         return None
 
 
-def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.load):
+def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.load,
+                   prices=None):
     """Store each record as a redacted draft in ctx's tenant. Returns counts: seen, added,
-    completed (a held draft now redacted), skipped (already imported) and held."""
+    completed (a held draft now redacted), skipped (already imported) and held. prices
+    (config.Settings.model_prices) turn a trace's token counts into its cost (PL15.R1)."""
     counts = {"seen": 0, "added": 0, "completed": 0, "skipped": 0, "held": 0}
     with scoped.tx(conn, ctx):
         rules = redaction.rules(conn, ctx)
@@ -74,7 +77,7 @@ def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.
             if found and found["status"] != "redaction_pending":
                 counts["skipped"] += 1
                 continue
-            draft, to_confirm = to_draft(record, source_kind)
+            draft, to_confirm = to_draft(record, source_kind, prices)
             try:
                 body, report = redact_draft(draft, rules, model)
             except Exception as error:   # RedactionPending, or the model failed on this text
@@ -122,14 +125,14 @@ def install(settings, source=None, load_model=ner.load):
     def trace_import(conn, ctx, payload):
         if payload.get("source") != "langfuse":
             raise jobs.JobError("a queued import reads Langfuse only; import files with "
-                                "python -m evalservice import-traces")
+                                "python -m evalservice import-traces", retry=False)
         try:
             keys = vault.read(conn, ctx, settings, "langfuse")
         except (vault.SecretsOff, vault.SecretUnreadable) as error:
-            raise jobs.JobError(f"the Langfuse keys cannot be read ({type(error).__name__})") \
-                from error
+            raise jobs.JobError(f"the Langfuse keys cannot be read ({type(error).__name__})",
+                                retry=False) from error
         if keys is None:
-            raise jobs.JobError("no Langfuse integration is set for this tenant")
+            raise jobs.JobError("no Langfuse integration is set for this tenant", retry=False)
         try:
             records = build(keys, settings).fetch(
                 payload.get("tag"), payload.get("since"), payload.get("until"),
@@ -137,7 +140,7 @@ def install(settings, source=None, load_model=ner.load):
         except SourceError as error:
             raise jobs.JobError(str(error)) from error
         counts = import_records(conn, ctx, "langfuse", records, ctx.actor.split(":", 1)[1],
-                                load_model)
+                                load_model, settings.model_prices)
         return jobs.Incomplete(counts, held_message(counts)) if counts["held"] else counts
 
     return trace_import
@@ -155,7 +158,6 @@ def queue(conn, ctx, request):
 
 def register(app, auth, conn):
     from fastapi import Depends, Response
-    from starlette.exceptions import HTTPException
 
     from . import schemas
     from .auth.permissions import openapi as action
@@ -168,13 +170,6 @@ def register(app, auth, conn):
         job, queued = queue(c, ctx, body.model_dump(mode="json"))
         response.headers["Location"] = f"/api/v1/jobs/{job['job_id']}"
         return {"job": job, "queued": queued}
-
-    @app.get("/api/v1/jobs/{job_id}", response_model=schemas.Job, **action("read"))
-    def job(job_id: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
-        found = jobs.get(c, ctx, job_id)
-        if found is None:
-            raise HTTPException(404, f"no job {job_id}")
-        return found
 
 
 def when(text, now=None):
@@ -232,4 +227,5 @@ def cli(conn, ctx, args, settings, load_model=ner.load, source=None):
         if args.tag:
             records = [r for r in records if args.tag in r.tags]
         records = records[:args.limit]
-    return import_records(conn, ctx, kind, records, load_model=load_model)
+    return import_records(conn, ctx, kind, records, load_model=load_model,
+                          prices=settings.model_prices)

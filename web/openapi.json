@@ -694,6 +694,129 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/evaluations/{eid}/clusters": {
+      "get": {
+        "summary": "Get Clusters",
+        "description": "Failure clusters (PL28), largest first, computed from the stored report.",
+        "operationId": "get_clusters_api_v1_evaluations__eid__clusters_get",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          },
+          {
+            "name": "base",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Base"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only these versions; base is always kept",
+              "title": "Version"
+            },
+            "description": "only these versions; base is always kept"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Cluster"
+                  },
+                  "title": "Response Get Clusters Api V1 Evaluations  Eid  Clusters Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/evaluations/{eid}/checks": {
       "get": {
         "summary": "Get Checks",
@@ -3717,87 +3840,6 @@
         "x-minimum-role": "maintainer"
       }
     },
-    "/api/v1/jobs/{job_id}": {
-      "get": {
-        "summary": "Job",
-        "operationId": "job_api_v1_jobs__job_id__get",
-        "parameters": [
-          {
-            "name": "job_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Job Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Job"
-                }
-              }
-            }
-          },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Bad Request"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Unauthorized"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Forbidden"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "Not Found"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "x-action": "read",
-        "x-minimum-role": "viewer"
-      }
-    },
     "/api/v1/drafts": {
       "get": {
         "summary": "Drafts",
@@ -4480,10 +4522,2470 @@
         "x-action": "drafts.generate",
         "x-minimum-role": "maintainer"
       }
+    },
+    "/api/v1/jobs": {
+      "get": {
+        "summary": "Jobs List",
+        "description": "The tenant's jobs, newest first (S12).",
+        "operationId": "jobs_list_api_v1_jobs_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "judge",
+                    "langfuse_export",
+                    "trace_import",
+                    "online_score",
+                    "synthetic_drafts",
+                    "alert"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "queued",
+                    "running",
+                    "done",
+                    "failed",
+                    "dead",
+                    "discarded"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 1000,
+              "minimum": 1,
+              "default": 200,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Job"
+                  },
+                  "title": "Response Jobs List Api V1 Jobs Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "jobs.read",
+        "x-minimum-role": "author"
+      }
+    },
+    "/api/v1/jobs/{job_id}": {
+      "get": {
+        "summary": "Job",
+        "description": "One job with every error of every attempt (PL5.R4).",
+        "operationId": "job_api_v1_jobs__job_id__get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/jobs/{job_id}/retry": {
+      "post": {
+        "summary": "Job Retry",
+        "operationId": "job_retry_api_v1_jobs__job_id__retry_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "jobs.act",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/jobs/{job_id}/discard": {
+      "post": {
+        "summary": "Job Discard",
+        "operationId": "job_discard_api_v1_jobs__job_id__discard_post",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Job"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "jobs.act",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/evaluations/{eid}/judge": {
+      "post": {
+        "summary": "Start Judge",
+        "description": "Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run\nwithout a judge result. Each run is one job; the run shows pending until it ends.",
+        "operationId": "start_judge_api_v1_evaluations__eid__judge_post",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JudgeQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.start",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/judge/calibration": {
+      "get": {
+        "summary": "Get Calibration",
+        "description": "Agreement of the advisory judge with labels, per judged evaluation, judge model and\ncriteria version, oldest first, with the disagreeing runs (PL14.R1, R2).",
+        "operationId": "get_calibration_api_v1_judge_calibration_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "title": "Model"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Calibration"
+                  },
+                  "title": "Response Get Calibration Api V1 Judge Calibration Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/judge/criteria": {
+      "get": {
+        "summary": "Get Criteria",
+        "description": "Criteria versions: the built-in J1 rubric (\"1\") and the tenant's candidates.",
+        "operationId": "get_criteria_api_v1_judge_criteria_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Criteria"
+                  },
+                  "type": "array",
+                  "title": "Response Get Criteria Api V1 Judge Criteria Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      },
+      "post": {
+        "summary": "Post Criteria",
+        "description": "Save a candidate as a new criteria version (PL14.R5). The same text again\nreturns the same version with 200; nothing is ever edited.",
+        "operationId": "post_criteria_api_v1_judge_criteria_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CriteriaRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Criteria"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/judge/alignments": {
+      "post": {
+        "summary": "Post Alignment",
+        "description": "Run criteria versions over labelled runs of one evaluation (PL14.R4): one judge job\nper run and version. Advisory: no verdict, check or stored report changes (R6).",
+        "operationId": "post_alignment_api_v1_judge_alignments_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlignmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      },
+      "get": {
+        "summary": "Get Alignments",
+        "operationId": "get_alignments_api_v1_judge_alignments_get",
+        "parameters": [
+          {
+            "name": "evaluation_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "title": "Evaluation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlignmentSummary"
+                  },
+                  "title": "Response Get Alignments Api V1 Judge Alignments Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/judge/alignments/{aid}": {
+      "get": {
+        "summary": "Get Alignment",
+        "operationId": "get_alignment_api_v1_judge_alignments__aid__get",
+        "parameters": [
+          {
+            "name": "aid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Aid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Alignment"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "judge.align",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/alert-rules": {
+      "get": {
+        "summary": "Get Rules",
+        "description": "The tenant's live alert rules (S13). A webhook shows its host only.",
+        "operationId": "get_rules_api_v1_alert_rules_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlertRule"
+                  },
+                  "type": "array",
+                  "title": "Response Get Rules Api V1 Alert Rules Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      },
+      "post": {
+        "summary": "Post Rule",
+        "description": "Add a rule (PL18.R1). The target is stored encrypted. Audited.",
+        "operationId": "post_rule_api_v1_alert_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertRuleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "alerts.manage",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/alert-rules/{rule_id}": {
+      "delete": {
+        "summary": "Delete Rule",
+        "description": "Stop a rule. Its alerts stay; an unsent one is not sent. Audited.",
+        "operationId": "delete_rule_api_v1_alert_rules__rule_id__delete",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "alerts.manage",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/alert-rules/{rule_id}/mute": {
+      "post": {
+        "summary": "Mute Rule",
+        "description": "Mute a rule for some minutes; 0 ends the mute (PL18.R3). Audited.",
+        "operationId": "mute_rule_api_v1_alert_rules__rule_id__mute_post",
+        "parameters": [
+          {
+            "name": "rule_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Rule Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AlertMuteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AlertRule"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "alerts.manage",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/alerts": {
+      "get": {
+        "summary": "Get Alerts",
+        "description": "Recent alerts, newest first, with how sending went (S13).",
+        "operationId": "get_alerts_api_v1_alerts_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Alert"
+                  },
+                  "title": "Response Get Alerts Api V1 Alerts Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/alert-mutes": {
+      "get": {
+        "summary": "Get Mutes",
+        "description": "Mutes, newest first (S13).",
+        "operationId": "get_mutes_api_v1_alert_mutes_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AlertMute"
+                  },
+                  "title": "Response Get Mutes Api V1 Alert Mutes Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/online/summary": {
+      "get": {
+        "summary": "Get Summary",
+        "description": "Online scores of live traces: pass rate by day and the worst checks. Labelled\nonline: the inventory is what the assistant saw (PL22.R2).",
+        "operationId": "get_summary_api_v1_online_summary_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 14,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/online/settings": {
+      "get": {
+        "summary": "Get Settings",
+        "operationId": "get_settings_api_v1_online_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "online.manage",
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "summary": "Put Online",
+        "description": "Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.",
+        "operationId": "put_online_api_v1_online_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "online.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/online/traces": {
+      "post": {
+        "summary": "Post Traces",
+        "description": "Score the sampled, tagged traces of an OTLP JSON export now (PL22.R1). Their\nscores are online scores, never offline verdicts (PL22.R2).",
+        "operationId": "post_traces_api_v1_online_traces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineReceived"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "online.submit",
+        "x-minimum-role": "author"
+      }
     }
   },
   "components": {
     "schemas": {
+      "Alert": {
+        "properties": {
+          "alert_id": {
+            "type": "string",
+            "title": "Alert Id"
+          },
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "rule": {
+            "type": "string",
+            "title": "Rule"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "regression",
+              "pass_rate",
+              "label_mismatch",
+              "new_cluster",
+              "judge_agreement",
+              "unknown_tool",
+              "dead_letter",
+              "online_pass_rate"
+            ],
+            "title": "Metric"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "title": "Channel"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "link": {
+            "type": "string",
+            "title": "Link",
+            "description": "the UI path of the screen that explains it"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail"
+          },
+          "events": {
+            "type": "integer",
+            "title": "Events",
+            "description": "events grouped into this alert"
+          },
+          "muted": {
+            "type": "boolean",
+            "title": "Muted"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Opened At"
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last At"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery",
+            "description": "the sending job's status; none when muted"
+          },
+          "delivery_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivery Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alert_id",
+          "rule_id",
+          "rule",
+          "metric",
+          "channel",
+          "subject",
+          "title",
+          "link",
+          "detail",
+          "events",
+          "muted",
+          "opened_at",
+          "last_at",
+          "delivery",
+          "delivery_error"
+        ],
+        "title": "Alert"
+      },
+      "AlertMute": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "until": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Until"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "name",
+          "until",
+          "reason",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AlertMute"
+      },
+      "AlertMuteRequest": {
+        "properties": {
+          "minutes": {
+            "type": "integer",
+            "maximum": 43200.0,
+            "minimum": 0.0,
+            "title": "Minutes",
+            "description": "from now; 0 ends a mute"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "minutes"
+        ],
+        "title": "AlertMuteRequest",
+        "description": "POST /alert-rules/{id}/mute (PL18.R3)."
+      },
+      "AlertRule": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "regression",
+              "pass_rate",
+              "label_mismatch",
+              "new_cluster",
+              "judge_agreement",
+              "unknown_tool",
+              "dead_letter",
+              "online_pass_rate"
+            ],
+            "title": "Metric"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "title": "Channel"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "the address, or the webhook's host"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "title": "Window Minutes"
+          },
+          "muted_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted Until"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "name",
+          "metric",
+          "threshold",
+          "channel",
+          "target",
+          "window_minutes",
+          "muted_until",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AlertRule"
+      },
+      "AlertRuleRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "regression",
+              "pass_rate",
+              "label_mismatch",
+              "new_cluster",
+              "judge_agreement",
+              "unknown_tool",
+              "dead_letter",
+              "online_pass_rate"
+            ],
+            "title": "Metric"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "title": "Channel"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Target",
+            "description": "an email address, or an https webhook URL (stored encrypted; only its host is shown again)"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "maximum": 1440.0,
+            "minimum": 1.0,
+            "title": "Window Minutes",
+            "description": "events of one subject in this window join one alert, sent once",
+            "default": 60
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "metric",
+          "channel",
+          "target"
+        ],
+        "title": "AlertRuleRequest",
+        "description": "POST /alert-rules (PL18.R1). threshold: for pass_rate and online_pass_rate, alert\nbelow it; for judge_agreement, alert on a drop larger than it (default 0); no other metric\ntakes one."
+      },
+      "Alignment": {
+        "properties": {
+          "alignment_id": {
+            "type": "string",
+            "title": "Alignment Id"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "criteria_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Criteria Versions"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "versions": {
+            "items": {
+              "$ref": "#/components/schemas/AlignmentVersion"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/AlignmentRun"
+            },
+            "type": "array",
+            "title": "Runs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alignment_id",
+          "evaluation_id",
+          "provider",
+          "model",
+          "criteria_versions",
+          "created_by",
+          "created_at",
+          "versions",
+          "runs"
+        ],
+        "title": "Alignment",
+        "description": "Criteria versions side by side on the same runs. Advisory (PL14.R6)."
+      },
+      "AlignmentRequest": {
+        "properties": {
+          "evaluation_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Evaluation Id"
+          },
+          "criteria_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 4,
+            "minItems": 1,
+            "title": "Criteria Versions"
+          },
+          "runs": {
+            "anyOf": [
+              {
+                "items": {
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "type": "array",
+                  "maxItems": 3,
+                  "minItems": 3
+                },
+                "type": "array",
+                "maxItems": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runs",
+            "description": "[case_id, version, run_id] of good or bad labelled runs; omitted: the evaluation's labelled examples"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "evaluation_id",
+          "criteria_versions"
+        ],
+        "title": "AlignmentRequest",
+        "description": "POST /judge/alignments (PL14.R4)."
+      },
+      "AlignmentResult": {
+        "properties": {
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "done",
+              "pending",
+              "missing"
+            ],
+            "title": "Status"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "passed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Passed"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "criteria_version",
+          "status"
+        ],
+        "title": "AlignmentResult"
+      },
+      "AlignmentRun": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "borderline",
+                  "bad"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "BORDERLINE",
+              "FAIL"
+            ],
+            "title": "Verdict"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/AlignmentResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "version",
+          "run_id",
+          "expected_label",
+          "verdict",
+          "results"
+        ],
+        "title": "AlignmentRun"
+      },
+      "AlignmentSummary": {
+        "properties": {
+          "alignment_id": {
+            "type": "string",
+            "title": "Alignment Id"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "criteria_versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Criteria Versions"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "alignment_id",
+          "evaluation_id",
+          "provider",
+          "model",
+          "criteria_versions",
+          "runs",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AlignmentSummary"
+      },
+      "AlignmentVersion": {
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "title": "Compared",
+            "description": "good and bad labelled runs; borderline is not compared"
+          },
+          "agreements": {
+            "type": "integer",
+            "title": "Agreements"
+          },
+          "agreement_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Rate"
+          },
+          "precision_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision Fail",
+            "description": "of the runs the judge failed, the share labelled bad"
+          },
+          "recall_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Fail",
+            "description": "of the runs labelled bad, the share the judge failed"
+          },
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done"
+          },
+          "pending": {
+            "type": "integer",
+            "title": "Pending"
+          },
+          "missing": {
+            "type": "integer",
+            "title": "Missing",
+            "description": "its judge job ended without a result"
+          },
+          "wrong": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedRun"
+            },
+            "type": "array",
+            "title": "Wrong"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compared",
+          "agreements",
+          "agreement_rate",
+          "precision_fail",
+          "recall_fail",
+          "criteria_version",
+          "name",
+          "done",
+          "pending",
+          "missing",
+          "wrong"
+        ],
+        "title": "AlignmentVersion"
+      },
       "ApiKey": {
         "properties": {
           "key_id": {
@@ -4827,6 +7329,104 @@
         ],
         "title": "BisectEntry"
       },
+      "Calibration": {
+        "properties": {
+          "compared": {
+            "type": "integer",
+            "title": "Compared",
+            "description": "good and bad labelled runs; borderline is not compared"
+          },
+          "agreements": {
+            "type": "integer",
+            "title": "Agreements"
+          },
+          "agreement_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agreement Rate"
+          },
+          "precision_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision Fail",
+            "description": "of the runs the judge failed, the share labelled bad"
+          },
+          "recall_fail": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall Fail",
+            "description": "of the runs labelled bad, the share the judge failed"
+          },
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "when the evaluation was stored"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version"
+          },
+          "labelled_runs": {
+            "type": "integer",
+            "title": "Labelled Runs"
+          },
+          "disagreements": {
+            "items": {
+              "$ref": "#/components/schemas/JudgedRun"
+            },
+            "type": "array",
+            "title": "Disagreements"
+          }
+        },
+        "type": "object",
+        "required": [
+          "compared",
+          "agreements",
+          "agreement_rate",
+          "precision_fail",
+          "recall_fail",
+          "evaluation_id",
+          "at",
+          "provider",
+          "model",
+          "criteria_version",
+          "labelled_runs",
+          "disagreements"
+        ],
+        "title": "Calibration",
+        "description": "GET /judge/calibration: one judged evaluation, judge model and criteria version."
+      },
       "CheckResult": {
         "properties": {
           "check_id": {
@@ -4953,6 +7553,123 @@
           "failure_rate"
         ],
         "title": "CheckStat"
+      },
+      "Cluster": {
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "title": "Check Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>"
+          },
+          "dimension": {
+            "type": "string",
+            "title": "Dimension"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Statuses"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "cases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cases"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New",
+            "description": "absent from the base version; null without base"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterMember"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "reason",
+          "dimension",
+          "severity",
+          "size",
+          "statuses",
+          "versions",
+          "cases",
+          "new",
+          "members"
+        ],
+        "title": "Cluster",
+        "description": "PL28: failing and partial results with the same check id and normalised reason."
+      },
+      "ClusterMember": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "null for a group check (C9)"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "the check's reason as stored, before normalising"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "version",
+          "run_id",
+          "reason"
+        ],
+        "title": "ClusterMember"
       },
       "ComparedVersions": {
         "properties": {
@@ -5085,6 +7802,111 @@
           "reason"
         ],
         "title": "ConfirmItem"
+      },
+      "Criteria": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version",
+            "description": "\"1\" is the built-in J1 rubric; candidates are c + hash"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "by_request_type": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "By Request Type"
+          },
+          "builtin": {
+            "type": "boolean",
+            "title": "Builtin"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "name",
+          "steps",
+          "by_request_type",
+          "builtin"
+        ],
+        "title": "Criteria"
+      },
+      "CriteriaRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "steps": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 1,
+            "title": "Steps",
+            "description": "the judge's steps"
+          },
+          "by_request_type": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": "object",
+            "title": "By Request Type",
+            "description": "a rubric per request type that replaces steps for runs of that type (PL14.R3)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "steps"
+        ],
+        "title": "CriteriaRequest",
+        "description": "POST /judge/criteria: a candidate rubric. Saved as a new version, never edited."
       },
       "Dataset": {
         "properties": {
@@ -6443,13 +9265,20 @@
               "queued",
               "running",
               "done",
-              "failed"
+              "failed",
+              "dead",
+              "discarded"
             ],
             "title": "Status"
           },
           "attempts": {
             "type": "integer",
             "title": "Attempts"
+          },
+          "max_attempts": {
+            "type": "integer",
+            "title": "Max Attempts",
+            "default": 6
           },
           "result": {
             "anyOf": [
@@ -6473,6 +9302,18 @@
               }
             ],
             "title": "Last Error"
+          },
+          "next_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Attempt At"
           },
           "created_by": {
             "type": "string",
@@ -6506,6 +9347,21 @@
               }
             ],
             "title": "Finished At"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/JobAttemptError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors",
+            "description": "every error, oldest first; only on GET /jobs/{id} and the actions"
           }
         },
         "type": "object",
@@ -6518,7 +9374,138 @@
           "created_at"
         ],
         "title": "Job",
-        "description": "A queued piece of work (PL5). result and last_error name no input text."
+        "description": "A queued piece of work (PL5). result and last_error name no input text. `dead` is a\ndead letter: its attempts ran out, or its error cannot be helped by trying again."
+      },
+      "JobAttemptError": {
+        "properties": {
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "error": {
+            "type": "string",
+            "title": "Error"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "attempt",
+          "error",
+          "at"
+        ],
+        "title": "JobAttemptError",
+        "description": "One error of one attempt (PL5.R4): the handler's safe text or a type name."
+      },
+      "JudgeQueued": {
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "title": "Queued",
+            "description": "jobs queued now, including ones queued again"
+          },
+          "existing": {
+            "type": "integer",
+            "title": "Existing",
+            "description": "runs whose job is already queued, running or done"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "jobs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Jobs"
+          }
+        },
+        "type": "object",
+        "required": [
+          "queued",
+          "existing",
+          "provider",
+          "model",
+          "jobs"
+        ],
+        "title": "JudgeQueued",
+        "description": "POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."
+      },
+      "JudgedRun": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "borderline",
+                  "bad"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "BORDERLINE",
+              "FAIL"
+            ],
+            "title": "Verdict",
+            "description": "the rules' verdict; the judge never changes it"
+          },
+          "score": {
+            "type": "number",
+            "title": "Score"
+          },
+          "passed": {
+            "type": "boolean",
+            "title": "Passed"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "version",
+          "run_id",
+          "expected_label",
+          "verdict",
+          "score",
+          "passed",
+          "reason"
+        ],
+        "title": "JudgedRun",
+        "description": "A labelled run with the judge's result, beside the rules' verdict (PL14)."
       },
       "LabelMismatch": {
         "properties": {
@@ -6793,7 +9780,280 @@
           "api_key"
         ],
         "title": "ModelSecret",
-        "description": "The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."
+        "description": "The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).\nOnly Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."
+      },
+      "OnlineDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "a UTC date"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "borderline": {
+            "type": "integer",
+            "title": "Borderline"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "not_gradable": {
+            "type": "integer",
+            "title": "Not Gradable"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "scored",
+          "passed",
+          "borderline",
+          "failed",
+          "not_gradable",
+          "pass_rate"
+        ],
+        "title": "OnlineDay"
+      },
+      "OnlineReceived": {
+        "properties": {
+          "seen": {
+            "type": "integer",
+            "title": "Seen"
+          },
+          "untagged": {
+            "type": "integer",
+            "title": "Untagged"
+          },
+          "not_sampled": {
+            "type": "integer",
+            "title": "Not Sampled"
+          },
+          "already": {
+            "type": "integer",
+            "title": "Already",
+            "description": "scored before"
+          },
+          "over_cap": {
+            "type": "integer",
+            "title": "Over Cap",
+            "description": "left out: the day's cap was reached"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "not_gradable": {
+            "type": "integer",
+            "title": "Not Gradable",
+            "description": "kept with a fixed reason, such as no request_type tag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seen",
+          "untagged",
+          "not_sampled",
+          "already",
+          "over_cap",
+          "scored",
+          "not_gradable"
+        ],
+        "title": "OnlineReceived",
+        "description": "What POST /online/traces did with each trace of the export."
+      },
+      "OnlineSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor",
+            "description": "where the Langfuse poll got to"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate",
+            "description": "the share of tagged traces scored (D11)"
+          },
+          "daily_cap": {
+            "type": "integer",
+            "title": "Daily Cap",
+            "description": "the most traces scored a UTC day (D11)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "tag",
+          "cursor",
+          "updated_by",
+          "updated_at",
+          "rate",
+          "daily_cap"
+        ],
+        "title": "OnlineSettings"
+      },
+      "OnlineSettingsRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag",
+            "description": "a trace must carry this tag to be sampled; required when enabled (D7)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "OnlineSettingsRequest",
+        "description": "PUT /online/settings (PL22, D7)."
+      },
+      "OnlineSummary": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "online",
+            "title": "Kind"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "shown with the scores: the inventory is what the assistant saw"
+          },
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/OnlineDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "worst_checks": {
+            "items": {
+              "$ref": "#/components/schemas/OnlineWorstCheck"
+            },
+            "type": "array",
+            "title": "Worst Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "note",
+          "window_days",
+          "days",
+          "worst_checks"
+        ],
+        "title": "OnlineSummary"
+      },
+      "OnlineWorstCheck": {
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "title": "Check Id"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "partial": {
+            "type": "integer",
+            "title": "Partial"
+          },
+          "applicable": {
+            "type": "integer",
+            "title": "Applicable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "failed",
+          "partial",
+          "applicable"
+        ],
+        "title": "OnlineWorstCheck"
       },
       "RedactionPattern": {
         "properties": {
@@ -7303,6 +10563,30 @@
             "type": "array",
             "title": "Checks"
           },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms",
+            "description": "PL15: the run's latency; as cost_usd"
+          },
           "judge": {
             "anyOf": [
               {
@@ -7315,6 +10599,23 @@
             ],
             "title": "Judge",
             "description": "advisory; never feeds a verdict"
+          },
+          "judge_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "done",
+                  "pending",
+                  "missing"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Status",
+            "description": "PL5.R6: done (a result is stored), pending (its job is queued or running), missing (its job ended without a result; never a pass or a fail), or null (the judge was not asked for)"
           },
           "manifest": {
             "additionalProperties": true,
@@ -7420,6 +10721,30 @@
             "type": "array",
             "title": "Tags",
             "description": "the case's tags (M3.5)"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms",
+            "description": "PL15: the run's latency; as cost_usd"
           }
         },
         "type": "object",
@@ -7655,6 +10980,22 @@
               }
             ],
             "title": "Evaluations Per Hour"
+          },
+          "judge_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Usd Per Day"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "default": "UTC"
           }
         },
         "type": "object",
@@ -7679,6 +11020,28 @@
             ],
             "title": "Evaluations Per Hour",
             "description": "null removes the limit"
+          },
+          "judge_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Usd Per Day",
+            "description": "judge spend a day in USD (PL15.R3); null: none"
+          },
+          "time_zone": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "description": "IANA name; the judge limit's day starts at its midnight",
+            "default": "UTC"
           }
         },
         "additionalProperties": false,
@@ -7750,6 +11113,28 @@
               }
             ],
             "title": "Evaluations Per Hour"
+          },
+          "judge_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Usd Per Day"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "default": "UTC"
+          },
+          "judge_spent_today_usd": {
+            "type": "number",
+            "title": "Judge Spent Today Usd",
+            "description": "since the tenant's local midnight",
+            "default": 0.0
           }
         },
         "type": "object",

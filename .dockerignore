@@ -2,6 +2,7 @@
 # above all env files, keys, reports and the private PDF.
 **
 !requirements-service.txt
+!requirements-judge.txt
 !evalsuite/
 !evalservice/
 !web/

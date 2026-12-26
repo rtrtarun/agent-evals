@@ -35,7 +35,11 @@ TOOL_CALL = _object({"name"}, {
 RUN = _object({"run_id", "version", "response_text"}, {
     "run_id": {"type": "string"}, "version": {"type": "string"},
     "response_text": {"type": "string"}, "tool_calls": {"type": "array", "items": TOOL_CALL},
-    "expected_label": {"enum": list(LABELS)}})
+    "expected_label": {"enum": list(LABELS)}, **{
+        "cost_usd": {"type": "number", "minimum": 0,
+                     "description": "The assistant's cost for the run. Shown, never graded."},
+        "latency_ms": {"type": "number", "minimum": 0,
+                       "description": "The run's latency. Shown, never graded."}}})
 
 EXPECTED_TOOL_CALLS = _object({"calls"}, {
     "match": {"enum": list(MATCH_MODES)}, "severity": {"enum": list(SEVERITIES)},
@@ -68,7 +72,9 @@ CHECK_RESULT = _object({"check_id", "dimension", "severity", "status", "score", 
 RUN_RESULT = _object({"run_id", "version", "verdict", "checks"}, {
     "run_id": {"type": "string"}, "version": {"type": "string"}, "verdict": VERDICT,
     "expected_label": {"enum": list(LABELS)},
-    "checks": {"type": "array", "items": CHECK_RESULT}})
+    "checks": {"type": "array", "items": CHECK_RESULT},
+    "cost_usd": {"type": "number", "description": "Only when recorded; verdict-free (PL15)"},
+    "latency_ms": {"type": "number", "description": "Only when recorded; verdict-free (PL15)"}})
 
 GROUP = _object({"case_id", "version", "trials", "verdict", "runs", "group_checks"}, {
     "case_id": {"type": "string"}, "version": {"type": "string"}, "trials": {"type": "boolean"},

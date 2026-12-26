@@ -1,0 +1,11 @@
+# M4.2 (PL6.R3): load the dashboards in deploy/grafana/dashboards, read-only. Change them in
+# the repository, not in Grafana.
+apiVersion: 1
+providers:
+  - name: agent-evals
+    folder: Agent evals
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards

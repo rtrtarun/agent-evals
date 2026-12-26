@@ -137,7 +137,7 @@ The M2 suites now cover the new routes too. PL1.T1: another tenant's job is a 40
 ## Differences from the plan, and limits
 
 - **The command is `python -m evalservice import-traces`,** not `evalsuite`, because import needs the database and the model. Files are imported by the command only. On the VM, the `tools` container has no route out, so Langfuse imports there go through the API and the worker.
-- **Sampling rules (PL21.R7, a should) are partly done.** Low feedback and score ranges work through the score filter. A random share, new tool names and failing online scores (PL22, M4) are not built.
+- **Sampling rules (PL21.R7, a should) are partly done.** Low feedback and score ranges work through the score filter. A random share and new tool names are not built. Failing online scores (PL22) work through the same score filter since M4.8: `--score-name online.verdict --score-max 0` ([08-online.md](../m4/08-online.md)).
 - **DNS rebinding is not fully closed.** The host is checked when the import starts, and `httpx` resolves it again when it connects, so a host that changes its answer in between could slip through. A pinned-address transport is left for M4.
 - **The fetch runs inside the job's transaction,** which holds a database connection for the whole import. That is fine at one attempt per job. M4's leases will move the fetch out of the transaction.
 - **A trace is mapped as one run.** `trials` is not set. Several traces of the same request are separate drafts; if they are trials, a reviewer combines them by hand in the pull request. M3.3 does not merge drafts.

@@ -61,3 +61,23 @@ export function Label({ value, mismatch }: { value: string | null | undefined; m
     </span>
   );
 }
+
+// S12: a job's status as an icon plus a word. `dead` is a dead letter (PL5.R4).
+const JOB_STATUS = {
+  queued: ["…", "queued", "muted"],
+  running: ["▶", "running", ""],
+  done: ["✓", "done", "verdict-pass"],
+  failed: ["◐", "failed", "warning"],
+  dead: ["✗", "dead", "verdict-fail"],
+  discarded: ["–", "discarded", "muted"],
+} as const;
+
+export function JobStatus({ value }: { value: keyof typeof JOB_STATUS }) {
+  const [icon, word, style] = JOB_STATUS[value];
+  return (
+    <span className={`badge ${style}`}>
+      <span aria-hidden="true">{icon} </span>
+      {word}
+    </span>
+  );
+}

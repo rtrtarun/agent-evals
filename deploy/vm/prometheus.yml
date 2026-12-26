@@ -1,0 +1,13 @@
+# M4.2 (PL6): Prometheus scrapes the service's /metrics with the scraper token. The token
+# comes from a Compose secret (EVALS_METRICS_TOKEN in vm.env), never from this file.
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+scrape_configs:
+  - job_name: agent-evals
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /run/secrets/metrics_token
+    static_configs:
+      - targets: ["service:8001"]

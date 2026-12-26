@@ -7,8 +7,10 @@ import hashlib
 import json
 from pathlib import Path
 
+from . import criteria
+
 CHECK_ID, NAME = "J1", "Answer quality (model judge)"
-CRITERIA_VERSION = "1"  # bump when the judge criteria change, so old cache entries miss
+CRITERIA_VERSION = criteria.DEFAULT  # the CLI judge's criteria; candidates: criteria.py
 THRESHOLD = 0.5
 
 
@@ -25,6 +27,21 @@ def judge_input(case, run):
              + (f": {c.error}" if c.error else "") for c in run.tool_calls]
     return {"request": case.request, "inventory": inventory,
             "response": run.response_text, "tool_calls": calls}
+
+
+def items(cases):
+    """The judge input of every run, keyed by case, version and run (PL5.R6: the service
+    stores them with an evaluation, so a judge job needs only ids)."""
+    return [{"case_id": c.case_id, "version": r.version, "run_id": r.run_id,
+             "item": judge_input(c, r)} for c in cases for r in c.runs]
+
+
+def entry(judge, score, reason):
+    """The J1 result stored beside a run's checks."""
+    score = round(float(score), 3)
+    return {"check_id": CHECK_ID, "name": NAME, "grader_type": "model",
+            "provider": judge.provider, "model": judge.model,
+            "score": score, "reason": reason, "passed": score >= THRESHOLD}
 
 
 class Cache:
@@ -59,14 +76,16 @@ class FakeJudge:
         self.scores = scores or {}
         self.calls = 0
 
-    def score(self, item):
+    def score(self, item, steps=None):
         self.calls += 1
         value = self.scores.get(item["response"], 1.0)
         return value, f"Fake score {value}."
 
 
-def apply(cases, groups, judge, cache):
-    """Add a `judge` entry to every evaluated run. Saves the cache even if a call fails."""
+def apply(cases, groups, judge, cache, on_event=None):
+    """Add a `judge` entry to every evaluated run. Saves the cache even if a call fails.
+    on_event, if given, is called with ("judge", "start" or "end", ids) around each model
+    call (a cache hit makes none)."""
     runs = {(c.case_id, r.version, r.run_id): (c, r) for c in cases for r in c.runs}
     try:
         for group in groups:
@@ -74,14 +93,17 @@ def apply(cases, groups, judge, cache):
                 item = judge_input(*runs[group["case_id"], result["version"], result["run_id"]])
                 key = cache.key(judge, item)
                 if key not in cache.data:
-                    score, reason = judge.score(item)
+                    info = {"case.id": group["case_id"], "version": result["version"],
+                            "judge.model": judge.model}
+                    if on_event:
+                        on_event("judge", "start", info)
+                    try:
+                        score, reason = judge.score(item)
+                    finally:
+                        if on_event:
+                            on_event("judge", "end", info)
                     cache.data[key] = {"score": round(float(score), 3), "reason": reason}
                 hit = cache.data[key]
-                result["judge"] = {
-                    "check_id": CHECK_ID, "name": NAME, "grader_type": "model",
-                    "provider": judge.provider, "model": judge.model,
-                    "score": hit["score"], "reason": hit["reason"],
-                    "passed": hit["score"] >= THRESHOLD,
-                }
+                result["judge"] = entry(judge, hit["score"], hit["reason"])
     finally:
         cache.save()

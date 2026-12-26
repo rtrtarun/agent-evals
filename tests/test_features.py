@@ -35,8 +35,8 @@ class FeaturesMatchTheSpec(unittest.TestCase):
         self.assertEqual([f["id"] for f in self.features], [f"PL{n}" for n in range(1, 31)])
 
     def test_statuses_are_known_and_later_milestones_are_not_built(self):
-        started = ("M1", "M2", "M3")  # the milestones built or being built
-        early = {"PL5": "D18: M3.0 builds the job table and a one-attempt worker"}
+        started = ("M1", "M2", "M3", "M4")  # the milestones built or being built
+        early = {}   # a feature built before its milestone: {id: why}
         for feature in self.features:
             self.assertIn(feature["status"], STATUSES, feature["id"])
             if feature["id"] in early:

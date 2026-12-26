@@ -27,7 +27,7 @@ no request or response; the mapper marks both to confirm.
 """
 import re
 
-from ..record import Message, SourceError, ToolSpan, TraceRecord
+from ..record import Message, SourceError, ToolSpan, TraceRecord, number
 from . import maybe_json
 
 GENAI_VERSION = "semantic-conventions-genai v0.1.0"
@@ -154,11 +154,48 @@ def parse(document):
     return [_record(trace_id, spans) for trace_id, spans in traces.items()]
 
 
+def _time(span, key):
+    try:
+        found = int(span.get(key) or 0)
+    except (TypeError, ValueError):
+        return None
+    return found or None
+
+
+def _latency(spans):
+    """Milliseconds from the trace's first span start to its last span end, or None."""
+    starts = [t for t in (_time(s, "startTimeUnixNano") for s, _ in spans) if t]
+    ends = [t for t in (_time(s, "endTimeUnixNano") for s, _ in spans) if t]
+    if not starts or not ends or max(ends) < min(starts):
+        return None
+    return (max(ends) - min(starts)) / 1e6
+
+
+def _usage(attrs):
+    """(model, input_tokens, output_tokens) of a model call span, or None. OpenTelemetry
+    GenAI attributes first, then OpenInference's."""
+    tokens_in = attrs.get("gen_ai.usage.input_tokens", attrs.get("llm.token_count.prompt"))
+    tokens_out = attrs.get("gen_ai.usage.output_tokens", attrs.get("llm.token_count.completion"))
+    if tokens_in is None and tokens_out is None:
+        return None
+    model = (attrs.get("gen_ai.response.model") or attrs.get("gen_ai.request.model")
+             or attrs.get("llm.model_name"))
+    return (model if isinstance(model, str) else "", _count(tokens_in), _count(tokens_out))
+
+
+def _count(value):
+    found = number(value)
+    return None if found is None else int(found)
+
+
 def _record(trace_id, spans):
-    messages, tools, tags, agent, service = [], [], [], [], []
+    messages, tools, tags, agent, service, usage = [], [], [], [], [], []
     ordered = sorted(enumerate(spans), key=lambda item: (_start(item[1][0]), item[0]))
     for _, (span, resource) in ordered:
         attrs = attributes(span.get("attributes"))
+        call = _usage(attrs)
+        if call is not None:
+            usage.append(call)
         tool = _tool(span, attrs)
         if tool is not None:
             tools.append(tool)
@@ -172,4 +209,5 @@ def _record(trace_id, spans):
                 found.append(version)
     versions = agent + service   # the agent's own version before the service's
     return TraceRecord(trace_id, tuple(messages), tuple(tools), tuple(tags),
-                       versions[0] if versions else None)
+                       versions[0] if versions else None, latency_ms=_latency(spans),
+                       usage=tuple(usage))

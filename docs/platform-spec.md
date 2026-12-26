@@ -1083,13 +1083,17 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `POST /github/webhook` (signed with the GitHub App's webhook secret) | PL21.R5 | M3 | GitHub |
 | `POST /drafts/generate` | PL17 | M3 | maintainer |
 | `GET /versions/{name}/prompt?evaluation=` | PL16 | M3 | viewer |
-| `GET /jobs`, `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author; act maintainer |
-| `GET/POST/DELETE /alert-rules`, `POST /alert-rules/{id}/mute` | PL18 | M4 | maintainer |
-| `GET /judge/calibration?model=` | PL14 | M4 | viewer |
-| `POST /judge/alignments`, `GET /judge/alignments/{id}` | PL14.R4 | M4 | maintainer |
+| `GET /jobs?kind=&status=`, `GET /jobs/{id}` (with every error), `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author (one job: viewer); act maintainer |
+| `POST /evaluations/{id}/judge` (one advisory judge job per run) | PL5.R6 | M4 | maintainer |
+| `GET /alert-rules`, `GET /alerts`, `GET /alert-mutes` | PL18 | M4 | viewer |
+| `POST/DELETE /alert-rules`, `POST /alert-rules/{id}/mute` | PL18 | M4 | maintainer (`alerts.manage`) |
+| `GET /judge/calibration?model=`, `GET /judge/criteria` | PL14 | M4 | viewer (`GET /judge/criteria`: maintainer) |
+| `POST /judge/criteria`, `POST /judge/alignments`, `GET /judge/alignments?evaluation_id=`, `GET /judge/alignments/{id}` | PL14.R4, R5 | M4 | maintainer (`judge.align`) |
 | `GET /evaluations/{id}/clusters` | PL28 | M4 | viewer |
 | `GET /metrics` (Prometheus, no `/api/v1`) | PL6 | M4 | scraper token |
 | `GET /online/summary` | PL22 | M4 | viewer |
+| `GET/PUT /online/settings` | PL22, D7 | M4 | admin (`online.manage`) |
+| `POST /online/traces` (OTLP JSON, scored in the request) | PL22.R1 | M4 | author (`online.submit`) |
 | `GET /packs`, `POST /packs/{name}/install`, `POST /packs/{name}/disable` | PL10 | M6 | maintainer |
 | `POST /packs/{name}/approve` | PL10.R6 | M6 | admin (own tenant); owner (listing) |
 

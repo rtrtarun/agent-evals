@@ -23,8 +23,9 @@ from starlette.exceptions import HTTPException
 from evalsuite import api
 from evalsuite.models import InputError
 
-from . import (accounts, audit, config, db, drafts, imports, ingest, redaction, reviews, schemas,
-               store, synth, tenants, vault)
+from . import (accounts, alerts, alignment, audit, config, db, drafts, imports, ingest, jobs,
+               judging, metrics, online, redaction, reviews, schemas, store, synth, tenants,
+               tracing, vault)
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -114,20 +115,27 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
             tenants.check_limits(c, ctx, default=settings.default_evaluations_per_hour)
         except tenants.LimitReached as error:
             raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
+        with tracing.span("evaluation", {"tenant": ctx.tenant_id}) as current:
+            eid, outcome = _evaluate(body, c, ctx)
+            if current is not None:
+                current.set_attributes(tracing.clean({"evaluation.id": eid}))
+        return JSONResponse({"evaluation_id": eid, "outcome": outcome},
+                            201 if outcome == "stored" else 200)
+
+    def _evaluate(body, c, ctx):
         try:
             loaded = ingest.from_cases(body.cases, version=body.version,
-                                       versions=body.model_dump()["versions"])
+                                       versions=body.model_dump()["versions"],
+                                       on_event=tracing.hook())
         except (InputError, ValueError, KeyError, TypeError) as error:
             raise HTTPException(400, f"cases: {type(error).__name__}: {error}") from error
         def audited(conn, eid, outcome):
             audit.record(conn, ctx, "evaluation.start", f"evaluation:{eid}",
                          {**body.model_dump(), "outcome": outcome})
         try:
-            eid, outcome = ingest.store(c, loaded, body.dataset_id, ctx=ctx, on_stored=audited)
+            return ingest.store(c, loaded, body.dataset_id, ctx=ctx, on_stored=audited)
         except ingest.IngestError as error:
             raise HTTPException(409, str(error)) from error
-        return JSONResponse({"evaluation_id": eid, "outcome": outcome},
-                            201 if outcome == "stored" else 200)
 
     @app.get("/api/v1/evaluations/{eid}", response_model=schemas.Evaluation, **action("read"))
     def get_evaluation(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
@@ -158,6 +166,19 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
                 ctx=Depends(auth.require("read"))):
         found = store.run(c, ctx, eid, case_id, version, run_id)
         return found if found is not None else _missing(f"run {case_id}/{version}/{run_id}")
+
+    @app.get("/api/v1/evaluations/{eid}/clusters", response_model=list[schemas.Cluster],
+             **action("read"))
+    def get_clusters(eid: str, base: Optional[str] = None,
+                     version: Optional[list[str]] = Query(None, description="only these "
+                                                          "versions; base is always kept"),
+                     c=Depends(conn), ctx=Depends(auth.require("read"))):
+        """Failure clusters (PL28), largest first, computed from the stored report."""
+        report = evaluation_or_404(c, ctx, eid)["report"]
+        try:
+            return api.clusters(report, base, version)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.get("/api/v1/evaluations/{eid}/checks", response_model=list[schemas.CheckStat],
              **action("read"))
@@ -288,7 +309,8 @@ def refused(request, status):
 # Route modules of later stages: register(app, auth, conn).
 _ROUTERS = [accounts.register, audit.register, tenants.register, vault.register,
             reviews.register, redaction.register, imports.register, drafts.register,
-            synth.register]
+            synth.register, jobs.register, judging.register, alignment.register,
+            alerts.register, online.register, metrics.register]
 
 
 class BodyLimit:

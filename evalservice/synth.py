@@ -300,8 +300,8 @@ def _read(conn, ctx, settings, name):
     try:
         return vault.read(conn, ctx, settings, name)
     except (vault.SecretsOff, vault.SecretUnreadable) as error:
-        raise jobs.JobError(f"the {name} integration cannot be read ({type(error).__name__})") \
-            from error
+        raise jobs.JobError(f"the {name} integration cannot be read ({type(error).__name__})",
+                            retry=False) from error
 
 
 def generate(conn, ctx, settings, brief, http, model=None, load_model=ner.load):
@@ -309,7 +309,8 @@ def generate(conn, ctx, settings, brief, http, model=None, load_model=ner.load):
     "prompt_sha256", "input_tokens", "output_tokens"}."""
     config = _read(conn, ctx, settings, "model")
     if config is None:
-        raise jobs.JobError("no model integration is set for this tenant (Settings)")
+        raise jobs.JobError("no model integration is set for this tenant (Settings)",
+                            retry=False)
     github = _read(conn, ctx, settings, "github")
     raw = []
     if github is not None:

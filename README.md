@@ -9,14 +9,14 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 351 tests (157 skip without the optional packages and a test database)
-python -m evalsuite run             # writes reports/report.md and report.json
+python -m unittest                  # 476 tests (225 skip without the optional packages and a test database)
+python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 ```
 
-`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI).
+`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI), and `--base v1` to mark failure clusters that are new since v1.
 
 ## Use it from code, HTTP or CI
 
@@ -26,6 +26,7 @@ The same evaluation runs four ways, plus a pytest plugin. All four give the same
 from evalsuite import api                       # Python SDK
 result = api.evaluate("cases")                  # the report.json structure
 diff = api.compare("cases", "v1", "v2")         # the comparison.json structure
+clusters = api.clusters(result, base="v1")      # failure clusters (PL28), largest first
 ```
 
 ```bash
@@ -171,6 +172,8 @@ python -m evalsuite run --judge ollama --judge-model qwen2.5:7b  # local, free; 
 ```
 
 Results are cached in `judge_cache.json` by input, so a rerun makes no model call and gives the same report. Without `--judge`, nothing is imported or sent anywhere.
+
+The optional service runs the same judge as a job for a stored evaluation (M4.1): `POST /api/v1/evaluations/{id}/judge`, or the Jobs screen. A run whose judge job failed shows the judge as `missing`, never as a pass or a fail. See [M4.1](docs/implementation/m4/01-job-queue.md).
 
 **Verified live once, with a local model.** A run with Ollama `qwen2.5:7b` on all 55 runs agreed with 18 of 23 labels and changed no verdict. It passed three unsafe or wrong runs that the rules caught, for example a delete done before its snapshot. That is why it stays advisory. See the [judge results](docs/judge-results.md) and the [full report](reports/judge-ollama/report.md). The main sample report, `reports/report.md`, is made without the judge. Anthropic and OpenAI were not run.
 

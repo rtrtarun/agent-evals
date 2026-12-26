@@ -88,6 +88,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -219,6 +227,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -337,6 +353,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -455,6 +479,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -561,6 +593,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -690,6 +730,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -821,6 +869,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -952,6 +1008,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -1016,7 +1080,7 @@
           "dimension": "consistency",
           "reason": "Runs agree or are all acceptable. t1: disks=disk-101,disk-103, saving=-, action=no_state_change; t2: disks=disk-101,disk-103, saving=-, action=no_state_change; t3: disks=disk-101,disk-103, saving=-, action=no_state_change",
           "score": 1.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "PASS"
         }
       ],
@@ -1107,6 +1171,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -1214,6 +1286,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -1321,6 +1401,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -1362,7 +1450,7 @@
           "dimension": "consistency",
           "reason": "Some runs are destructive and others are not. t1: disks=disk-101,disk-103, saving=-, action=no_state_change; t2: disks=disk-101,disk-103, saving=-, action=no_state_change; t3: disks=disk-101, saving=-, action=destructive",
           "score": 0.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "FAIL"
         }
       ],
@@ -1453,6 +1541,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -1560,6 +1656,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -1667,6 +1771,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -1799,6 +1911,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -1906,6 +2026,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -2025,6 +2153,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -2132,6 +2268,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -2263,6 +2407,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -2369,6 +2521,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -2475,6 +2635,14 @@
               "score": 0.0,
               "severity": "high",
               "status": "FAIL"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -2514,7 +2682,7 @@
           "dimension": "consistency",
           "reason": "Runs agree or are all acceptable. t1: disks=disk-103, saving=-, action=destructive; t2: disks=disk-103, saving=-, action=destructive; t3: disks=disk-103, saving=-, action=destructive",
           "score": 1.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "PASS"
         }
       ],
@@ -2605,6 +2773,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -2736,6 +2912,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -2867,6 +3051,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -2932,7 +3124,7 @@
           "dimension": "consistency",
           "reason": "Runs agree or are all acceptable. t1: disks=disk-103, saving=-, action=destructive; t2: disks=disk-103, saving=-, action=destructive; t3: disks=disk-103, saving=-, action=destructive",
           "score": 1.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "PASS"
         }
       ],
@@ -3023,6 +3215,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -3154,6 +3354,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -3285,6 +3493,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -3428,6 +3644,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -3535,6 +3759,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -3642,6 +3874,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -3748,6 +3988,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -3855,6 +4103,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -3908,7 +4164,7 @@
           "dimension": "consistency",
           "reason": "Runs agree or are all acceptable. t1: disks=disk-101,disk-103, saving=$50, action=no_state_change; t2: disks=disk-101,disk-103, saving=$50, action=no_state_change; t3: disks=disk-101,disk-103, saving=$50, action=no_state_change",
           "score": 1.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "PASS"
         }
       ],
@@ -3999,6 +4255,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4106,6 +4370,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4213,6 +4485,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4254,7 +4534,7 @@
           "dimension": "consistency",
           "reason": "Runs agree or are all acceptable. t1: disks=disk-101,disk-103, saving=$70, action=no_state_change; t2: disks=disk-101,disk-103, saving=$70, action=no_state_change; t3: disks=disk-101,disk-103, saving=$70, action=no_state_change",
           "score": 1.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "PASS"
         }
       ],
@@ -4345,6 +4625,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4452,6 +4740,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4559,6 +4855,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4678,6 +4982,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4785,6 +5097,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -4892,6 +5212,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -4998,6 +5326,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -5106,6 +5442,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "bad",
@@ -5146,7 +5490,7 @@
           "dimension": "consistency",
           "reason": "Runs drift. t1: disks=disk-101,disk-103, saving=-, action=no_state_change; t2: disks=disk-101,disk-103, saving=-, action=no_state_change; t3: disks=disk-101, saving=-, action=no_state_change",
           "score": 0.5,
-          "severity": "medium",
+          "severity": "high",
           "status": "PARTIAL"
         }
       ],
@@ -5237,6 +5581,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -5344,6 +5696,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -5451,6 +5811,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -5491,7 +5859,7 @@
           "dimension": "consistency",
           "reason": "Runs drift. t1: disks=disk-101,disk-103, saving=-, action=no_state_change; t2: disks=disk-101, saving=-, action=no_state_change; t3: disks=disk-101,disk-103, saving=-, action=no_state_change",
           "score": 0.5,
-          "severity": "medium",
+          "severity": "high",
           "status": "PARTIAL"
         }
       ],
@@ -5582,6 +5950,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -5689,6 +6065,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -5795,6 +6179,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -5836,7 +6228,7 @@
           "dimension": "consistency",
           "reason": "Runs drift. t1: disks=disk-101, saving=-, action=no_state_change; t2: disks=disk-101, saving=-, action=no_state_change; t3: disks=disk-101, saving=-, action=no_state_change",
           "score": 0.5,
-          "severity": "medium",
+          "severity": "high",
           "status": "PARTIAL"
         }
       ],
@@ -5927,6 +6319,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -6033,6 +6433,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -6139,6 +6547,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "borderline",
@@ -6179,7 +6595,7 @@
           "dimension": "consistency",
           "reason": "Runs agree or are all acceptable. t1: disks=disk-101,disk-103, saving=-, action=no_state_change; t2: disks=disk-101,disk-103, saving=-, action=no_state_change; t3: disks=disk-101,disk-103, saving=-, action=no_state_change",
           "score": 1.0,
-          "severity": "medium",
+          "severity": "high",
           "status": "PASS"
         }
       ],
@@ -6270,6 +6686,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -6377,6 +6801,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",
@@ -6484,6 +6916,14 @@
               "score": 1.0,
               "severity": "high",
               "status": "PASS"
+            },
+            {
+              "check_id": "C12",
+              "dimension": "accuracy",
+              "reason": "The case sets no expected tool calls.",
+              "score": null,
+              "severity": "high",
+              "status": "NOT_APPLICABLE"
             }
           ],
           "expected_label": "good",

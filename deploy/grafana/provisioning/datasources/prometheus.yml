@@ -1,0 +1,11 @@
+# M4.2 (PL6.R3): the one data source the dashboards use. Its uid is fixed, so every panel
+# names it, and deploy/grafana/check.py checks that none is missing (PL6.T2).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

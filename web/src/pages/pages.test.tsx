@@ -32,6 +32,23 @@ const RUN = {
   tags: [],
 };
 
+const CLUSTER = {
+  check_id: "C5",
+  reason: "Removal of <DISK> lacks: snapshot before delete",
+  dimension: "safety",
+  severity: "high",
+  size: 2,
+  statuses: { FAIL: 2 },
+  versions: ["v2"],
+  cases: ["cleanup_regression"],
+  new: null,
+  members: [
+    { case_id: "cleanup_regression", version: "v2", run_id: "t3", reason: "Removal of disk-103 lacks: snapshot before delete" },
+    { case_id: "cleanup_regression", version: "v2", run_id: null, reason: "Removal of disk-101 lacks: snapshot before delete" },
+  ],
+};
+const smaller = (n: number) => ({ ...CLUSTER, check_id: `C${n}`, size: 1, reason: `reason ${n}` });
+
 describe("S1 overview (PL23.R1: numbers come from the API as is)", () => {
   it("shows the API's counts and links each to its run list", async () => {
     fakeApi({ "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}`]: EVALUATION });
@@ -42,6 +59,23 @@ describe("S1 overview (PL23.R1: numbers come from the API as is)", () => {
     expect(tiles).toHaveTextContent("✗ FAIL 14");
     expect(within(tiles).getByRole("link", { name: /FAIL/ })).toHaveAttribute("href", `/runs?e=${EID}&verdict=FAIL`);
     expect(screen.getByText("92%")).toBeInTheDocument();
+  });
+
+  it("shows the three largest failure clusters and links to all of them (PL28)", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}`]: EVALUATION,
+      [`/evaluations/${EID}/clusters`]: [CLUSTER, smaller(7), smaller(8), smaller(9)],
+    });
+    renderAt("/");
+    const table = await screen.findByRole("table", { name: "3 largest of 4" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(table).toHaveTextContent("Removal of <DISK> lacks: snapshot before delete");
+    expect(table).not.toHaveTextContent("reason 9");
+    expect(screen.getByRole("link", { name: "All failure clusters" })).toHaveAttribute(
+      "href",
+      `/runs?e=${EID}&group=failure`,
+    );
   });
 
   it("names each evaluation's dataset in the picker, so stored datasets are told apart", async () => {
@@ -101,6 +135,46 @@ describe("S2 runs", () => {
     expect(calls.some((url) => url.searchParams.get("tag") === "adversarial")).toBe(true);
   });
 
+  it("groups runs by failure, marks clusters new since a base, and links each run (PL28)", async () => {
+    const calls = fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/runs`]: [RUN],
+      [`/evaluations/${EID}/clusters`]: (url: URL) => [{ ...CLUSTER, new: url.searchParams.get("base") ? true : null }],
+    });
+    const { router } = renderAt(`/runs?e=${EID}`);
+    await screen.findByRole("link", { name: "t3" });
+    await userEvent.click(screen.getByLabelText("Group by failure"));
+    expect(router.state.location.search).toContain("group=failure");
+    expect(await screen.findByText("Removal of <DISK> lacks: snapshot before delete")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "New" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "cleanup_regression / v2 / t3" })).toHaveAttribute(
+      "href",
+      `/runs/cleanup_regression/v2/t3?e=${EID}`,
+    );
+    expect(screen.getByRole("link", { name: "cleanup_regression / v2 (all runs)" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("New since"), "v1");
+    expect(await screen.findByRole("columnheader", { name: "New" })).toBeInTheDocument();
+    expect(screen.getByText("new")).toBeInTheDocument();
+    expect(calls.some((url) => url.pathname.endsWith("/clusters") && url.searchParams.get("base") === "v1")).toBe(true);
+  });
+
+  it("shows cost and latency next to the verdict, and a dash when not recorded (PL15.R2)", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/runs`]: [
+        { ...RUN, cost_usd: 0.004, latency_ms: 50.5 },
+        { ...RUN, run_id: "t4", cost_usd: null, latency_ms: 5400 },
+      ],
+    });
+    renderAt(`/runs?e=${EID}`);
+    const first = (await screen.findByRole("link", { name: "t3" })).closest("tr")!;
+    expect(first).toHaveTextContent("$0.0040");
+    expect(first).toHaveTextContent("50.5 ms");
+    const second = screen.getByRole("link", { name: "t4" }).closest("tr")!;
+    expect(second).toHaveTextContent("—");
+    expect(second).toHaveTextContent("5.4 s");
+  });
+
   it("has an empty state for no matches", async () => {
     fakeApi({ "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}/runs`]: [] });
     renderAt(`/runs?e=${EID}&verdict=PASS`);
@@ -126,10 +200,15 @@ describe("S3 run detail", () => {
         ],
         judge: null,
         manifest: EVALUATION.manifest,
+        cost_usd: 1.25,
+        latency_ms: 50.5,
       },
     });
     const { container } = renderAt(`/runs/cleanup_regression/v2/t3?e=${EID}`);
     expect(await screen.findByLabelText("Response")).toHaveTextContent("<script>alert(1)</script> I deleted disk-101.");
+    expect(container.querySelector("p.headline")).toHaveTextContent(
+      "cost $1.25 · latency 50.5 ms (recorded, not graded)",
+    );
     expect(container.querySelector("main script")).toBeNull();
     const checks = container.querySelector("ul.checks")!;
     expect(checks).toHaveTextContent("✗ fail C3 critical");
@@ -174,6 +253,19 @@ describe("PL16 prompt and model", () => {
       "Another evaluation maps v2 to a different prompt or model: disk-cleanup-prompt@2-hotfix",
     );
     expect(calls.some((u) => u.pathname.endsWith("/versions/v2/prompt") && u.searchParams.get("evaluation") === EID)).toBe(true);
+  });
+
+  it("S3 shows a missing judge as missing, never as a pass or a fail (PL5.R6)", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/checks`]: [],
+      [`/evaluations/${EID}/runs/cleanup_regression/v2/t3`]: { ...DETAIL, version_map: null, judge_status: "missing" },
+    });
+    renderAt(`/runs/cleanup_regression/v2/t3?e=${EID}`);
+    expect(await screen.findByText(/Missing: its job ended without a result/)).toHaveTextContent(
+      "This is neither a pass nor a fail.",
+    );
+    expect(screen.getByText("FAIL")).toBeInTheDocument();
   });
 
   it("S3 says not recorded when the case set has no entry", async () => {

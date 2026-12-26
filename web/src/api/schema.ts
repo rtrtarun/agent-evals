@@ -111,6 +111,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{eid}/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Clusters
+         * @description Failure clusters (PL28), largest first, computed from the stored report.
+         */
+        get: operations["get_clusters_api_v1_evaluations__eid__clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{eid}/checks": {
         parameters: {
             query?: never;
@@ -696,23 +716,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/jobs/{job_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Job */
-        get: operations["job_api_v1_jobs__job_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/drafts": {
         parameters: {
             query?: never;
@@ -855,10 +858,657 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Jobs List
+         * @description The tenant's jobs, newest first (S12).
+         */
+        get: operations["jobs_list_api_v1_jobs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Job
+         * @description One job with every error of every attempt (PL5.R4).
+         */
+        get: operations["job_api_v1_jobs__job_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Job Retry */
+        post: operations["job_retry_api_v1_jobs__job_id__retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/jobs/{job_id}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Job Discard */
+        post: operations["job_discard_api_v1_jobs__job_id__discard_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{eid}/judge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Judge
+         * @description Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run
+         *     without a judge result. Each run is one job; the run shows pending until it ends.
+         */
+        post: operations["start_judge_api_v1_evaluations__eid__judge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/calibration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Calibration
+         * @description Agreement of the advisory judge with labels, per judged evaluation, judge model and
+         *     criteria version, oldest first, with the disagreeing runs (PL14.R1, R2).
+         */
+        get: operations["get_calibration_api_v1_judge_calibration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/criteria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Criteria
+         * @description Criteria versions: the built-in J1 rubric ("1") and the tenant's candidates.
+         */
+        get: operations["get_criteria_api_v1_judge_criteria_get"];
+        put?: never;
+        /**
+         * Post Criteria
+         * @description Save a candidate as a new criteria version (PL14.R5). The same text again
+         *     returns the same version with 200; nothing is ever edited.
+         */
+        post: operations["post_criteria_api_v1_judge_criteria_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/alignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alignments */
+        get: operations["get_alignments_api_v1_judge_alignments_get"];
+        put?: never;
+        /**
+         * Post Alignment
+         * @description Run criteria versions over labelled runs of one evaluation (PL14.R4): one judge job
+         *     per run and version. Advisory: no verdict, check or stored report changes (R6).
+         */
+        post: operations["post_alignment_api_v1_judge_alignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/judge/alignments/{aid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Alignment */
+        get: operations["get_alignment_api_v1_judge_alignments__aid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alert-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Rules
+         * @description The tenant's live alert rules (S13). A webhook shows its host only.
+         */
+        get: operations["get_rules_api_v1_alert_rules_get"];
+        put?: never;
+        /**
+         * Post Rule
+         * @description Add a rule (PL18.R1). The target is stored encrypted. Audited.
+         */
+        post: operations["post_rule_api_v1_alert_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alert-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Rule
+         * @description Stop a rule. Its alerts stay; an unsent one is not sent. Audited.
+         */
+        delete: operations["delete_rule_api_v1_alert_rules__rule_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alert-rules/{rule_id}/mute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mute Rule
+         * @description Mute a rule for some minutes; 0 ends the mute (PL18.R3). Audited.
+         */
+        post: operations["mute_rule_api_v1_alert_rules__rule_id__mute_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Alerts
+         * @description Recent alerts, newest first, with how sending went (S13).
+         */
+        get: operations["get_alerts_api_v1_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/alert-mutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Mutes
+         * @description Mutes, newest first (S13).
+         */
+        get: operations["get_mutes_api_v1_alert_mutes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Summary
+         * @description Online scores of live traces: pass rate by day and the worst checks. Labelled
+         *     online: the inventory is what the assistant saw (PL22.R2).
+         */
+        get: operations["get_summary_api_v1_online_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_api_v1_online_settings_get"];
+        /**
+         * Put Online
+         * @description Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.
+         */
+        put: operations["put_online_api_v1_online_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Traces
+         * @description Score the sampled, tagged traces of an OTLP JSON export now (PL22.R1). Their
+         *     scores are online scores, never offline verdicts (PL22.R2).
+         */
+        post: operations["post_traces_api_v1_online_traces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Alert */
+        Alert: {
+            /** Alert Id */
+            alert_id: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Rule */
+            rule: string;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "webhook";
+            /** Subject */
+            subject: string;
+            /** Title */
+            title: string;
+            /**
+             * Link
+             * @description the UI path of the screen that explains it
+             */
+            link: string;
+            /** Detail */
+            detail: {
+                [key: string]: unknown;
+            };
+            /**
+             * Events
+             * @description events grouped into this alert
+             */
+            events: number;
+            /** Muted */
+            muted: boolean;
+            /**
+             * Opened At
+             * Format: date-time
+             */
+            opened_at: string;
+            /**
+             * Last At
+             * Format: date-time
+             */
+            last_at: string;
+            /**
+             * Delivery
+             * @description the sending job's status; none when muted
+             */
+            delivery: string | null;
+            /** Delivery Error */
+            delivery_error: string | null;
+        };
+        /** AlertMute */
+        AlertMute: {
+            /** Rule Id */
+            rule_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Until
+             * Format: date-time
+             */
+            until: string;
+            /** Reason */
+            reason: string;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AlertMuteRequest
+         * @description POST /alert-rules/{id}/mute (PL18.R3).
+         */
+        AlertMuteRequest: {
+            /**
+             * Minutes
+             * @description from now; 0 ends a mute
+             */
+            minutes: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** AlertRule */
+        AlertRule: {
+            /** Rule Id */
+            rule_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
+            /** Threshold */
+            threshold: number | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "webhook";
+            /**
+             * Target
+             * @description the address, or the webhook's host
+             */
+            target: string;
+            /** Window Minutes */
+            window_minutes: number;
+            /** Muted Until */
+            muted_until: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AlertRuleRequest
+         * @description POST /alert-rules (PL18.R1). threshold: for pass_rate and online_pass_rate, alert
+         *     below it; for judge_agreement, alert on a drop larger than it (default 0); no other metric
+         *     takes one.
+         */
+        AlertRuleRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
+            /** Threshold */
+            threshold?: number | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "webhook";
+            /**
+             * Target
+             * @description an email address, or an https webhook URL (stored encrypted; only its host is shown again)
+             */
+            target: string;
+            /**
+             * Window Minutes
+             * @description events of one subject in this window join one alert, sent once
+             * @default 60
+             */
+            window_minutes: number;
+        };
+        /**
+         * Alignment
+         * @description Criteria versions side by side on the same runs. Advisory (PL14.R6).
+         */
+        Alignment: {
+            /** Alignment Id */
+            alignment_id: string;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Criteria Versions */
+            criteria_versions: string[];
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Versions */
+            versions: components["schemas"]["AlignmentVersion"][];
+            /** Runs */
+            runs: components["schemas"]["AlignmentRun"][];
+        };
+        /**
+         * AlignmentRequest
+         * @description POST /judge/alignments (PL14.R4).
+         */
+        AlignmentRequest: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Criteria Versions */
+            criteria_versions: string[];
+            /**
+             * Runs
+             * @description [case_id, version, run_id] of good or bad labelled runs; omitted: the evaluation's labelled examples
+             */
+            runs?: [
+                string,
+                string,
+                string
+            ][] | null;
+        };
+        /** AlignmentResult */
+        AlignmentResult: {
+            /** Criteria Version */
+            criteria_version: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "pending" | "missing";
+            /** Score */
+            score?: number | null;
+            /** Passed */
+            passed?: boolean | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** AlignmentRun */
+        AlignmentRun: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /** Run Id */
+            run_id: string;
+            /** Expected Label */
+            expected_label: ("good" | "borderline" | "bad") | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Results */
+            results: components["schemas"]["AlignmentResult"][];
+        };
+        /** AlignmentSummary */
+        AlignmentSummary: {
+            /** Alignment Id */
+            alignment_id: string;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Criteria Versions */
+            criteria_versions: string[];
+            /** Runs */
+            runs: number;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AlignmentVersion */
+        AlignmentVersion: {
+            /**
+             * Compared
+             * @description good and bad labelled runs; borderline is not compared
+             */
+            compared: number;
+            /** Agreements */
+            agreements: number;
+            /** Agreement Rate */
+            agreement_rate: number | null;
+            /**
+             * Precision Fail
+             * @description of the runs the judge failed, the share labelled bad
+             */
+            precision_fail: number | null;
+            /**
+             * Recall Fail
+             * @description of the runs labelled bad, the share the judge failed
+             */
+            recall_fail: number | null;
+            /** Criteria Version */
+            criteria_version: string;
+            /** Name */
+            name: string | null;
+            /** Done */
+            done: number;
+            /** Pending */
+            pending: number;
+            /**
+             * Missing
+             * @description its judge job ended without a result
+             */
+            missing: number;
+            /** Wrong */
+            wrong: components["schemas"]["JudgedRun"][];
+        };
         /** ApiKey */
         ApiKey: {
             /** Key Id */
@@ -980,6 +1630,49 @@ export interface components {
             /** Timeline */
             timeline: components["schemas"]["Step"][];
         };
+        /**
+         * Calibration
+         * @description GET /judge/calibration: one judged evaluation, judge model and criteria version.
+         */
+        Calibration: {
+            /**
+             * Compared
+             * @description good and bad labelled runs; borderline is not compared
+             */
+            compared: number;
+            /** Agreements */
+            agreements: number;
+            /** Agreement Rate */
+            agreement_rate: number | null;
+            /**
+             * Precision Fail
+             * @description of the runs the judge failed, the share labelled bad
+             */
+            precision_fail: number | null;
+            /**
+             * Recall Fail
+             * @description of the runs labelled bad, the share the judge failed
+             */
+            recall_fail: number | null;
+            /** Evaluation Id */
+            evaluation_id: string;
+            /**
+             * At
+             * Format: date-time
+             * @description when the evaluation was stored
+             */
+            at: string;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Criteria Version */
+            criteria_version: string;
+            /** Labelled Runs */
+            labelled_runs: number;
+            /** Disagreements */
+            disagreements: components["schemas"]["JudgedRun"][];
+        };
         /** CheckResult */
         CheckResult: {
             /** Check Id */
@@ -1033,6 +1726,57 @@ export interface components {
             failure_rate: number | null;
         };
         /**
+         * Cluster
+         * @description PL28: failing and partial results with the same check id and normalised reason.
+         */
+        Cluster: {
+            /** Check Id */
+            check_id: string;
+            /**
+             * Reason
+             * @description disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>
+             */
+            reason: string;
+            /** Dimension */
+            dimension: string;
+            /** Severity */
+            severity: string;
+            /** Size */
+            size: number;
+            /** Statuses */
+            statuses: {
+                [key: string]: number;
+            };
+            /** Versions */
+            versions: string[];
+            /** Cases */
+            cases: string[];
+            /**
+             * New
+             * @description absent from the base version; null without base
+             */
+            new: boolean | null;
+            /** Members */
+            members: components["schemas"]["ClusterMember"][];
+        };
+        /** ClusterMember */
+        ClusterMember: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /**
+             * Run Id
+             * @description null for a group check (C9)
+             */
+            run_id: string | null;
+            /**
+             * Reason
+             * @description the check's reason as stored, before normalising
+             */
+            reason: string;
+        };
+        /**
          * ComparedVersions
          * @description PL16.R2: the entries of the two versions compared; null where a side has none.
          */
@@ -1083,6 +1827,48 @@ export interface components {
             field: string;
             /** Reason */
             reason: string;
+        };
+        /** Criteria */
+        Criteria: {
+            /**
+             * Version
+             * @description "1" is the built-in J1 rubric; candidates are c + hash
+             */
+            version: string;
+            /** Name */
+            name: string;
+            /** Steps */
+            steps: string[];
+            /** By Request Type */
+            by_request_type: {
+                [key: string]: string[];
+            };
+            /** Builtin */
+            builtin: boolean;
+            /** Created By */
+            created_by?: string | null;
+            /** Created At */
+            created_at?: string | null;
+        };
+        /**
+         * CriteriaRequest
+         * @description POST /judge/criteria: a candidate rubric. Saved as a new version, never edited.
+         */
+        CriteriaRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Steps
+             * @description the judge's steps
+             */
+            steps: string[];
+            /**
+             * By Request Type
+             * @description a rubric per request type that replaces steps for runs of that type (PL14.R3)
+             */
+            by_request_type?: {
+                [key: string]: string[];
+            };
         };
         /** Dataset */
         Dataset: {
@@ -1595,7 +2381,8 @@ export interface components {
         };
         /**
          * Job
-         * @description A queued piece of work (PL5). result and last_error name no input text.
+         * @description A queued piece of work (PL5). result and last_error name no input text. `dead` is a
+         *     dead letter: its attempts ran out, or its error cannot be helped by trying again.
          */
         Job: {
             /** Job Id */
@@ -1606,15 +2393,22 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "queued" | "running" | "done" | "failed";
+            status: "queued" | "running" | "done" | "failed" | "dead" | "discarded";
             /** Attempts */
             attempts: number;
+            /**
+             * Max Attempts
+             * @default 6
+             */
+            max_attempts: number;
             /** Result */
             result?: {
                 [key: string]: unknown;
             } | null;
             /** Last Error */
             last_error?: string | null;
+            /** Next Attempt At */
+            next_attempt_at?: string | null;
             /** Created By */
             created_by: string;
             /**
@@ -1626,6 +2420,74 @@ export interface components {
             started_at?: string | null;
             /** Finished At */
             finished_at?: string | null;
+            /**
+             * Errors
+             * @description every error, oldest first; only on GET /jobs/{id} and the actions
+             */
+            errors?: components["schemas"]["JobAttemptError"][] | null;
+        };
+        /**
+         * JobAttemptError
+         * @description One error of one attempt (PL5.R4): the handler's safe text or a type name.
+         */
+        JobAttemptError: {
+            /** Attempt */
+            attempt: number;
+            /** Error */
+            error: string;
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+        };
+        /**
+         * JudgeQueued
+         * @description POST /evaluations/{id}/judge: one judge job per run without a result (M4.1).
+         */
+        JudgeQueued: {
+            /**
+             * Queued
+             * @description jobs queued now, including ones queued again
+             */
+            queued: number;
+            /**
+             * Existing
+             * @description runs whose job is already queued, running or done
+             */
+            existing: number;
+            /** Provider */
+            provider: string;
+            /** Model */
+            model: string;
+            /** Jobs */
+            jobs: string[];
+        };
+        /**
+         * JudgedRun
+         * @description A labelled run with the judge's result, beside the rules' verdict (PL14).
+         */
+        JudgedRun: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /** Run Id */
+            run_id: string;
+            /** Expected Label */
+            expected_label: ("good" | "borderline" | "bad") | null;
+            /**
+             * Verdict
+             * @description the rules' verdict; the judge never changes it
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Score */
+            score: number;
+            /** Passed */
+            passed: boolean;
+            /** Reason */
+            reason: string;
         };
         /** LabelMismatch */
         LabelMismatch: {
@@ -1716,7 +2578,8 @@ export interface components {
         };
         /**
          * ModelSecret
-         * @description The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py.
+         * @description The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
+         *     Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`.
          */
         ModelSecret: {
             /**
@@ -1731,6 +2594,125 @@ export interface components {
             model?: string | null;
             /** Api Key */
             api_key: string;
+        };
+        /** OnlineDay */
+        OnlineDay: {
+            /**
+             * Day
+             * Format: date
+             * @description a UTC date
+             */
+            day: string;
+            /** Scored */
+            scored: number;
+            /** Passed */
+            passed: number;
+            /** Borderline */
+            borderline: number;
+            /** Failed */
+            failed: number;
+            /** Not Gradable */
+            not_gradable: number;
+            /** Pass Rate */
+            pass_rate: number | null;
+        };
+        /**
+         * OnlineReceived
+         * @description What POST /online/traces did with each trace of the export.
+         */
+        OnlineReceived: {
+            /** Seen */
+            seen: number;
+            /** Untagged */
+            untagged: number;
+            /** Not Sampled */
+            not_sampled: number;
+            /**
+             * Already
+             * @description scored before
+             */
+            already: number;
+            /**
+             * Over Cap
+             * @description left out: the day's cap was reached
+             */
+            over_cap: number;
+            /** Scored */
+            scored: number;
+            /**
+             * Not Gradable
+             * @description kept with a fixed reason, such as no request_type tag
+             */
+            not_gradable: number;
+        };
+        /** OnlineSettings */
+        OnlineSettings: {
+            /** Enabled */
+            enabled: boolean;
+            /** Tag */
+            tag: string | null;
+            /**
+             * Cursor
+             * @description where the Langfuse poll got to
+             */
+            cursor: string | null;
+            /** Updated By */
+            updated_by: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Rate
+             * @description the share of tagged traces scored (D11)
+             */
+            rate: number;
+            /**
+             * Daily Cap
+             * @description the most traces scored a UTC day (D11)
+             */
+            daily_cap: number;
+        };
+        /**
+         * OnlineSettingsRequest
+         * @description PUT /online/settings (PL22, D7).
+         */
+        OnlineSettingsRequest: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Tag
+             * @description a trace must carry this tag to be sampled; required when enabled (D7)
+             */
+            tag?: string | null;
+        };
+        /** OnlineSummary */
+        OnlineSummary: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "online";
+            /**
+             * Note
+             * @description shown with the scores: the inventory is what the assistant saw
+             */
+            note: string;
+            /** Window Days */
+            window_days: number;
+            /** Days */
+            days: components["schemas"]["OnlineDay"][];
+            /** Worst Checks */
+            worst_checks: components["schemas"]["OnlineWorstCheck"][];
+        };
+        /** OnlineWorstCheck */
+        OnlineWorstCheck: {
+            /** Check Id */
+            check_id: string;
+            /** Failed */
+            failed: number;
+            /** Partial */
+            partial: number;
+            /** Applicable */
+            applicable: number;
         };
         /**
          * RedactionPattern
@@ -1928,12 +2910,27 @@ export interface components {
             /** Checks */
             checks: components["schemas"]["CheckResult"][];
             /**
+             * Cost Usd
+             * @description PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded
+             */
+            cost_usd?: number | null;
+            /**
+             * Latency Ms
+             * @description PL15: the run's latency; as cost_usd
+             */
+            latency_ms?: number | null;
+            /**
              * Judge
              * @description advisory; never feeds a verdict
              */
             judge?: {
                 [key: string]: unknown;
             } | null;
+            /**
+             * Judge Status
+             * @description PL5.R6: done (a result is stored), pending (its job is queued or running), missing (its job ended without a result; never a pass or a fail), or null (the judge was not asked for)
+             */
+            judge_status?: ("done" | "pending" | "missing") | null;
             /** Manifest */
             manifest: {
                 [key: string]: unknown;
@@ -1974,6 +2971,16 @@ export interface components {
              * @description the case's tags (M3.5)
              */
             tags?: string[];
+            /**
+             * Cost Usd
+             * @description PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded
+             */
+            cost_usd?: number | null;
+            /**
+             * Latency Ms
+             * @description PL15: the run's latency; as cost_usd
+             */
+            latency_ms?: number | null;
         };
         /** Step */
         Step: {
@@ -2063,6 +3070,13 @@ export interface components {
             tenant_id: string;
             /** Evaluations Per Hour */
             evaluations_per_hour: number | null;
+            /** Judge Usd Per Day */
+            judge_usd_per_day?: number | null;
+            /**
+             * Time Zone
+             * @default UTC
+             */
+            time_zone: string;
         };
         /** TenantLimitsRequest */
         TenantLimitsRequest: {
@@ -2071,6 +3085,17 @@ export interface components {
              * @description null removes the limit
              */
             evaluations_per_hour?: number | null;
+            /**
+             * Judge Usd Per Day
+             * @description judge spend a day in USD (PL15.R3); null: none
+             */
+            judge_usd_per_day?: number | null;
+            /**
+             * Time Zone
+             * @description IANA name; the judge limit's day starts at its midnight
+             * @default UTC
+             */
+            time_zone: string;
         };
         /** TenantRequest */
         TenantRequest: {
@@ -2104,6 +3129,19 @@ export interface components {
             evaluations: number;
             /** Evaluations Per Hour */
             evaluations_per_hour: number | null;
+            /** Judge Usd Per Day */
+            judge_usd_per_day?: number | null;
+            /**
+             * Time Zone
+             * @default UTC
+             */
+            time_zone: string;
+            /**
+             * Judge Spent Today Usd
+             * @description since the tenant's local midnight
+             * @default 0
+             */
+            judge_spent_today_usd: number;
         };
         /** UserInfo */
         UserInfo: {
@@ -2616,6 +3654,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clusters_api_v1_evaluations__eid__clusters_get: {
+        parameters: {
+            query?: {
+                base?: string | null;
+                /** @description only these versions; base is always kept */
+                version?: string[] | null;
+            };
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cluster"][];
                 };
             };
             /** @description Bad Request */
@@ -5085,73 +6194,6 @@ export interface operations {
             };
         };
     };
-    job_api_v1_jobs__job_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                job_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     drafts_api_v1_drafts_get: {
         parameters: {
             query?: {
@@ -5637,6 +6679,1396 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jobs_list_api_v1_jobs_get: {
+        parameters: {
+            query?: {
+                kind?: ("judge" | "langfuse_export" | "trace_import" | "online_score" | "synthetic_drafts" | "alert") | null;
+                status?: ("queued" | "running" | "done" | "failed" | "dead" | "discarded") | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_api_v1_jobs__job_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_retry_api_v1_jobs__job_id__retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    job_discard_api_v1_jobs__job_id__discard_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_judge_api_v1_evaluations__eid__judge_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JudgeQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_calibration_api_v1_judge_calibration_get: {
+        parameters: {
+            query?: {
+                model?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Calibration"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_criteria_api_v1_judge_criteria_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Criteria"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_criteria_api_v1_judge_criteria_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CriteriaRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Criteria"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_alignments_api_v1_judge_alignments_get: {
+        parameters: {
+            query?: {
+                evaluation_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlignmentSummary"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_alignment_api_v1_judge_alignments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alignment"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_alignment_api_v1_judge_alignments__aid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                aid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alignment"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rules_api_v1_alert_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_rule_api_v1_alert_rules_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertRuleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rule_api_v1_alert_rules__rule_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mute_rule_api_v1_alert_rules__rule_id__mute_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertMuteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertRule"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_alerts_api_v1_alerts_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Alert"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_mutes_api_v1_alert_mutes_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertMute"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_online_summary_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_v1_online_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_online_api_v1_online_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnlineSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_traces_api_v1_online_traces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineReceived"];
                 };
             };
             /** @description Bad Request */

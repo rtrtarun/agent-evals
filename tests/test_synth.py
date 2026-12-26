@@ -300,7 +300,7 @@ class Job(unittest.TestCase):
         })
 
     def setUp(self):
-        for table in ("draft_cases", "jobs"):
+        for table in ("draft_cases", "job_errors", "jobs"):
             self.team.owner(f"DELETE FROM {table}")
         self.team.owner("DELETE FROM tenant_secrets WHERE tenant_id = 'acme'")
 
@@ -384,7 +384,7 @@ class Job(unittest.TestCase):
     def test_without_a_model_integration_the_job_fails_and_says_why(self):
         self.queue()
         failed = self.run_job(FakeModel([generated()]))
-        self.assertEqual(failed["status"], "failed")
+        self.assertEqual(failed["status"], "dead", "M4.1: retrying cannot help")
         self.assertIn("no model integration", failed["last_error"])
         self.assertEqual(self.team.owner("SELECT count(*) AS n FROM draft_cases")[0]["n"], 0)
 

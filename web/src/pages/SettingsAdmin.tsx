@@ -9,9 +9,10 @@ import {
   useSetLimit,
   useSetModel,
   useTenants,
+  type Schemas,
 } from "../api/client";
 import { MutationError, Query } from "../components/States";
-import { when } from "../format";
+import { usd, when } from "../format";
 
 /** A form's text fields, typed as the request body they become. */
 function useFields<T extends Record<string, string>>(initial: T) {
@@ -155,10 +156,12 @@ export function Integrations() {
   );
 }
 
-function TenantRow({ tenant }: { tenant: { tenant_id: string; name: string; members: number; evaluations: number; evaluations_per_hour?: number | null; created_at: string } }) {
+function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
   const limit = useSetLimit();
   const remove = useDeleteTenant();
   const [cap, setCap] = useState(tenant.evaluations_per_hour?.toString() ?? "");
+  const [judgeCap, setJudgeCap] = useState(tenant.judge_usd_per_day?.toString() ?? "");
+  const [zone, setZone] = useState(tenant.time_zone ?? "UTC");
   const [confirm, setConfirm] = useState("");
   return (
     <tr>
@@ -173,12 +176,30 @@ function TenantRow({ tenant }: { tenant: { tenant_id: string; name: string; memb
           aria-label={`Limit of ${tenant.tenant_id}`}
           onSubmit={(event) => {
             event.preventDefault();
-            limit.mutate({ tenant_id: tenant.tenant_id, evaluations_per_hour: cap ? Number(cap) : null });
+            limit.mutate({
+              tenant_id: tenant.tenant_id,
+              evaluations_per_hour: cap ? Number(cap) : null,
+              judge_usd_per_day: judgeCap ? Number(judgeCap) : null,
+              time_zone: zone || "UTC",
+            });
           }}
         >
           <input type="number" min={1} aria-label="Evaluations per hour" placeholder="no limit" value={cap} onChange={(e) => setCap(e.target.value)} />
+          <input
+            type="number"
+            min={0.01}
+            step={0.01}
+            aria-label="Judge USD per day"
+            placeholder="no judge limit"
+            value={judgeCap}
+            onChange={(e) => setJudgeCap(e.target.value)}
+          />
+          <input aria-label="Time zone" placeholder="UTC" value={zone} onChange={(e) => setZone(e.target.value)} />
           <button type="submit">Set</button>
         </form>
+        <p className="muted">
+          Judge spend today: {usd(tenant.judge_spent_today_usd)} ({tenant.time_zone})
+        </p>
         <MutationError mutation={limit} />
       </td>
       <td>
@@ -239,7 +260,7 @@ export function Tenants() {
                 <th scope="col">Tenant</th>
                 <th scope="col">Members</th>
                 <th scope="col">Evaluations</th>
-                <th scope="col">Evaluations per hour</th>
+                <th scope="col">Limits: evaluations per hour, judge USD per day, time zone</th>
                 <th scope="col">Delete (keeps the audit log)</th>
               </tr>
             </thead>

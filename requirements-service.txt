@@ -9,6 +9,9 @@ joserfc==1.8.0         # ID token signatures and claims; Authlib's JOSE library 
 cryptography==51.0.1   # Fernet for tenant secrets (M2.2); also used by joserfc
 anthropic==2.25.0      # synthetic drafts (M3.4): imported only inside a synthetic_drafts
                        # job, after a tenant's model key is found; grading never loads it
+prometheus-client==0.27.0   # GET /metrics (M4.2, PL6); owner approval 2026-12-26
+opentelemetry-sdk==1.46.2   # tracing (M4.3, PL7): off unless an OTLP endpoint is set
+opentelemetry-exporter-otlp-proto-http==1.46.2   # OTLP over HTTP; owner approval 2026-12-26
 # M3.1 redaction, pass 2 (PL19.R6, owner decision 2026-12-25): a local named-entity model.
 # The model wheel is pinned by sha256, computed from the official release download; it is
 # never fetched at run time (evalservice/traces/model.py refuses a missing model).

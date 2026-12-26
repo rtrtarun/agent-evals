@@ -1,6 +1,6 @@
 """Response models of /api/v1. FastAPI builds the OpenAPI file from them (PL27.R1), and the
 React app generates its TypeScript types from that file (PL27.R4, M1.9)."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -113,6 +113,10 @@ class RunRow(BaseModel):
     label_mismatch: bool
     failing_checks: list[str] = Field(description="checks with status FAIL or PARTIAL")
     tags: list[str] = Field(default_factory=list, description="the case's tags (M3.5)")
+    cost_usd: Optional[float] = Field(
+        None, description="PL15: the assistant's cost for the run, from trace metadata; shown "
+        "next to the verdict, never part of it. null when not recorded")
+    latency_ms: Optional[float] = Field(None, description="PL15: the run's latency; as cost_usd")
 
 
 class CheckResult(BaseModel):
@@ -122,6 +126,27 @@ class CheckResult(BaseModel):
     status: Status
     score: Optional[float]
     reason: str
+
+
+class ClusterMember(BaseModel):
+    case_id: str
+    version: str
+    run_id: Optional[str] = Field(description="null for a group check (C9)")
+    reason: str = Field(description="the check's reason as stored, before normalising")
+
+
+class Cluster(BaseModel):
+    """PL28: failing and partial results with the same check id and normalised reason."""
+    check_id: str
+    reason: str = Field(description="disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>")
+    dimension: str
+    severity: str
+    size: int
+    statuses: dict[str, int]
+    versions: list[str]
+    cases: list[str]
+    new: Optional[bool] = Field(description="absent from the base version; null without base")
+    members: list[ClusterMember]
 
 
 class RunDetail(BaseModel):
@@ -140,7 +165,15 @@ class RunDetail(BaseModel):
     tool_calls: list[dict[str, Any]]
     state_changes: list[str]
     checks: list[CheckResult]
+    cost_usd: Optional[float] = Field(
+        None, description="PL15: the assistant's cost for the run, from trace metadata; shown "
+        "next to the verdict, never part of it. null when not recorded")
+    latency_ms: Optional[float] = Field(None, description="PL15: the run's latency; as cost_usd")
     judge: Optional[dict[str, Any]] = Field(None, description="advisory; never feeds a verdict")
+    judge_status: Optional[Literal["done", "pending", "missing"]] = Field(
+        None, description="PL5.R6: done (a result is stored), pending (its job is queued or "
+        "running), missing (its job ended without a result; never a pass or a fail), or null "
+        "(the judge was not asked for)")
     manifest: dict[str, Any]
     version_map: Optional[VersionEntry] = Field(
         None, description="PL16.R2: the prompt and model of this run's version, from the "
@@ -346,6 +379,9 @@ class TenantRow(BaseModel):
     members: int
     evaluations: int
     evaluations_per_hour: Optional[int]
+    judge_usd_per_day: Optional[float] = None
+    time_zone: str = "UTC"
+    judge_spent_today_usd: float = Field(0.0, description="since the tenant's local midnight")
 
 
 class TenantRequest(BaseModel):
@@ -366,11 +402,17 @@ class TenantLimitsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     evaluations_per_hour: Optional[int] = Field(None, ge=1, le=100_000,
                                                 description="null removes the limit")
+    judge_usd_per_day: Optional[float] = Field(
+        None, ge=0.01, le=100_000, description="judge spend a day in USD (PL15.R3); null: none")
+    time_zone: str = Field("UTC", min_length=1, max_length=64,
+                           description="IANA name; the judge limit's day starts at its midnight")
 
 
 class TenantLimits(BaseModel):
     tenant_id: str
     evaluations_per_hour: Optional[int]
+    judge_usd_per_day: Optional[float] = None
+    time_zone: str = "UTC"
 
 
 IntegrationName = Literal["langfuse", "github", "model"]
@@ -540,18 +582,155 @@ class ImportRequest(BaseModel):
     limit: int = Field(100, ge=1, le=1000, description="most traces to read")
 
 
+class JobAttemptError(BaseModel):
+    """One error of one attempt (PL5.R4): the handler's safe text or a type name."""
+    attempt: int
+    error: str
+    at: datetime
+
+
 class Job(BaseModel):
-    """A queued piece of work (PL5). result and last_error name no input text."""
+    """A queued piece of work (PL5). result and last_error name no input text. `dead` is a
+    dead letter: its attempts ran out, or its error cannot be helped by trying again."""
     job_id: str
     kind: str
-    status: Literal["queued", "running", "done", "failed"]
+    status: Literal["queued", "running", "done", "failed", "dead", "discarded"]
     attempts: int
+    max_attempts: int = 6
     result: Optional[dict[str, Any]] = None
     last_error: Optional[str] = None
+    next_attempt_at: Optional[datetime] = None
     created_by: str
     created_at: datetime
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
+    errors: Optional[list[JobAttemptError]] = Field(
+        None, description="every error, oldest first; only on GET /jobs/{id} and the actions")
+
+
+class JudgeQueued(BaseModel):
+    """POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."""
+    queued: int = Field(description="jobs queued now, including ones queued again")
+    existing: int = Field(description="runs whose job is already queued, running or done")
+    provider: str
+    model: str
+    jobs: list[str]
+
+
+class JudgedRun(BaseModel):
+    """A labelled run with the judge's result, beside the rules' verdict (PL14)."""
+    case_id: str
+    version: str
+    run_id: str
+    expected_label: Label
+    verdict: Verdict = Field(description="the rules' verdict; the judge never changes it")
+    score: float
+    passed: bool
+    reason: str
+
+
+class Agreement(BaseModel):
+    compared: int = Field(description="good and bad labelled runs; borderline is not compared")
+    agreements: int
+    agreement_rate: Optional[float]
+    precision_fail: Optional[float] = Field(
+        description="of the runs the judge failed, the share labelled bad")
+    recall_fail: Optional[float] = Field(
+        description="of the runs labelled bad, the share the judge failed")
+
+
+class Calibration(Agreement):
+    """GET /judge/calibration: one judged evaluation, judge model and criteria version."""
+    evaluation_id: str
+    at: datetime = Field(description="when the evaluation was stored")
+    provider: str
+    model: str
+    criteria_version: str
+    labelled_runs: int
+    disagreements: list[JudgedRun]
+
+
+Steps = list[str]
+
+
+class CriteriaRequest(BaseModel):
+    """POST /judge/criteria: a candidate rubric. Saved as a new version, never edited."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    steps: Steps = Field(min_length=1, max_length=12, description="the judge's steps")
+    by_request_type: dict[str, Steps] = Field(
+        default_factory=dict, description="a rubric per request type that replaces steps "
+                                          "for runs of that type (PL14.R3)")
+
+
+class Criteria(BaseModel):
+    version: str = Field(description='"1" is the built-in J1 rubric; candidates are c + hash')
+    name: str
+    steps: Steps
+    by_request_type: dict[str, Steps]
+    builtin: bool
+    created_by: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+
+class AlignmentRequest(BaseModel):
+    """POST /judge/alignments (PL14.R4)."""
+    model_config = ConfigDict(extra="forbid")
+    evaluation_id: str = Field(min_length=1, max_length=64)
+    criteria_versions: list[str] = Field(min_length=1, max_length=4)
+    runs: Optional[list[tuple[str, str, str]]] = Field(
+        None, max_length=500, description="[case_id, version, run_id] of good or bad labelled "
+                                          "runs; omitted: the evaluation's labelled examples")
+
+
+class AlignmentVersion(Agreement):
+    criteria_version: str
+    name: Optional[str]
+    done: int
+    pending: int
+    missing: int = Field(description="its judge job ended without a result")
+    wrong: list[JudgedRun]
+
+
+class AlignmentResult(BaseModel):
+    criteria_version: str
+    status: Literal["done", "pending", "missing"]
+    score: Optional[float] = None
+    passed: Optional[bool] = None
+    reason: Optional[str] = None
+
+
+class AlignmentRun(BaseModel):
+    case_id: str
+    version: str
+    run_id: str
+    expected_label: Label
+    verdict: Verdict
+    results: list[AlignmentResult]
+
+
+class AlignmentSummary(BaseModel):
+    alignment_id: str
+    evaluation_id: str
+    provider: str
+    model: str
+    criteria_versions: list[str]
+    runs: int
+    created_by: str
+    created_at: datetime
+
+
+class Alignment(BaseModel):
+    """Criteria versions side by side on the same runs. Advisory (PL14.R6)."""
+    alignment_id: str
+    evaluation_id: str
+    provider: str
+    model: str
+    criteria_versions: list[str]
+    created_by: str
+    created_at: datetime
+    versions: list[AlignmentVersion]
+    runs: list[AlignmentRun]
 
 
 class ImportQueued(BaseModel):
@@ -647,7 +826,8 @@ class DraftReject(BaseModel):
 # -- M3.4 synthetic drafts (PL17) ----------------------------------------------------------
 
 class ModelSecret(BaseModel):
-    """The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."""
+    """The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
+    Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."""
     model_config = ConfigDict(extra="forbid")
     provider: Literal["anthropic"]
     model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$", description=(
@@ -672,3 +852,128 @@ class SynthRequest(BaseModel):
     batch: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$", description=(
         "any id; the same brief with the same batch is queued once, so a repeat click does "
         "not generate twice. Send a new one to generate again."))
+
+
+AlertMetric = Literal["regression", "pass_rate", "label_mismatch", "new_cluster",
+                      "judge_agreement", "unknown_tool", "dead_letter", "online_pass_rate"]
+
+
+class AlertRuleRequest(BaseModel):
+    """POST /alert-rules (PL18.R1). threshold: for pass_rate and online_pass_rate, alert
+    below it; for judge_agreement, alert on a drop larger than it (default 0); no other metric
+    takes one."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    metric: AlertMetric
+    threshold: Optional[float] = Field(None, ge=0, le=1)
+    channel: Literal["email", "webhook"]
+    target: str = Field(min_length=3, max_length=500,
+                        description="an email address, or an https webhook URL (stored "
+                                    "encrypted; only its host is shown again)")
+    window_minutes: int = Field(60, ge=1, le=1440,
+                                description="events of one subject in this window join one "
+                                            "alert, sent once")
+
+
+class AlertMuteRequest(BaseModel):
+    """POST /alert-rules/{id}/mute (PL18.R3)."""
+    model_config = ConfigDict(extra="forbid")
+    minutes: int = Field(ge=0, le=43200, description="from now; 0 ends a mute")
+    reason: str = Field("", max_length=200)
+
+
+class AlertRule(BaseModel):
+    rule_id: str
+    name: str
+    metric: AlertMetric
+    threshold: Optional[float]
+    channel: Literal["email", "webhook"]
+    target: str = Field(description="the address, or the webhook's host")
+    window_minutes: int
+    muted_until: Optional[datetime]
+    created_by: str
+    created_at: datetime
+
+
+class Alert(BaseModel):
+    alert_id: str
+    rule_id: str
+    rule: str
+    metric: AlertMetric
+    channel: Literal["email", "webhook"]
+    subject: str
+    title: str
+    link: str = Field(description="the UI path of the screen that explains it")
+    detail: dict[str, Any]
+    events: int = Field(description="events grouped into this alert")
+    muted: bool
+    opened_at: datetime
+    last_at: datetime
+    delivery: Optional[str] = Field(description="the sending job's status; none when muted")
+    delivery_error: Optional[str]
+
+
+class AlertMute(BaseModel):
+    rule_id: str
+    name: str
+    until: datetime
+    reason: str
+    created_by: str
+    created_at: datetime
+
+
+class OnlineSettingsRequest(BaseModel):
+    """PUT /online/settings (PL22, D7)."""
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+    tag: Optional[str] = Field(None, min_length=1, max_length=100,
+                               description="a trace must carry this tag to be sampled; "
+                                           "required when enabled (D7)")
+
+
+class OnlineSettings(BaseModel):
+    enabled: bool
+    tag: Optional[str]
+    cursor: Optional[datetime] = Field(description="where the Langfuse poll got to")
+    updated_by: Optional[str]
+    updated_at: Optional[datetime]
+    rate: float = Field(description="the share of tagged traces scored (D11)")
+    daily_cap: int = Field(description="the most traces scored a UTC day (D11)")
+
+
+class OnlineReceived(BaseModel):
+    """What POST /online/traces did with each trace of the export."""
+    seen: int
+    untagged: int
+    not_sampled: int
+    already: int = Field(description="scored before")
+    over_cap: int = Field(description="left out: the day's cap was reached")
+    scored: int
+    not_gradable: int = Field(description="kept with a fixed reason, such as no "
+                                          "request_type tag")
+
+
+class OnlineDay(BaseModel):
+    day: date = Field(description="a UTC date")
+    scored: int
+    passed: int
+    borderline: int
+    failed: int
+    not_gradable: int
+    pass_rate: Optional[float]
+
+
+class OnlineWorstCheck(BaseModel):
+    check_id: str
+    failed: int
+    partial: int
+    applicable: int
+
+
+class OnlineSummary(BaseModel):
+    kind: Literal["online"]
+    note: str = Field(description="shown with the scores: the inventory is what the "
+                                  "assistant saw")
+    window_days: int
+    days: list[OnlineDay]
+    worst_checks: list[OnlineWorstCheck]

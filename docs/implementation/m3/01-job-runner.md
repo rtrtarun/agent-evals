@@ -1,6 +1,6 @@
 # M3.0 Minimal job runner (D18, PL5)
 
-**Status: built.** A job runs once and ends `done` or `failed`. M4 adds leases, retries with backoff and dead letters to the same table.
+**Status: built, then extended by M4.1.** A job runs once and ends `done` or `failed`. [M4.1](../m4/01-job-queue.md) adds leases, retries with backoff and dead letters to the same table.
 
 | | |
 |---|---|

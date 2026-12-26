@@ -257,3 +257,87 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
     await waitFor(() => expect(sent.github).toMatchObject({ app_id: "11", webhook_secret: null }));
   });
 });
+
+describe("PL15.R3 judge spend limits", () => {
+  it("sets a tenant's judge limit and time zone with its other limits, and shows today's spend", async () => {
+    let sent: unknown;
+    const row = {
+      tenant_id: "acme", name: "Acme", created_at: "2026-12-25T10:00:00Z", members: 1, evaluations: 2,
+      evaluations_per_hour: 5, judge_usd_per_day: null, time_zone: "UTC", judge_spent_today_usd: 0.25,
+    };
+    fakeApi({
+      "/me": { ...ADMIN, service_admin: true, actions: [...ADMIN.actions, "tenants.manage"] },
+      "/evaluations": [], "GET /api-keys": [], "/integrations": [],
+      "GET /tenants": [row],
+      "PUT /tenants/acme/limits": async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return { tenant_id: "acme", evaluations_per_hour: 5, judge_usd_per_day: 2.5, time_zone: "Europe/Berlin" };
+      },
+    });
+    renderAt("/settings");
+    const form = await screen.findByRole("form", { name: "Limit of acme" });
+    expect(screen.getByText("Judge spend today: $0.25 (UTC)")).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText("Judge USD per day"), "2.5");
+    await userEvent.clear(within(form).getByLabelText("Time zone"));
+    await userEvent.type(within(form).getByLabelText("Time zone"), "Europe/Berlin");
+    await userEvent.click(within(form).getByRole("button", { name: "Set" }));
+    await waitFor(() =>
+      expect(sent).toEqual({ evaluations_per_hour: 5, judge_usd_per_day: 2.5, time_zone: "Europe/Berlin" }),
+    );
+  });
+});
+
+describe("S12 jobs (PL5)", () => {
+  const job = (over: Record<string, unknown>) => ({
+    job_id: "j_1", kind: "judge", status: "dead", attempts: 6, max_attempts: 6, result: null,
+    last_error: "the anthropic judge could not score the run (RateLimitError)", next_attempt_at: "2026-12-26T01:00:00Z",
+    created_by: "user:u_ada", created_at: "2026-12-26T00:00:00Z", started_at: null, finished_at: "2026-12-26T02:00:00Z",
+    errors: null, ...over,
+  });
+  const MAINTAINER = { ...ME, role: "maintainer", actions: [...ME.actions, "jobs.read", "jobs.act", "judge.start"] };
+
+  it("lists dead letters with their errors, and a maintainer retries one", async () => {
+    let retried = "";
+    const calls = fakeApi({
+      "/me": MAINTAINER,
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/jobs": [job({}), job({ job_id: "j_2", kind: "trace_import", status: "done", attempts: 1, last_error: null })],
+      "/jobs/j_1": job({ errors: [{ attempt: 1, error: "first try failed", at: "2026-12-26T00:01:00Z" }] }),
+      "POST /jobs/j_1/retry": (url: URL) => {
+        retried = url.pathname;
+        return job({ status: "queued", attempts: 0 });
+      },
+    });
+    renderAt(`/jobs?e=${EID}&status=dead`);
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("6 of 6")).toBeInTheDocument();
+    expect(within(table).getAllByText("dead")[0]).toBeInTheDocument();
+    expect(calls.some((u) => u.pathname === "/api/v1/jobs" && u.searchParams.get("status") === "dead")).toBe(true);
+    await userEvent.click(within(table).getByRole("button", { name: "j_1" }));
+    expect(await screen.findByText(/Attempt 1, 2026-12-26 00:01:00: first try failed/)).toBeInTheDocument();
+    await userEvent.click(within(table).getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(retried).toBe("/api/v1/jobs/j_1/retry"));
+  });
+
+  it("queues the judge for the chosen evaluation, and hides actions from an author", async () => {
+    fakeApi({
+      "/me": MAINTAINER,
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/jobs": [],
+      [`POST /evaluations/${EID}/judge`]: { queued: 55, existing: 0, provider: "anthropic", model: "claude-opus-5-6", jobs: [] },
+    });
+    renderAt(`/jobs?e=${EID}`);
+    await userEvent.click(await screen.findByRole("button", { name: `Judge evaluation ${EID}` }));
+    expect(await screen.findByRole("status")).toHaveTextContent("55 jobs queued, 0 already there (anthropic claude-opus-5-6)");
+  });
+
+  it("shows an author the jobs without retry, discard or judge buttons", async () => {
+    fakeApi({ "/me": { ...ME, actions: [...ME.actions, "jobs.read"] }, "/evaluations": [EVALUATION_SUMMARY], "/jobs": [job({})] });
+    renderAt(`/jobs?e=${EID}`);
+    const table = await screen.findByRole("table");
+    expect(within(table).queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Judge evaluation/ })).toBeNull();
+    const nav = screen.getByRole("navigation", { name: "Screens" });
+    expect(within(nav).getByRole("link", { name: "Jobs" })).toBeInTheDocument();
+  });
+});

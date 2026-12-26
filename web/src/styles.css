@@ -43,6 +43,7 @@ th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line
 thead th { background: var(--panel); }
 
 .muted, .dim { color: var(--muted); }
+ul.plain { list-style: none; margin: 0.25rem 0; padding: 0; }
 .meta { color: var(--muted); }
 .badge { white-space: nowrap; font-weight: 600; }
 .verdict-pass, .status-pass, .state-built { color: var(--pass); }
@@ -103,3 +104,34 @@ textarea { font: inherit; padding: 4px 6px; }
 .secret { background: var(--panel); border: 1px solid var(--borderline); padding: 8px; overflow-wrap: anywhere; }
 .danger { color: var(--fail); }
 input[type="radio"], input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }   /* WCAG 2.2 target size */
+
+/* S5 tabs and the judge tab (M4.6). */
+nav.tabs { display: flex; gap: 4px; border-right: none; border-bottom: 1px solid var(--line); margin-bottom: 12px; padding: 0; background: none; }
+nav.tabs a { display: inline-block; padding: 6px 12px; text-decoration: none; color: var(--text); border-bottom: 3px solid transparent; }
+nav.tabs a[aria-current="page"] { font-weight: 700; border-bottom-color: var(--link); }
+.two-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+
+/* Agreement chart. Series slots: the dataviz reference palette in fixed order, validated
+   on white (adjacent CVD and normal-vision checks pass). Slots 2-4 are under 3:1, so lines
+   carry end labels and the table beside the chart has every value. Text uses text colours. */
+.chart {
+  margin: 0 0 8px;
+  --series-1: #257de0; --series-2: #f47230; --series-3: #00b894; --series-4: #f2a600;
+  --series-5: #ee7fac; --series-6: #008a17; --series-7: #6a4ce2; --series-8: #ec4647;
+}
+.chart-plot { position: relative; max-width: 760px; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart .tick { fill: var(--muted); font-size: 11px; }
+.chart .end-label { fill: var(--text); font-size: 11px; }
+.chart .series-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .series-dot { stroke: var(--bg); stroke-width: 2; }
+.chart .crosshair { stroke: var(--muted); stroke-width: 1; }
+.chart .hit { fill: transparent; }
+.chart .hit:focus-visible { outline: none; fill: rgba(5, 80, 174, 0.08); }
+.chart-tooltip {
+  position: absolute; top: 0; transform: translateX(-50%); background: var(--bg);
+  border: 1px solid var(--line); padding: 6px 8px; font-size: 0.85em; pointer-events: none; white-space: nowrap;
+}
+.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 0 0 6px; font-size: 0.9em; }
+.line-key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }

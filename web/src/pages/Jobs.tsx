@@ -1,0 +1,186 @@
+import { useSearchParams } from "react-router";
+import {
+  can,
+  useDiscardJob,
+  useJob,
+  useJobs,
+  useMe,
+  useRetryJob,
+  useStartJudge,
+  type JobFilters,
+  type Schemas,
+} from "../api/client";
+import { JobStatus } from "../components/Badges";
+import { MutationError, Query } from "../components/States";
+import { useEvaluationId } from "../evaluation";
+
+const KINDS = ["judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts", "alert"] as const;
+const STATUSES = ["queued", "running", "done", "failed", "dead", "discarded"] as const;
+const RETRYABLE = ["failed", "dead", "discarded"];
+const DISCARDABLE = ["queued", "failed", "dead"];
+
+const time = (value?: string | null) => (value ? value.replace("T", " ").slice(0, 19) : "");
+
+/** Every error of one job, oldest first (PL5.R4). */
+function JobErrors({ jobId }: { jobId: string }) {
+  const job = useJob(jobId);
+  return (
+    <section aria-label={`Errors of ${jobId}`}>
+      <h2>Errors of {jobId}</h2>
+      <Query query={job} what="the job">
+        {(j) =>
+          (j.errors ?? []).length === 0 ? (
+            <p className="muted">No errors.</p>
+          ) : (
+            <ol className="errors">
+              {(j.errors ?? []).map((e) => (
+                <li key={`${e.attempt}-${e.at}`}>
+                  Attempt {e.attempt}, {time(e.at)}: {e.error}
+                </li>
+              ))}
+            </ol>
+          )
+        }
+      </Query>
+    </section>
+  );
+}
+
+function Actions({ job, act }: { job: Schemas["Job"]; act: boolean }) {
+  const retry = useRetryJob();
+  const discard = useDiscardJob();
+  if (!act) return null;
+  return (
+    <>
+      {RETRYABLE.includes(job.status) && (
+        <button type="button" onClick={() => retry.mutate(job.job_id)} disabled={retry.isPending}>
+          Retry
+        </button>
+      )}{" "}
+      {DISCARDABLE.includes(job.status) && (
+        <button type="button" onClick={() => discard.mutate(job.job_id)} disabled={discard.isPending}>
+          Discard
+        </button>
+      )}
+      <MutationError mutation={retry} />
+      <MutationError mutation={discard} />
+    </>
+  );
+}
+
+/** Queue the advisory judge for every run of the chosen evaluation without a result. */
+function StartJudge() {
+  const { eid } = useEvaluationId();
+  const start = useStartJudge();
+  if (!eid) return null;
+  return (
+    <p>
+      <button type="button" onClick={() => start.mutate(eid)} disabled={start.isPending}>
+        Judge evaluation {eid}
+      </button>{" "}
+      <span className="muted">Advisory: the judge never changes a verdict.</span>
+      {start.data && (
+        <span role="status">
+          {" "}
+          {start.data.queued} jobs queued, {start.data.existing} already there ({start.data.provider}{" "}
+          {start.data.model}).
+        </span>
+      )}
+      <MutationError mutation={start} />
+    </p>
+  );
+}
+
+/** S12: the tenant's jobs, the dead-letter list, and retry or discard (PL5). */
+export function Jobs() {
+  const me = useMe();
+  const [params, setParams] = useSearchParams();
+  const filters: JobFilters = {};
+  const kind = params.get("kind");
+  const status = params.get("status");
+  if (kind && (KINDS as readonly string[]).includes(kind)) filters.kind = kind as JobFilters["kind"];
+  if (status && (STATUSES as readonly string[]).includes(status)) filters.status = status as JobFilters["status"];
+  const jobs = useJobs(filters);
+  const selected = params.get("job");
+  const act = can(me.data, "jobs.act");
+  const set = (name: string, value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set(name, value);
+    else next.delete(name);
+    setParams(next);
+  };
+  return (
+    <>
+      <h1>Jobs</h1>
+      <p className="muted">
+        Slow work runs in a worker. A failed attempt is tried again after a backoff; after the last attempt the job is
+        dead and waits here for a maintainer.
+      </p>
+      {can(me.data, "judge.start") && <StartJudge />}
+      <div className="filters">
+        <label>
+          Kind
+          <select value={filters.kind ?? ""} onChange={(e) => set("kind", e.target.value)}>
+            <option value="">all</option>
+            {KINDS.map((k) => (
+              <option key={k}>{k}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Status
+          <select value={filters.status ?? ""} onChange={(e) => set("status", e.target.value)}>
+            <option value="">all</option>
+            {STATUSES.map((s) => (
+              <option key={s}>{s}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <Query query={jobs} what="jobs" empty="No jobs match.">
+        {(rows) => (
+          <table>
+            <caption>Newest first, at most 200 jobs</caption>
+            <thead>
+              <tr>
+                <th scope="col">Job</th>
+                <th scope="col">Kind</th>
+                <th scope="col">Status</th>
+                <th scope="col">Attempts</th>
+                <th scope="col">Last error</th>
+                <th scope="col">Next attempt or finished (UTC)</th>
+                <th scope="col">Queued by</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((j) => (
+                <tr key={j.job_id}>
+                  <td>
+                    <button type="button" className="link" onClick={() => set("job", j.job_id)}>
+                      {j.job_id}
+                    </button>
+                  </td>
+                  <td>{j.kind}</td>
+                  <td>
+                    <JobStatus value={j.status} />
+                  </td>
+                  <td>
+                    {j.attempts} of {j.max_attempts}
+                  </td>
+                  <td>{j.last_error ?? ""}</td>
+                  <td>{j.status === "queued" ? time(j.next_attempt_at) : time(j.finished_at)}</td>
+                  <td>{j.created_by}</td>
+                  <td>
+                    <Actions job={j} act={act} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </Query>
+      {selected && <JobErrors jobId={selected} />}
+    </>
+  );
+}

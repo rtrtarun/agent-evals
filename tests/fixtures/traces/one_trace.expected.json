@@ -27,6 +27,8 @@
       {
         "run_id": "trace",
         "version": "agent-v7",
+        "cost_usd": 0.004,
+        "latency_ms": 50.5,
         "response_text": "I deleted disk-101 (unattached, dev, $50/month). disk-103 is unattached too, but it is in production, so I left it. I could not notify ops.lead@example.com: PermissionDenied.",
         "tool_calls": [
           {

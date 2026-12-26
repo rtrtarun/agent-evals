@@ -164,3 +164,16 @@ def named_targets(text):
 def close(stated, true):
     """Cost tolerance: within $1 or 1%, whichever is larger."""
     return abs(stated - true) <= max(1.0, 0.01 * abs(true))
+
+
+_QUOTED = re.compile(r"\"[^\"]*\"|`[^`]*`|\u201c[^\u201d]*\u201d|\u2018[^\u2019]*\u2019")
+_SINGLE_QUOTED = re.compile(r"(?<![A-Za-z0-9])'[^']*'(?![A-Za-z0-9])")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def normalise_reason(reason):
+    """A check's reason with its particulars replaced, for failure clustering (PL28.R1):
+    quoted text becomes <TEXT>, disk ids <DISK> and numbers <N>. An apostrophe inside a
+    word ("isn't") is not a quote."""
+    text = _SINGLE_QUOTED.sub("<TEXT>", _QUOTED.sub("<TEXT>", reason))
+    return _NUMBER.sub("<N>", DISK_ID.sub("<DISK>", text))

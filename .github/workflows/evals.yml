@@ -33,6 +33,7 @@ jobs:
           python -m evalsuite run --out /tmp/a > /dev/null
           python -m evalsuite run --out /tmp/b > /dev/null
           cmp /tmp/a/report.json /tmp/b/report.json
+          cmp /tmp/a/clusters.json /tmp/b/clusters.json
       - name: Adversarial cases keep their labels (PL29)
         run: python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail
       - name: Committed sample reports are current
@@ -40,6 +41,14 @@ jobs:
           python -m evalsuite run > /dev/null
           python -m evalsuite compare v1 v2 > /dev/null
           git diff --exit-code -- reports/
+      - name: The committed judge run replays from its cache, with no model (PL14.R1)
+        run: |
+          cp reports/judge-ollama/judge_cache.json /tmp/judge-cache.json
+          python -m evalsuite run --out /tmp/judge --judge ollama --judge-model qwen2.5:7b \
+              --judge-cache /tmp/judge-cache.json > /dev/null
+          cmp /tmp/judge/report.json reports/judge-ollama/report.json
+          cmp /tmp/judge/report.md reports/judge-ollama/report.md
+          cmp /tmp/judge-cache.json reports/judge-ollama/judge_cache.json
 
   audit:
     name: Dependency audit
@@ -59,6 +68,28 @@ jobs:
           python -m pip_audit --progress-spinner off
           -r requirements-service.txt -r requirements-judge.txt
           -r requirements-langfuse.txt -r requirements-pytest.txt
+
+  grafana:
+    name: Grafana dashboards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Start Grafana with the provisioned data source and dashboards (M4.2)
+        run: >-
+          docker run -d --name evals-grafana -p 127.0.0.1:3000:3000
+          -e GF_SECURITY_ADMIN_PASSWORD=ci-only-throwaway
+          -e GF_ANALYTICS_REPORTING_ENABLED=false
+          -v "$PWD/deploy/grafana/provisioning:/etc/grafana/provisioning:ro"
+          -v "$PWD/deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro"
+          grafana/grafana:13.4.1
+      - name: The dashboards load with no missing data source (PL6.T2)
+        run: python deploy/grafana/check.py http://127.0.0.1:3000 ci-only-throwaway
+      - name: Grafana's log when the check fails
+        if: failure()
+        run: docker logs evals-grafana
 
   service:
     name: Service with Postgres

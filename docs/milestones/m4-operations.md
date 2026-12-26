@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: built, but for one job kind.** M4.1 to M4.8 are built. PL5 stays "in progress": `langfuse_export` still has no job handler, and the export runs from the CLI (`--langfuse`). Giving it one would put the Langfuse SDK in the service image, which is an owner decision. See [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -16,12 +16,13 @@
 
 | Item | Needed for | Status |
 |---|---|---|
-| Owner signs off M2 (and M3, or runs M4 alongside it) | Everything | |
+| Owner signs off M2 (and M3, or runs M4 alongside it) | Everything | **Done:** M3 merged as pull request #8 (2026-12-25) |
 | D9 Alert channels | M4.4 | **Decided: A, email and one generic webhook** |
 | D10 A judge rubric per request type | M4.6 | **Decided: A, each rubric a new criteria version** |
 | D14 Move online evaluation (PL22) to M4 | M4.8 | **Decided: A** |
 | D11 Online sampling rate | M4.8 | **Decided: A, 5% of traces, at most 10,000 a day per tenant** |
-| Dependencies: `prometheus-client`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp` | M4.2, M4.3 | Pinned in `requirements-service.txt` |
+| Dependencies: `prometheus-client`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp` | M4.2, M4.3 | **Approved** (2026-12-26): `prometheus-client==0.27.0`, `opentelemetry-sdk==1.46.2`, `opentelemetry-exporter-otlp-proto-http==1.46.2`; pinned with M4.2 and M4.3 |
+| The judge job's runtime | M4.1 | **Decided** (2026-12-26): DeepEval in the worker; the image installs `requirements-judge.txt` |
 
 **Carried over from M3** (owner decisions at the M3 close-out, 2026-12-25):
 
@@ -44,7 +45,7 @@
 
 ### M4.1 Job queue, retry and dead letters (PL5)
 
-**Covers** PL5.R1–R7, PL5.T1–T3. **Size** 6 days. **Builds on** M3.0's job table.
+**Covers** PL5.R1–R7, PL5.T1–T3. **Size** 6 days. **Builds on** M3.0's job table. **Status: built** ([01-job-queue.md](../implementation/m4/01-job-queue.md)). The judge key also names the evaluation and provider; the export job waits for a `langfuse_export` handler.
 
 **Build**
 
@@ -68,7 +69,7 @@
 
 ### M4.2 Metrics and Grafana (PL6)
 
-**Covers** PL6.R1–R4, PL6.T1–T2. **Size** 4 days.
+**Covers** PL6.R1–R4, PL6.T1–T2. **Size** 4 days. **Status: built** ([02-metrics.md](../implementation/m4/02-metrics.md)), except R4 (should). Counts are read from the store at scrape time, through one aggregate-only function.
 
 **Build**
 
@@ -84,7 +85,7 @@
 
 ### M4.3 OpenTelemetry tracing (PL7)
 
-**Covers** PL7.R1–R4, PL7.T1–T2. **Size** 3 days.
+**Covers** PL7.R1–R4, PL7.T1–T2. **Size** 3 days. **Status: built** ([03-tracing.md](../implementation/m4/03-tracing.md)). A job carries the trace context of the request that queued it, so judging an evaluation is one trace.
 
 **Build**
 
@@ -99,7 +100,7 @@
 
 ### M4.4 Alerts (PL18)
 
-**Covers** PL18.R1–R3, PL18.T1–T2. **Size** 4 days. **Needs** D9.
+**Covers** PL18.R1–R3, PL18.T1–T2. **Size** 4 days. **Needs** D9. **Status: built** ([04-alerts.md](../implementation/m4/04-alerts.md)). The evaluator runs in the worker rather than in a separate scheduler process, and sending is a job, so a failed send is retried and ends as a dead letter. The five-minute check on the VM is not done.
 
 **Build**
 
@@ -116,7 +117,7 @@
 
 ### M4.5 Cost and latency (PL15)
 
-**Covers** PL15.R1–R3, PL15.T1–T2. **Size** 3 days.
+**Covers** PL15.R1–R3, PL15.T1–T2. **Size** 3 days. **Status: built** ([05-cost-latency.md](../implementation/m4/05-cost-latency.md)). The judge limit is a per-tenant setting next to the hourly evaluation limit.
 
 **Build**
 
@@ -131,7 +132,7 @@
 
 ### M4.6 Judge calibration and alignment (PL14)
 
-**Covers** PL14.R1–R6, PL14.T1–T2. **Size** 5 days. **Decided** D10 A for R3.
+**Covers** PL14.R1–R6, PL14.T1–T2. **Size** 5 days. **Decided** D10 A for R3. **Status: built** ([06-calibration.md](../implementation/m4/06-calibration.md)). Calibration is computed from the stored, insert-only judge results rather than copied into a table. Alignment results are kept apart from the run's own judge result.
 
 **Build**
 
@@ -153,7 +154,7 @@
 
 ### M4.7 Failure clustering (PL28)
 
-**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days.
+**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling from clusters was left to M4.8 and is not built.
 
 **Build**
 
@@ -173,7 +174,7 @@
 
 ### M4.8 Online evaluation (PL22)
 
-**Covers** PL22.R1–R4, PL22.T1–T2. **Size** 6 days. **Needs** M4.1 and M3.2. Moved here by D14 A.
+**Covers** PL22.R1–R4, PL22.T1–T2. **Size** 6 days. **Needs** M4.1 and M3.2. Moved here by D14 A. **Status: built** ([08-online.md](../implementation/m4/08-online.md)). The poll runs in the worker's tick, as M4.4's evaluator does, not in a scheduler process. The OTLP receiver scores in the request, so only Langfuse traces become `online_score` jobs. A trace needs a `request_type:<type>` tag to be graded.
 
 **Build**
 

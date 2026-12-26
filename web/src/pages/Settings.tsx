@@ -1,7 +1,17 @@
 import { useState } from "react";
-import { can, exportUrl, useApiKeys, useCreateKey, useMe, useRevokeKey, type Schemas } from "../api/client";
+import {
+  can,
+  exportUrl,
+  useApiKeys,
+  useCreateKey,
+  useMe,
+  useOnlineSettings,
+  useRevokeKey,
+  useSetOnline,
+  type Schemas,
+} from "../api/client";
 import { MutationError, Query } from "../components/States";
-import { when } from "../format";
+import { percent, when } from "../format";
 import { Integrations, Tenants } from "./SettingsAdmin";
 import { ROLES } from "./Members";
 
@@ -100,6 +110,60 @@ function ApiKeys() {
   );
 }
 
+/** PL22: online evaluation of live traces, on or off, and the tag a trace must carry (D7). */
+function OnlineSettings() {
+  const settings = useOnlineSettings();
+  return (
+    <section aria-labelledby="online-settings-heading">
+      <h2 id="online-settings-heading">Online evaluation</h2>
+      <Query query={settings} what="online evaluation settings">
+        {(s) => <OnlineForm key={`${s.enabled}-${s.tag ?? ""}`} current={s} />}
+      </Query>
+    </section>
+  );
+}
+
+function OnlineForm({ current }: { current: Schemas["OnlineSettings"] }) {
+  const save = useSetOnline();
+  const [enabled, setEnabled] = useState(current.enabled);
+  const [tag, setTag] = useState(current.tag ?? "");
+  return (
+    <>
+      <p className="muted">
+        Scores {percent(current.rate)} of the live traces that carry the tag, at most {current.daily_cap} a UTC day. A trace
+        needs a <code>request_type:&lt;type&gt;</code> tag to be graded. The worker polls the Langfuse integration; OTLP
+        exports go to <code>POST /api/v1/online/traces</code>.
+      </p>
+      <form
+        className="row"
+        aria-label="Online evaluation"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save.mutate({ enabled, tag: tag || null });
+        }}
+      >
+        <label>
+          <input type="checkbox" checked={enabled} onChange={(event) => setEnabled(event.target.checked)} /> On
+        </label>
+        <label>
+          Tag
+          <input maxLength={100} required={enabled} value={tag} onChange={(event) => setTag(event.target.value)} />
+        </label>
+        <button type="submit" disabled={save.isPending}>
+          Save
+        </button>
+      </form>
+      <MutationError mutation={save} />
+      {current.updated_by && current.updated_at && (
+        <p className="muted">
+          Last changed {when(current.updated_at)} by {current.updated_by}
+          {current.cursor ? ` · Langfuse read up to ${when(current.cursor)}` : ""}
+        </p>
+      )}
+    </>
+  );
+}
+
 /** S16: tenant, API keys, integrations and, for service admins, every tenant (PL1, PL2). */
 export function Settings() {
   const me = useMe();
@@ -126,6 +190,7 @@ export function Settings() {
       )}
       {can(me.data, "keys.manage") && <ApiKeys />}
       {can(me.data, "integrations.manage") && <Integrations />}
+      {can(me.data, "online.manage") && <OnlineSettings />}
       {can(me.data, "tenants.manage") && <Tenants />}
     </>
   );

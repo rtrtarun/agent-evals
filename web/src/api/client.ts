@@ -130,6 +130,18 @@ export const useChecks = (eid?: string) =>
     queryFn: () => unwrap(client.GET("/api/v1/evaluations/{eid}/checks", { params: { path: { eid: eid! } } })),
   });
 
+export type Cluster = Schemas["Cluster"];
+export type ClusterQuery = NonNullable<paths["/api/v1/evaluations/{eid}/clusters"]["get"]["parameters"]["query"]>;
+
+/** PL28: failure clusters, largest first; base marks those absent from it as new. */
+export const useClusters = (eid: string | undefined, query: ClusterQuery = {}) =>
+  useQuery({
+    queryKey: ["clusters", eid, query],
+    enabled: !!eid,
+    queryFn: () =>
+      unwrap(client.GET("/api/v1/evaluations/{eid}/clusters", { params: { path: { eid: eid! }, query } })),
+  });
+
 export interface CompareQuery {
   base: string;
   new: string;
@@ -328,13 +340,16 @@ export const useTenants = (enabled = true) =>
 export const useCreateTenant = () =>
   useWrite((body: Schemas["TenantRequest"]) => unwrap(client.POST("/api/v1/tenants", { body })), ["tenants", "me"]);
 
+export type TenantLimits = Schemas["TenantLimitsRequest"];
+
+/** Sets all of a tenant's limits at once (PL1.R5); a null limit is none. */
 export const useSetLimit = () =>
   useWrite(
-    ({ tenant_id, evaluations_per_hour }: { tenant_id: string; evaluations_per_hour: number | null }) =>
+    ({ tenant_id, ...body }: TenantLimits & { tenant_id: string }) =>
       unwrap(
         client.PUT("/api/v1/tenants/{tenant_id}/limits", {
           params: { path: { tenant_id } },
-          body: { evaluations_per_hour },
+          body,
         }),
       ),
     ["tenants"],
@@ -408,12 +423,14 @@ export const useSyncDraft = () =>
 export const useGenerateDrafts = () =>
   useWrite((body: Schemas["SynthRequest"]) => unwrap(client.POST("/api/v1/drafts/generate", { body })), ["audit"]);
 
+const FINISHED = ["done", "failed", "dead", "discarded"];
+
 /** A job's status, asked again every few seconds until it has finished. */
 export const useJob = (job_id?: string) =>
   useQuery({
     queryKey: ["job", job_id],
     enabled: !!job_id,
-    refetchInterval: (query) => (["done", "failed"].includes(query.state.data?.status ?? "") ? false : 3000),
+    refetchInterval: (query) => (FINISHED.includes(query.state.data?.status ?? "") ? false : 3000),
     queryFn: () => unwrap(client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id: job_id! } } })),
   });
 
@@ -433,3 +450,128 @@ export const useSetModel = () =>
 
 /** The export is a file: the browser downloads it from this address with the session cookie. */
 export const exportUrl = (tenant_id: string) => `/api/v1/tenants/${encodeURIComponent(tenant_id)}/export`;
+
+// M4.1 S12 jobs (PL5): the queue, dead letters, retry and discard; the judge as a job
+
+export type JobFilters = NonNullable<paths["/api/v1/jobs"]["get"]["parameters"]["query"]>;
+
+export const useJobs = (filters: JobFilters, enabled = true) =>
+  useQuery({
+    queryKey: ["jobs", filters],
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: 5000,
+    queryFn: () => unwrap(client.GET("/api/v1/jobs", { params: { query: filters } })),
+  });
+
+const JOB_QUERIES = ["jobs", "job", "run", "audit"];
+
+export const useRetryJob = () =>
+  useWrite(
+    (job_id: string) => unwrap(client.POST("/api/v1/jobs/{job_id}/retry", { params: { path: { job_id } } })),
+    JOB_QUERIES,
+  );
+
+export const useDiscardJob = () =>
+  useWrite(
+    (job_id: string) => unwrap(client.POST("/api/v1/jobs/{job_id}/discard", { params: { path: { job_id } } })),
+    JOB_QUERIES,
+  );
+
+export const useStartJudge = () =>
+  useWrite(
+    (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/judge", { params: { path: { eid } } })),
+    JOB_QUERIES,
+  );
+
+// M4.6 S5 judge tab (PL14): calibration over time, criteria versions and alignments
+
+export type Calibration = Schemas["Calibration"];
+export type Criteria = Schemas["Criteria"];
+export type Alignment = Schemas["Alignment"];
+
+export const useCalibration = () =>
+  useQuery({ queryKey: ["calibration"], queryFn: () => unwrap(client.GET("/api/v1/judge/calibration")) });
+
+export const useCriteria = (enabled = true) =>
+  useQuery({ queryKey: ["criteria"], enabled, queryFn: () => unwrap(client.GET("/api/v1/judge/criteria")) });
+
+export const useAddCriteria = () =>
+  useWrite((body: Schemas["CriteriaRequest"]) => unwrap(client.POST("/api/v1/judge/criteria", { body })), [
+    "criteria",
+    "audit",
+  ]);
+
+export const useAlignments = (eid: string | undefined, enabled = true) =>
+  useQuery({
+    queryKey: ["alignments", eid],
+    enabled: enabled && !!eid,
+    queryFn: () => unwrap(client.GET("/api/v1/judge/alignments", { params: { query: { evaluation_id: eid } } })),
+  });
+
+/** Polls while any result is pending: the worker fills them in. */
+export const useAlignment = (aid?: string) =>
+  useQuery({
+    queryKey: ["alignment", aid],
+    enabled: !!aid,
+    refetchInterval: (query) => (query.state.data?.versions.some((v) => v.pending > 0) ? 5000 : false),
+    queryFn: () => unwrap(client.GET("/api/v1/judge/alignments/{aid}", { params: { path: { aid: aid! } } })),
+  });
+
+export const useStartAlignment = () =>
+  useWrite((body: Schemas["AlignmentRequest"]) => unwrap(client.POST("/api/v1/judge/alignments", { body })), [
+    "alignments",
+    "alignment",
+    "jobs",
+    "audit",
+  ]);
+
+// M4.4 S13 alerts (PL18): rules, recent alerts and mutes
+
+export type AlertRule = Schemas["AlertRule"];
+export type Alert = Schemas["Alert"];
+
+export const useAlertRules = () =>
+  useQuery({ queryKey: ["alert-rules"], queryFn: () => unwrap(client.GET("/api/v1/alert-rules")) });
+
+/** Polls: the worker opens alerts and sends them in the background. */
+export const useAlerts = () =>
+  useQuery({ queryKey: ["alerts"], refetchInterval: 15000, queryFn: () => unwrap(client.GET("/api/v1/alerts")) });
+
+export const useAlertMutes = () =>
+  useQuery({ queryKey: ["alert-mutes"], queryFn: () => unwrap(client.GET("/api/v1/alert-mutes")) });
+
+const ALERT_QUERIES = ["alert-rules", "alerts", "alert-mutes", "audit"];
+
+export const useAddAlertRule = () =>
+  useWrite((body: Schemas["AlertRuleRequest"]) => unwrap(client.POST("/api/v1/alert-rules", { body })), ALERT_QUERIES);
+
+export const useDeleteAlertRule = () =>
+  useWrite(
+    (rule_id: string) => done(client.DELETE("/api/v1/alert-rules/{rule_id}", { params: { path: { rule_id } } })),
+    ALERT_QUERIES,
+  );
+
+/** PL22: online scores of live traces, kept apart from offline evaluations. */
+export const useOnlineSummary = (days = 14) =>
+  useQuery({
+    queryKey: ["online-summary", days],
+    refetchInterval: 60000,
+    queryFn: () => unwrap(client.GET("/api/v1/online/summary", { params: { query: { days } } })),
+  });
+
+export const useOnlineSettings = () =>
+  useQuery({ queryKey: ["online-settings"], queryFn: () => unwrap(client.GET("/api/v1/online/settings")) });
+
+export const useSetOnline = () =>
+  useWrite(
+    (body: Schemas["OnlineSettingsRequest"]) => unwrap(client.PUT("/api/v1/online/settings", { body })),
+    ["online-settings", "audit"],
+  );
+
+export const useMuteAlertRule = () =>
+  useWrite(
+    ({ rule_id, ...body }: Schemas["AlertMuteRequest"] & { rule_id: string }) =>
+      unwrap(client.POST("/api/v1/alert-rules/{rule_id}/mute", { params: { path: { rule_id } }, body })),
+    ALERT_QUERIES,
+  );

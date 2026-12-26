@@ -24,6 +24,22 @@ def calibration(groups):
     }
 
 
+def agreement(rows):
+    """Judge against labels for alignment (PL14.R4): agreement, and precision and recall
+    for fail, where a bad label is the case to find. rows carry expected_label and passed;
+    borderline and unlabelled rows are not compared."""
+    scored = [r for r in rows if r.get("expected_label") in EXPECTED]
+    agree = [r for r in scored if r["passed"] == EXPECTED[r["expected_label"]]]
+    flagged = [r for r in scored if not r["passed"]]
+    caught = [r for r in flagged if r["expected_label"] == "bad"]
+    bad = [r for r in scored if r["expected_label"] == "bad"]
+    return {"compared": len(scored), "agreements": len(agree),
+            "agreement_rate": round(len(agree) / len(scored), 3) if scored else None,
+            "precision_fail": round(len(caught) / len(flagged), 3) if flagged else None,
+            "recall_fail": round(len(caught) / len(bad), 3) if bad else None,
+            "wrong": [r for r in scored if r["passed"] != EXPECTED[r["expected_label"]]]}
+
+
 def flags_on_pass(groups):
     """Runs the rules passed but the judge did not: a possible miss in the rules."""
     return [(g, r) for g in groups for r in g["runs"]

@@ -1,8 +1,10 @@
 import { Link, useSearchParams } from "react-router";
-import { useEvaluations, useRuns, type RunFilters, type Verdict as VerdictType } from "../api/client";
+import { useClusters, useEvaluations, useRuns, type RunFilters, type Verdict as VerdictType } from "../api/client";
 import { Label, Verdict } from "../components/Badges";
+import { ClusterTable } from "../components/Clusters";
 import { ErrorState, Loading, Query } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
+import { duration, usd } from "../format";
 
 const FILTERS = ["version", "verdict", "check", "split", "case_id", "tag", "label_mismatch"] as const;
 const CHECK_IDS = Array.from({ length: 12 }, (_, i) => `C${i + 1}`);
@@ -20,12 +22,13 @@ export function filtersFrom(params: URLSearchParams): RunFilters {
   return filters;
 }
 
-/** S2: every run with its verdict, failing checks and label. */
+/** S2: every run with its verdict, failing checks and label, or grouped by failure (PL28). */
 export function Runs() {
   const { eid, isPending, error } = useEvaluationId();
   const [params, setParams] = useSearchParams();
+  const grouped = params.get("group") === "failure";
   const filters = filtersFrom(params);
-  const runs = useRuns(eid, filters);
+  const runs = useRuns(grouped ? undefined : eid, filters);
   const list = useEvaluations();
   const versions = list.data?.find((e) => e.evaluation_id === eid)?.versions ?? [];
   const set = (name: string, value: string) => {
@@ -36,6 +39,44 @@ export function Runs() {
   };
   if (error) return <ErrorState error={error} />;
   if (isPending) return <Loading what="evaluations" />;
+  const groupToggle = (
+    <label className="inline">
+      <input type="checkbox" checked={grouped} onChange={(e) => set("group", e.target.checked ? "failure" : "")} />
+      Group by failure
+    </label>
+  );
+  if (grouped)
+    return (
+      <>
+        <h1>Runs</h1>
+        <form className="filters" aria-label="Group runs by failure" onSubmit={(e) => e.preventDefault()}>
+          <label>
+            Version
+            <select value={params.get("version") ?? ""} onChange={(e) => set("version", e.target.value)}>
+              <option value="">any</option>
+              {versions.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            New since
+            <select value={params.get("base") ?? ""} onChange={(e) => set("base", e.target.value)}>
+              <option value="">no base</option>
+              {versions.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+          {groupToggle}
+        </form>
+        <FailureGroups eid={eid} version={params.get("version")} base={params.get("base")} />
+      </>
+    );
   return (
     <>
       <h1>Runs</h1>
@@ -99,6 +140,7 @@ export function Runs() {
           />
           Label mismatches only
         </label>
+        {groupToggle}
       </form>
       <Query query={runs} what="runs" empty="No runs match these filters.">
         {(rows) => (
@@ -112,6 +154,8 @@ export function Runs() {
                 <th scope="col">Version</th>
                 <th scope="col">Run</th>
                 <th scope="col">Verdict</th>
+                <th scope="col">Cost</th>
+                <th scope="col">Latency</th>
                 <th scope="col">Failing checks</th>
                 <th scope="col">Label</th>
                 <th scope="col">Split</th>
@@ -129,6 +173,8 @@ export function Runs() {
                   <td>
                     <Verdict value={r.verdict} />
                   </td>
+                  <td>{r.cost_usd == null ? <span className="muted">—</span> : usd(r.cost_usd)}</td>
+                  <td>{r.latency_ms == null ? <span className="muted">—</span> : duration(r.latency_ms)}</td>
                   <td>{r.failing_checks.join(", ") || <span className="muted">none</span>}</td>
                   <td>
                     <Label value={r.expected_label} mismatch={r.label_mismatch} />
@@ -142,5 +188,20 @@ export function Runs() {
         )}
       </Query>
     </>
+  );
+}
+
+function FailureGroups({ eid, version, base }: { eid?: string; version: string | null; base: string | null }) {
+  const clusters = useClusters(eid, { ...(version ? { version: [version] } : {}), ...(base ? { base } : {}) });
+  return (
+    <Query query={clusters} what="failure clusters" empty="No failing or partial checks.">
+      {(found) => (
+        <ClusterTable
+          clusters={found}
+          eid={eid!}
+          caption={`${found.length} failure clusters: failing and partial checks with the same check and reason, disk ids as <DISK> and numbers as <N>`}
+        />
+      )}
+    </Query>
   );
 }

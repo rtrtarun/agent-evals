@@ -270,9 +270,24 @@ class Service(unittest.TestCase):
     def _remove(self, eid):
         import psycopg
         with psycopg.connect(self.database.url, autocommit=True) as conn:
-            for table in ("comparisons", "judge_results", "check_results", "run_results",
+            for table in ("comparisons", "judge_results", "judge_inputs", "check_results",
+                          "run_results",
                           "manifests", "evaluations"):
                 conn.execute(f"DELETE FROM {table} WHERE evaluation_id = %s", (eid,))
+
+    def test_pl28_clusters_of_a_stored_evaluation_match_the_sdk(self):
+        from evalsuite import api
+        found = self.get(f"/evaluations/{self.eid}/clusters", base="v1", version="v2")
+        self.assertEqual(found, json.loads(json.dumps(api.clusters(self.result, "v1", ["v2"]))))
+        self.assertTrue(any(c["new"] for c in found))
+        everything = self.get(f"/evaluations/{self.eid}/clusters")
+        failing = [c for g in self.result["groups"]
+                   for c in [c for r in g["runs"] for c in r["checks"]] + g["group_checks"]
+                   if c["status"] in ("FAIL", "PARTIAL")]
+        self.assertEqual(sum(c["size"] for c in everything), len(failing))
+        self.assertTrue(all(c["new"] is None for c in everything))
+        self.get(f"/evaluations/{self.eid}/clusters", status=400, base="v9")
+        self.get("/evaluations/nope/clusters", status=404)
 
     def test_checks_datasets_and_features(self):
         checks = self.get(f"/evaluations/{self.eid}/checks")
@@ -301,10 +316,12 @@ class Service(unittest.TestCase):
                                             "/api/v1/redaction", "/api/v1/drafts"))
                  and "review" not in r.path]
         self.assertGreaterEqual(len(paths), 13)
-        writable = {"/api/v1/evaluations"}
+        writable = {"/api/v1/evaluations": "POST", "/api/v1/judge/criteria": "POST",
+                    "/api/v1/judge/alignments": "POST", "/api/v1/alert-rules": "POST",
+                    "/api/v1/online/settings": "PUT"}
         for path in paths:
             for method in ("POST", "PUT", "PATCH", "DELETE"):
-                if path in writable and method == "POST":
+                if writable.get(path) == method:
                     continue
                 response = self.client.request(method, path.replace("{", "").replace("}", ""))
                 self.assertEqual(response.status_code, 405, f"{method} {path}")

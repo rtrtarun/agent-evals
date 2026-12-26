@@ -47,7 +47,7 @@ All seven stages are built on branch `feat/m3-data-loop` (pull request #8). Merg
 
 **Left for later, by decision or by plan:**
 
-- PL19 stays "in progress": automatic retries of held imports (PL21.R8) come with M4's job queue.
+- PL19 stays "in progress": automatic retries of held imports (PL19.R8) come with M4's job queue. Done in [M4.1](../m4/01-job-queue.md); PL19 is now built.
 - Synthetic drafts use Anthropic models only; OpenAI and Ollama are deferred to M4, with Ollama limited to one operator-configured endpoint (owner decision).
 - Langfuse prompt management is not read for the version map; deferred to the M4 backlog (owner decision).
 

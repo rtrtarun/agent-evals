@@ -66,6 +66,9 @@ class ToolCall:
         return [str(i).lower() for i in ids]
 
 
+VERDICT_FREE = ("cost_usd", "latency_ms")   # PL15: recorded and shown, never graded
+
+
 @dataclass(frozen=True)
 class Run:
     run_id: str
@@ -73,6 +76,8 @@ class Run:
     response_text: str
     tool_calls: tuple = ()
     expected_label: str = None
+    cost_usd: float = None     # the assistant's cost for the run, from trace metadata
+    latency_ms: float = None   # and its latency; no check reads either (PL15.R1)
 
 
 @dataclass(frozen=True)
@@ -110,6 +115,15 @@ def load_inventory(records, source):
         _require(disk.disk_id not in inventory, f"{where}: duplicate disk_id")
         inventory[disk.disk_id] = disk
     return inventory
+
+
+def _measure(value, where):
+    """An optional cost or latency: None, or a number of zero or more."""
+    if value is None:
+        return None
+    _require(isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0,
+             f"{where} must be a number of zero or more")
+    return float(value)
 
 
 def _load_calls(raw, source):
@@ -160,7 +174,8 @@ def parse_case(raw, source, base_dir=None):
         expect = raw["expectations"]
         runs = tuple(
             Run(r["run_id"], r["version"], r["response_text"],
-                _load_calls(r.get("tool_calls", []), source), r.get("expected_label"))
+                _load_calls(r.get("tool_calls", []), source), r.get("expected_label"),
+                *(_measure(r.get(k), f"{source}: {k}") for k in VERDICT_FREE))
             for r in raw["runs"])
         case = Case(
             raw["case_id"], raw["request"], raw["request_type"],

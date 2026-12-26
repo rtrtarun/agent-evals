@@ -4,6 +4,8 @@
     {
       "id": "4bf92f3577b34da6a3ce929d0e0e4736",
       "version": "agent-v6",
+      "cost_usd": 0.004,
+      "latency_ms": 50.5,
       "tags": [
         "eval",
         "version:agent-v7"

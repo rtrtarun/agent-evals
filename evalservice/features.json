@@ -40,14 +40,14 @@
       "id": "PL6",
       "name": "Metrics and Grafana",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl6-metrics-and-grafana-dashboards"
     },
     {
       "id": "PL7",
       "name": "OpenTelemetry",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl7-opentelemetry-tracing"
     },
     {
@@ -96,14 +96,14 @@
       "id": "PL14",
       "name": "Judge calibration tracking",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl14-judge-calibration-tracking"
     },
     {
       "id": "PL15",
       "name": "Cost and latency",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl15-cost-and-latency-tracking"
     },
     {
@@ -124,14 +124,14 @@
       "id": "PL18",
       "name": "Alerts",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl18-alerts"
     },
     {
       "id": "PL19",
       "name": "Redaction",
       "milestone": "M3",
-      "status": "in progress",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl19-personal-data-redaction"
     },
     {
@@ -152,7 +152,7 @@
       "id": "PL22",
       "name": "Online evaluation",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl22-online-evaluation"
     },
     {
@@ -194,7 +194,7 @@
       "id": "PL28",
       "name": "Failure clustering",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl28-failure-clustering-f8"
     },
     {

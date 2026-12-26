@@ -95,6 +95,19 @@ class Judge(unittest.TestCase):
         with self.assertRaises(judge.JudgeError):
             judge.DeepEvalJudge("ollama")
 
+    def test_m4_1_judge_items_cover_every_run_and_score_like_apply(self):
+        from evalsuite import api
+        items = api.judge_items(self.cases)
+        runs = {(c.case_id, r.version, r.run_id) for c in self.cases for r in c.runs}
+        self.assertEqual({(i["case_id"], i["version"], i["run_id"]) for i in items}, runs)
+        groups = self.judged({"x": 0.2})
+        for item in items[:5]:
+            one = next(r for g in groups if g["case_id"] == item["case_id"]
+                       and g["version"] == item["version"] for r in g["runs"]
+                       if r["run_id"] == item["run_id"])
+            self.assertEqual(api.judge_item(judge.FakeJudge({"x": 0.2}), item["item"]),
+                             one["judge"])
+
     def test_cache_key_depends_on_model(self):
         item = {"request": "q", "inventory": [], "response": "a", "tool_calls": []}
         one, two = judge.FakeJudge(), judge.FakeJudge()
