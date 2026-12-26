@@ -94,6 +94,8 @@ How common each capability is in each kind of product: ● usual, ◐ in some, �
 | MCP server for coding assistants | ● | ● | ◐ | ◐ | ○ | ○ | ○ | ● read-only |
 | Prompt playground | ● | ● | ◐ | ○ | ○ | ◐ | ○ | ○ out of scope: we do not run the assistant's prompts |
 | Coverage of production usage by the test set | ◐ | ◐ | ○ | ○ | ○ | ○ | ○ | ○ |
+| Traceability from company requirements to cases and results | ○ | ◐ | ○ | ○ | ◐ | ○ | ○ | ○ |
+| One test set grades several implementations of the same job (tool names mapped to abstract actions) | ○ | ◐ | ◐ | ● | ○ | ◐ | ● | ○ cases name one assistant's tools |
 
 ### 2.5 Enterprise
 
@@ -129,6 +131,7 @@ Products of kinds A, B, C and F mostly give soft scores. Few products, and only 
 6. **Coverage.** Nothing shows which production intents and tools the test set misses.
 7. **Balance.** The checks punish acting without confirmation, but nothing punishes asking for confirmation that a read-only request did not need.
 8. **Multi-agent runs.** Recordings have no notion of which agent made a call, so a failure in a run with subagents cannot be pinned on one of them.
+9. **Tied to one implementation.** Cases name the assistant's own tools, and nothing links a case to the company requirement it protects. Requirements-management tools have traced requirements to tests for years, and research on machine-readable verification specifications applies the idea to black-box AI systems. Evaluation products mostly lack it.
 
 ---
 
