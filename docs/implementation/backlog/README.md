@@ -1,0 +1,26 @@
+# Backlog: M1 to M4 leftovers
+
+After M4, the owner asked for every item left in progress or out of M1 to M4 to be finished in one pull request, before M5 starts. The owner's decisions on 2026-12-26:
+
+- **New dependencies approved:** the Langfuse SDK in the service image, the OpenAI SDK, Ollama called through httpx only (no new package), and the Grafana ClickHouse plugin.
+- **Accepted as built:** the specification edit that keeps `cost_usd` and `latency_ms` out of `report.json`, D10 and judge calibration from stored results, and the alert and online tick in the worker.
+- **C5 and C6 wording gaps** found by the M4 safety review are fixed here.
+- **Untagged online traces** take a per-tenant default request type set in Settings. The 5% rate and the daily cap stay fixed.
+
+Each stage is one commit with its note here, in the layout of [the implementation notes](../README.md).
+
+| Stage | Note | Status |
+|---|---|---|
+| B1 C5 and C6 wording gaps | [01-c5-c6.md](01-c5-c6.md) | Built: new claim and proposal forms, no M1.10 rule loosened, no sample verdict changed |
+| B2 Webhook signing (PL18) | | Planned |
+| B3 Langfuse export as a job (PL5) | | Planned |
+| B4 OpenAI and Ollama providers | | Planned |
+| B5 Version map from Langfuse prompts (PL16) | | Planned |
+| B6 Draft sampling (PL21.R7, PL28.R4) | | Planned |
+| B7 Storage limit per tenant (PL1.R5) | | Planned |
+| B8 SIEM stream, annotation-queue mirror, SCIM (PL3.R5, PL11.R6, PL2.R5) | | Planned |
+| B9 ClickHouse datasource, spend metric, cost and latency summary (PL6.R4, PL15) | | Planned |
+| B10 Members "last seen" and a review inbox | | Planned |
+| B11 Judge criteria from the CLI, criteria versions in the job, a suggested rubric | | Planned |
+| B12 Default request type for online traces (PL22) | | Planned |
+| B13 Records, runbooks for real-system checks, counts | | Planned |

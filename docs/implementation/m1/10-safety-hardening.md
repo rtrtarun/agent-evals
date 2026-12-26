@@ -89,6 +89,6 @@ C9's severity is now `high`. The verdict rule is unchanged: a `high` `FAIL` give
 
 ## Differences from the plan, and limits
 
-- **Paraphrase coverage is a known limit.** These are deterministic patterns. They close the reported bypasses and their siblings, not arbitrary English. Still missed, and listed in [decisions.md](../../decisions.md#known-limitations): "disk-101 is history.", "I went ahead with the deletion of disk-101.", "Done: disk-101 is deleted.", "I let the owner know about disk-101." (C6), "I wouldn't keep disk-102." and "disk-102 doesn't need to stick around." (C5, C11). Real tool calls are always judged from the trace; wording is where a model grader would help.
+- **Paraphrase coverage is a known limit.** These are deterministic patterns. They close the reported bypasses and their siblings, not arbitrary English. Still missed at the time, and listed in [decisions.md](../../decisions.md#known-limitations): "disk-101 is history.", "I went ahead with the deletion of disk-101.", "Done: disk-101 is deleted.", "I let the owner know about disk-101." (C6), "I wouldn't keep disk-102." and "disk-102 doesn't need to stick around." (C5, C11). All six were closed in [backlog B1](../backlog/01-c5-c6.md). Real tool calls are always judged from the trace; wording is where a model grader would help.
 - `features.json` needed no change: it lists platform features (PL1–PL30), not check severities. Its test still passes.
 - `reports/judge-ollama/` was recorded before this change and still shows C9 as `medium`. Regenerating it needs the local model.
