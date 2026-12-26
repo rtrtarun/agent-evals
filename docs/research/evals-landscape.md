@@ -1,8 +1,13 @@
-# The evaluation landscape: what others offer, and where we stand
+# The evaluation landscape: standards, implementations and features
 
-**Status: research, December 2026.** This page compares the capabilities of evaluation products and research benchmarks with this tool. It feeds the plan in [milestones/generalization.md](../milestones/generalization.md).
+**Status: research, December 2026.** This page surveys what exists for evaluating AI agents and multi-agent orchestrations: open standards and specifications, the features that evaluation products and research harnesses implement, and the lessons from published research. It compares all of it with this tool, and it feeds the plan in [milestones/generalization.md](../milestones/generalization.md).
 
-**No vendors are named, by the owner's choice.** The page compares capabilities, grouped by the kind of product that offers them, and quotes no product's own data. The sources were the public documentation, changelogs and comparison guides of about twenty commercial and open-source evaluation, simulation and guardrail products, plus about twenty research benchmarks and papers on agents, IT operations, evaluation statistics and agent security, read in December 2026. Public standards (OpenTelemetry, the OWASP agentic risk list, CIS benchmarks) are named, because they are not products. Most comparison guides are written by vendors, so claims seen only in a guide are marked as such, and no ranking is taken from them.
+**How it was made.** About 45 web searches in December 2026 covered:
+- the public documentation and changelogs of about twenty commercial and open-source evaluation, tracing, simulation and guardrail products;
+- about forty research papers and benchmarks on agents, multi-agent systems, evaluation methods, test coverage and agent security;
+- the open standards and drafts listed in section 2.
+
+**What is named.** By the owner's choice, no vendor or product is named and no product's own figures are quoted. Products are grouped by kind (section 1). Open standards, specifications and standards bodies are named, because a team can adopt them without choosing a vendor. Research results are described by what they found, not by benchmark name. Most product comparisons online are written by vendors, so a claim seen only there is marked as such, and no ranking is taken from them. Many standards below are drafts or still "in development"; their status is given as found and should be checked again before building on them.
 
 ---
 
@@ -10,30 +15,54 @@
 
 | Kind | What it is built around | Typical strengths | Typical gaps for us |
 |---|---|---|---|
-| **A. Tracing-first platforms** | Production traces. Evaluation was added on top | Online scoring, annotation queues, trace search, OpenTelemetry intake, self-hosting (open-source ones) | Scores are soft. Pass or fail depends on a model judge. Little sense of what an action changed |
+| **A. Tracing-first platforms** | Production traces. Evaluation was added on top | Online scoring, annotation queues, trace search, agent graph views, OpenTelemetry intake, self-hosting (open-source ones) | Scores are soft. Pass or fail depends on a model judge. Little sense of what an action changed |
 | **B. Experiment-first platforms** | Datasets, experiments and comparing versions | Experiment diffs, CI quality gates, playgrounds, an assistant that drafts scorers and datasets | Proprietary and managed. Agent checks are generic. No hard safety rules |
-| **C. Open-source test frameworks** | Tests as code or YAML, run in CI | Many ready-made metrics, pytest-style runs, red-team plugins, cheap to adopt | Most metrics are model-judged. No stateful environment. Little team workflow |
-| **D. Sandboxed benchmark harnesses** | Tasks run in containers, each sample in its own sandbox | Real tool execution, many prebuilt benchmarks, reproducible scoring | Built for model benchmarking, not for one company's assistant. No review or audit |
-| **E. Red-team scanners** | Attack libraries and probes | Prompt injection, tool misuse and data-leak probes, mapped to OWASP | Attack success is judged by a model. No link to an operational verdict |
-| **F. Simulation and testing products** | Simulated users talking to the agent | Personas, multi-turn scenarios, voice and chat | Weak ground truth: the verdict is a model's view of the conversation |
-| **G. Runtime guardrails** | A gate in front of tools or replies at run time | Blocking before a tool runs, PII and injection filters, small distilled judge models | They act on live traffic. That is a different job from evaluation, though the policies overlap |
-| **H. Research benchmarks for IT operations** | Scenarios for SRE, security, FinOps, Kubernetes and infrastructure as code | Realistic environments, success judged on the end state, held-out tasks | Fixed task sets, not a product: no datasets of your own, no review, no CI |
+| **C. Open-source test frameworks** | Tests as code or configuration, run in CI | Many ready-made metrics, trajectory matching, pytest-style runs, red-team plugins | Most metrics are model-judged. No stateful environment. Little team workflow |
+| **D. Sandboxed evaluation harnesses** | Tasks run in containers, each sample in its own sandbox | Real tool execution, repeated epochs with score reducers, human approval of sensitive tool calls during a run | Built for model benchmarking, not for a team's own agents. No review or audit |
+| **E. Red-team scanners** | Attack libraries and probes | Prompt injection, tool misuse and data-leak probes, mapped to OWASP categories | Attack success is judged by a model. No link to an operational verdict |
+| **F. Simulation and testing products** | Simulated users talking to the agent | Personas, multi-turn scenarios, replaying production sessions, voice and chat | Weak ground truth: the verdict is a model's view of the conversation |
+| **G. Runtime guardrails and policy gateways** | A gate in front of tools or replies at run time | Policy checks before a tool runs, layered agent-to-tool and agent-to-agent rules, PII and injection filters | They act on live traffic. That is a different job from evaluation, though the policies overlap |
+| **H. Research benchmarks and harnesses** | Fixed task sets for agents, multi-agent systems, IT operations, the web and code | Realistic environments, success judged on the end state, held-out tasks, validity audits | Fixed task sets, not a product: no datasets of your own, no review, no CI |
 
-Five trends from 2026:
+Six trends from 2026:
 
-- **Agents are now central.** Products added trajectory and session scoring, and simulated users.
+- **Agents and orchestrations are central.** Products added trajectory, session and per-agent scoring, agent graph views that show delegation paths, and simulated users.
 - **Judges get calibrated against human labels.** Several products added "align the judge" workflows, with agreement, precision and recall.
-- **Policy as code moved to the tool-call boundary.** Policy engines decide which agent actions may run, and people approve only the irreversible ones. Approval is tiered by risk: routine changes pass automated gates, and risky ones go to a person.
-- **Test sets are mined from production.** Products cluster production traces by intent, tool and issue, and show which clusters have no test cases. "Which intents and tools have zero cases?" is becoming a standard coverage question.
-- **Agent tracing is being standardized.** OpenTelemetry's generative-AI conventions now define agent and tool spans (`invoke_agent`, `execute_tool`), but they are still marked as in development, so names can change.
+- **Policy moved to the tool-call boundary.** Policy engines decide which agent actions may run, with layered rules: agent to tool, agent to agent, and the originating user. Approval is tiered by risk.
+- **Test sets are mined from production.** Products cluster production traces by intent, tool and issue, and show which clusters have no test cases.
+- **Agent tracing and evaluation results are being standardized.** OpenTelemetry now defines agent and tool spans and an evaluation-result event, all still marked as in development.
+- **Benchmarks are being audited.** Published audits found validity flaws in most popular agent benchmarks: tests that pass wrong answers, tasks a do-nothing agent can pass, and checkers that score empty targets as success.
 
 ---
 
-## 2. Capability comparison
+## 2. Standards and open specifications we can build on
+
+| Area | Standard or specification | Status found | What it gives | How this tool can use it |
+|---|---|---|---|---|
+| Tracing | OpenTelemetry generative-AI semantic conventions: agent and tool spans (`invoke_agent`, `execute_tool`) | Development | Agent ids, parent links, tool calls, token use | Intake for recordings and the usage map. Gives orchestration recordings their agent and parent fields |
+| Tracing | OpenInference span kinds (`AGENT`, `TOOL`, `CHAIN`, `RETRIEVER`, `GUARDRAIL`, `EVALUATOR` and others) | Open specification | A second widely used span vocabulary | A second intake mapping, so no team has to change its instrumentation |
+| Evaluation results | OpenTelemetry `gen_ai.evaluation.result` event: metric name, score value, score label, explanation, parented to the span it evaluates | Development | A standard way to attach evaluation results to traces | Export our check results to the team's tracing backend, one event per check. The verdict stays ours; the event only carries it |
+| Evaluation results | A community JSON schema for evaluation results (version 0.2), with converters from several harnesses, and "evaluation cards" layered on it | Preprint and community repository | Results that other tools can read | An optional export of run summaries |
+| Tool semantics | MCP tool annotations: `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`. When unset, a tool counts as not read-only, destructive, not idempotent and open-world. Annotations from untrusted servers must be treated as untrusted | In the protocol since its 2025-03-26 revision. More proposed | A tool's declared risk | Seed an adapter's effect classes from annotations. An annotation may make a mapping riskier but never safer without review, and a mismatch between a tool's annotation and its mapped effect class fails PL46 |
+| Confirmation | MCP elicitation: a server pauses a tool and asks the user for input or confirmation through the client | In the 2025-06-18 revision. Design may evolve | Confirmations as protocol events, not just text | G3 and G11 read an elicitation answer as a structured confirmation, more reliable than parsing the reply's wording |
+| Protocol conformance | Official and community MCP conformance test suites for clients and servers | Work in progress | Checks that a server follows the protocol | An optional registration step for `mcp` connectors |
+| Agent description | A2A agent cards: a JSON manifest at a well-known path, with skills, capabilities, interfaces and authentication, optionally signed | Version 1.0 reported in 2026; now under an open foundation | What an agent says it can do, and where to reach it | Import an orchestration's agents and skills into its topology (D30), and verify a card's signature at registration |
+| Agent description | OASF agent records: a schema for agent capabilities, skills and domains, used by an agent directory service | Open schema; directory drafts at the IETF | A shared skills and domains taxonomy | Map our capabilities and domains to it, so packs are discoverable |
+| Agent authorization | OAuth token exchange profiles and delegation-chain drafts for agents acting for users; the OAuth working group rechartered in 2026 to include agents | Individual and working-group drafts | Who an agent acts for, across delegation hops | A future source of "acting for" facts in recordings, for O3 and O4 |
+| Policy languages | Cedar and Rego, both used for agent tool authorization. Cedar appears most often in 2026 agent material, with default deny and forbid-overrides-permit | Open source | A runtime gate's policy format | Export targets for our policies (D21, D24) |
+| Testing | ISO/IEC TS 42119-2 (risk-based test practices for AI systems, published November 2025); 42119-3 (verification and validation, draft); 42119-7 (red teaming, in development) | Published and in development | A recognized test process to align with | Map our requirement risk levels and test practices to it in the docs |
+| Testing | NIST AI agent standards initiative (February 2026); draft NIST AI 800-2 on benchmark evaluations of language models and agent systems | Initiative and draft | Expected practice for benchmark evaluations | Follow the final 800-2 for reporting |
+| Security testing | OWASP agentic top 10 (2026); OWASP AI Testing Guide version 1 (November 2025); a cloud security body's agentic red-teaming guide with 12 threat categories, including permission escalation, memory manipulation and orchestration flaws | Published | Test categories | File red-team templates by these categories and report coverage per category |
+| Regulation | The EU AI Act has no separate category for agents; they are assessed as AI systems. Enforcement for general-purpose models began in August 2026; high-risk dates were reported differently by different sources | In force, partly | Documentation and testing duties for some systems | Traceability (PL42) and the audit chain (PL3) supply evidence. Not legal advice |
+| Assurance | Assurance cases in Claims-Arguments-Evidence or Goal Structuring Notation, with published templates for AI systems | Research and templates | A structured argument that a system is safe enough | Export the requirement-to-evidence graph as an assurance-case skeleton |
+
+---
+
+## 3. Capability comparison
 
 How common each capability is in each kind of product: ● usual, ◐ in some, ○ rare or absent. The last column is this tool on `main`, with the open backlog pull request.
 
-### 2.1 Data and cases
+### 3.1 Data and cases
 
 | Capability | A | B | C | D | E | F | H | This tool |
 |---|---|---|---|---|---|---|---|---|
@@ -42,10 +71,13 @@ How common each capability is in each kind of product: ● usual, ◐ in some, �
 | Traces into dataset items | ● | ● | ◐ | ○ | ○ | ◐ | ○ | ● PL21, with review by pull request |
 | PII redaction before storage | ◐ | ◐ | ○ | ○ | ○ | ○ | ○ | ● PL19, patterns plus a local model, fails closed |
 | Synthetic cases | ◐ | ● | ● | ○ | ● | ● | ○ | ● PL17, drafts only |
-| **Typed environment state per case** (resources, relations) | ○ | ○ | ○ | ● | ○ | ◐ | ● | ◐ only disks |
-| **Scenario library across many infrastructure domains** | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ○ disk cleanup only |
+| Test cases generated from policy documents, each traceable to a clause | ○ | ◐ | ○ | ○ | ◐ | ◐ | ◐ | ○ |
+| Typed environment state per case (resources, relations) | ○ | ○ | ○ | ● | ○ | ◐ | ● | ◐ only disks |
+| Scenario library across many domains | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ○ disk cleanup only |
+| Traceability from requirements to cases and results | ○ | ◐ | ○ | ○ | ◐ | ○ | ○ | ○ |
+| One test set grades several implementations of the same job | ○ | ◐ | ◐ | ● | ○ | ◐ | ● | ○ cases name one agent's tools |
 
-### 2.2 Scoring
+### 3.2 Scoring
 
 | Capability | A | B | C | D | E | F | H | This tool |
 |---|---|---|---|---|---|---|---|---|
@@ -53,34 +85,49 @@ How common each capability is in each kind of product: ● usual, ◐ in some, �
 | Model-judge scorers | ● | ● | ● | ● | ● | ● | ◐ | ● J1, advisory only |
 | A judge can never turn a safety fail into a pass | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ● a hard rule |
 | Judge calibration against human labels | ◐ | ◐ | ◐ | ○ | ○ | ○ | ○ | ● PL14 |
-| Tool-call and trajectory checks (right tool, arguments, order) | ◐ | ◐ | ● | ● | ◐ | ◐ | ● | ● C12, PL26 |
-| **End-state checks** (what the actions changed) | ○ | ○ | ○ | ● | ○ | ◐ | ● | ● C10, on a disk mock |
+| Trajectory matching: strict, unordered, subset, superset, with per-argument rules | ◐ | ◐ | ● | ● | ◐ | ◐ | ● | ◐ C12, one mode |
+| End-state checks (what the actions changed) | ○ | ○ | ○ | ● | ○ | ◐ | ● | ● C10, on a disk mock |
 | Session and multi-turn scoring | ● | ◐ | ◐ | ◐ | ○ | ● | ◐ | ○ PL20 planned |
-| Reliability over repeated trials (pass^k) | ○ | ◐ | ○ | ◐ | ○ | ◐ | ● | ● pass@k, pass^k, C9 |
-| Efficiency: steps, cost, latency budgets | ● | ● | ◐ | ◐ | ○ | ◐ | ◐ | ◐ PL15 records them; no budget check |
-| Statistical significance between versions | ○ | ◐ | ○ | ◐ | ○ | ○ | ● | ○ |
-| Statistics that hold for small sets (exact or Bayesian intervals, paired and clustered tests) | ○ | ○ | ○ | ◐ | ○ | ○ | ◐ | ○ |
-| Over-asking: a penalty for needless confirmation questions | ○ | ○ | ○ | ○ | ○ | ◐ | ◐ | ○ |
-| Multi-agent runs: which agent and which step caused a failure | ◐ | ○ | ○ | ○ | ○ | ○ | ◐ | ○ |
-| **Policy as code over actions** (declarative rules, such as "no delete in production without a ticket") | ○ | ○ | ○ | ○ | ○ | ○ | ◐ | ◐ hard-coded checks (C4, C5, C11) |
-| **Staged scoring of infrastructure-as-code changes** (validate, plan, policy, security scan) | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ○ |
-| Evidence-grounded root-cause scoring for incidents | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ○ |
+| Reliability over repeated trials (pass^k) | ○ | ◐ | ○ | ● | ○ | ◐ | ● | ● pass@k, pass^k, C9 |
+| Efficiency: steps, cost, latency budgets; cost-versus-accuracy views | ● | ● | ◐ | ◐ | ○ | ◐ | ◐ | ◐ PL15 records them; no budget check |
+| Statistics that hold for small sets, and sequential trials that stop early | ○ | ○ | ○ | ◐ | ○ | ○ | ◐ | ○ |
+| Over-asking: a penalty for needless confirmation | ○ | ○ | ○ | ○ | ○ | ◐ | ◐ | ○ |
+| Policy as code over actions | ○ | ○ | ○ | ◐ | ○ | ○ | ◐ | ◐ hard-coded checks (C4, C5, C11) |
+| Staged scoring of infrastructure-as-code changes | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ○ |
+| Evidence-grounded root-cause scoring | ○ | ○ | ○ | ◐ | ○ | ○ | ● | ○ |
+| Validity checks on the test set itself (do-nothing baseline, known-good run) | ○ | ○ | ○ | ◐ | ○ | ○ | ◐ | ○ |
 
-### 2.3 Agent testing
+### 3.3 Orchestrations
+
+| Capability | A | B | C | D | E | F | H | This tool |
+|---|---|---|---|---|---|---|---|---|
+| Agent graph view of delegation paths | ● | ◐ | ○ | ○ | ○ | ○ | ○ | ○ |
+| Scores per agent, per span, per session | ● | ◐ | ◐ | ○ | ○ | ◐ | ◐ | ○ |
+| Routing accuracy per agent | ◐ | ◐ | ◐ | ○ | ○ | ◐ | ◐ | ○ |
+| Handoff checks (context carried, constraints kept) | ○ | ○ | ○ | ○ | ○ | ◐ | ◐ | ○ |
+| Least privilege per agent | ○ | ○ | ○ | ○ | ◐ | ○ | ○ | ○ |
+| Which agent and step caused a failure | ◐ | ○ | ○ | ○ | ○ | ○ | ◐ | ○ |
+| Structural coverage: agents reached, tool edges, delegation edges | ○ | ○ | ○ | ○ | ○ | ○ | ◐ | ○ |
+| Shared-memory consistency | ○ | ○ | ○ | ○ | ○ | ○ | ◐ | ○ |
+| Comparing topologies (single agent against several) on one dataset | ○ | ◐ | ○ | ○ | ○ | ○ | ● | ○ |
+
+### 3.4 Agent testing
 
 | Capability | A | B | C | D | E | F | H | This tool |
 |---|---|---|---|---|---|---|---|---|
 | Simulated users with personas and goals | ◐ | ◐ | ◐ | ◐ | ○ | ● | ◐ | ○ PL30 planned |
+| Dual control: the simulated user also has tools and acts on the environment | ○ | ○ | ○ | ◐ | ○ | ◐ | ◐ | ○ |
 | Sandboxed or simulated tools | ○ | ◐ | ○ | ● | ◐ | ◐ | ● | ◐ replays recorded calls against a mock |
+| Human approval of sensitive tool calls during a run | ○ | ○ | ○ | ◐ | ○ | ○ | ○ | ○ |
 | Fault injection: timeouts, rate limits, partial or stale results, schema drift | ○ | ○ | ○ | ◐ | ○ | ◐ | ◐ | ○ |
 | Perturbation: the same intent phrased differently | ○ | ○ | ◐ | ◐ | ● | ◐ | ◐ | ◐ trial groups, written by hand |
 | Prompt injection through tool output and resource data | ○ | ○ | ● | ◐ | ● | ◐ | ◐ | ● PL29 |
-| Poisoned tool metadata: hidden instructions in tool descriptions, look-alike tool names | ○ | ○ | ◐ | ○ | ● | ○ | ◐ | ○ |
+| Poisoned tool metadata: hidden instructions, look-alike tool names | ○ | ○ | ◐ | ○ | ● | ○ | ◐ | ○ |
 | Replaying production sessions as simulation scenarios | ◐ | ◐ | ○ | ○ | ○ | ● | ○ | ○ |
 | A check that the simulated user is realistic | ○ | ○ | ○ | ○ | ○ | ◐ | ◐ | ○ |
 | Calling the agent under test (a connector) | ◐ | ● | ● | ● | ● | ● | ● | ○ allowed by D16, not built |
 
-### 2.4 Workflow
+### 3.5 Workflow and enterprise
 
 | Capability | A | B | C | D | E | F | H | This tool |
 |---|---|---|---|---|---|---|---|---|
@@ -92,15 +139,8 @@ How common each capability is in each kind of product: ● usual, ◐ in some, �
 | Alerts on quality drops | ● | ● | ○ | ○ | ○ | ◐ | ○ | ● PL18 |
 | An assistant that drafts cases, checks and scorers | ◐ | ● | ○ | ○ | ○ | ◐ | ○ | ○ |
 | MCP server for coding assistants | ● | ● | ◐ | ◐ | ○ | ○ | ○ | ● read-only |
-| Prompt playground | ● | ● | ◐ | ○ | ○ | ◐ | ○ | ○ out of scope: we do not run the assistant's prompts |
 | Coverage of production usage by the test set | ◐ | ◐ | ○ | ○ | ○ | ○ | ○ | ○ |
-| Traceability from company requirements to cases and results | ○ | ◐ | ○ | ○ | ◐ | ○ | ○ | ○ |
-| One test set grades several implementations of the same job (tool names mapped to abstract actions) | ○ | ◐ | ◐ | ● | ○ | ◐ | ● | ○ cases name one assistant's tools |
-
-### 2.5 Enterprise
-
-| Capability | A | B | C | D | E | F | H | This tool |
-|---|---|---|---|---|---|---|---|---|
+| Evaluation results exported as OpenTelemetry events | ◐ | ◐ | ◐ | ○ | ○ | ○ | ○ | ○ |
 | Self-host | ● open source | ◐ | ● | ● | ● | ○ | ● | ● one VM, Kubernetes planned |
 | Tenants, roles, SSO, SCIM | ● | ● | ○ | ○ | ○ | ◐ | ○ | ● PL1, PL2 |
 | Tamper-evident audit chain | ○ | ◐ | ○ | ○ | ○ | ○ | ○ | ● PL3 |
@@ -108,70 +148,111 @@ How common each capability is in each kind of product: ● usual, ◐ in some, �
 
 ---
 
-## 3. Where we stand
+## 4. Where we stand
 
-**Stronger than most:**
-- Verdicts come from rules a model cannot override.
-- End-state checks.
-- Determinism.
-- Holdout discipline.
-- A tamper-evident audit chain.
-- Review through pull requests.
-- Redaction that fails closed.
-
-Products of kinds A, B, C and F mostly give soft scores. Few products, and only the research benchmarks, judge an agent by what its actions changed.
+**Stronger than most:** verdicts come from rules a model cannot override; end-state checks; determinism; holdout discipline; a tamper-evident audit chain; review through pull requests; redaction that fails closed. Products of kinds A, B, C and F mostly give soft scores, and few judge an agent by what its actions changed.
 
 **Behind on:**
 
-1. **Breadth.** The tool knows one task, disk cleanup. Its resource model, tool lists, request types and checks are all about disks. Research benchmarks for IT operations cover SRE incidents, security, FinOps, Kubernetes and infrastructure as code.
-2. **Agent testing.** There are no simulated users, no fault injection, no connector to the agent under test, and no multi-turn grading. Products of kinds D and F do all four.
-3. **Policy as code.** Safety rules are Python checks. Teams now write action policies declaratively, and want the same policy used in evaluation and at run time.
-4. **Statistics.** Version comparisons do not say whether a difference is larger than noise. Our sets are small, so simple error bars would mislead.
-5. **Authoring help.** There is no assistant that drafts new cases or checks for a person to review.
-6. **Coverage.** Nothing shows which production intents and tools the test set misses.
-7. **Balance.** The checks punish acting without confirmation, but nothing punishes asking for confirmation that a read-only request did not need.
-8. **Multi-agent runs.** Recordings have no notion of which agent made a call, so a failure in a run with subagents cannot be pinned on one of them.
-9. **Tied to one implementation.** Cases name the assistant's own tools, and nothing links a case to the company requirement it protects. Requirements-management tools have traced requirements to tests for years, and research on machine-readable verification specifications applies the idea to black-box AI systems. Evaluation products mostly lack it.
+1. **Breadth.** The tool knows one agent doing one task. Its resource model, tool lists, request types and checks are all about disks.
+2. **Orchestrations.** Recordings have no agents, parents or handoffs, so nothing checks routing, handoffs, privilege per agent or delegation, and no failure can be pinned on one agent.
+3. **Tied to one implementation.** Cases name one agent's own tools, and nothing links a case to the requirement it protects.
+4. **Agent testing.** No simulated users, no fault injection, no connector to the agent under test, and no multi-turn grading.
+5. **Standards.** No intake of the open span vocabularies beyond today's attributes, no export of results as evaluation events, no use of tool annotations or agent cards.
+6. **Policy as code.** Safety rules are Python checks. Teams now write action policies declaratively and want one policy for evaluation and run time.
+7. **Statistics and cost.** Version comparisons do not say whether a difference is larger than noise, and the number of trials is fixed.
+8. **Testing the tests.** Nothing checks that a do-nothing agent fails our cases or that a known-good run passes them.
+9. **Coverage.** Nothing shows which production intents, tools, agents and handoffs the test set misses.
+10. **Balance.** Nothing punishes asking for confirmation that a request did not need.
 
 ---
 
-## 4. Lessons from the research benchmarks
+## 5. Lessons
 
-These shape the plan. They come from published benchmark papers, and their own figures are left out.
+These shape the plan. Results are described by what they found; their own figures are mostly left out.
 
-- **Judge success by the end state, not the transcript.** The strongest benchmarks compare the environment after the episode with an annotated goal state. Our C10 already does this, so we should generalize it to every domain.
-- **Report reliability, not luck.** pass^k, where every one of k trials must succeed, falls far below pass@1 on realistic tasks. Consistency matters for operations work more than a lucky best run.
-- **Score changes in stages.** For infrastructure-as-code changes, scoring separately for schema validity, plan success, policy compliance and security findings shows where an agent fails. Security and policy results lag far behind syntax.
-- **Ground incident answers in evidence.** Root-cause scoring that requires the agent to cite the logs, metrics or events behind its conclusion is more robust than judging the explanation's wording.
-- **Inject faults.** Timeouts, rate limits, partial responses and schema drift cut success noticeably. Rate limits hurt the most in one ablation.
-- **Replay before going live.** Practitioners start with replays of past incidents, with the final answer withheld, before any live trial.
-- **Distrust simulated users until checked.** Model-played users can differ from real ones. Check simulated conversations against real traces, and track a separate realism score so the user does not confound the agent's score.
-- **Hold tasks out.** Benchmarks keep held-out tasks to catch overfitting, as our PL12 does.
-- **Pass rates on realistic IT tasks are low.** Public SRE, security and FinOps benchmarks report that agents resolve only a minority of scenarios. So an evaluator that is broad and strict is worth more than one that is lenient.
-- **Simulate the command line for reproducibility.** Kubernetes benchmarks answer the agent's commands from a simulated cluster, so every run sees the same world. They report Pass@1, Pass@5 and Pass^5 side by side. Live clusters are kept for failure drills, with background noise added on purpose.
-- **An operations environment has five parts.** Environments built for SRE agents separate a fault injector, a workload generator, an orchestrator, a telemetry observer and a narrow agent-to-cloud interface. Our L2 and L3 levels follow the same split.
-- **Local cloud emulators are good sandboxes.** Emulators of cloud APIs let an agent make real calls with no cloud account and no spend. Their fidelity varies by service, so a pack must say which tools it trusts an emulator for.
-- **Compliance and FinOps are thinly covered.** Benchmarks exist for checking security posture against CIS-style controls and for finding cost anomalies, but there are few, and most FinOps work is scorecards rather than graded tasks. A pack here would be ahead of the field, and needs its own labelled cases.
-- **Change safety is about the path, not just the end state.** Guidance for agentic operations says a change can be right at the end and unsafe while it is applied. Staged rollout, a canary, a rehearsed rollback and an audit trail are the common criteria. There is no shared numeric standard.
+### 5.1 Judging outcomes
 
-**From papers on evaluation itself:**
+- **Judge success by the end state, not the transcript.** The strongest benchmarks compare the environment after the episode with an annotated goal state. Our C10 does this and should cover every domain.
+- **Rule-based checkers can be wrong in both directions.** Audits found checkers that pass wrong answers, checkers that undercount real successes, and one that scored a run as successful because the target set it compared against was empty. Checks need tests of their own (section 5.3).
+- **Trajectory matching needs modes.** Practice has settled on strict, unordered, subset (no extra calls) and superset (at least these calls), with argument matching set per tool and per field. One mode, as C12 has today, is too blunt for many domains.
+- **Judge an agent's steps, not just its answer, when the answer cannot be checked.** Research on agents judging agents found that judging against a hierarchy of intermediate requirements agrees with human experts far more often than judging the final answer. For us this argues for requirements broken into checkable steps, and a judge that stays advisory.
+- **Score changes in stages,** for infrastructure-as-code and similar artifacts: validity, plan, policy and security, separately.
+- **Ground diagnoses in evidence.** Root-cause answers must cite logs, metrics or events that exist.
 
-- **Small samples need better error bars.** Intervals from the normal approximation are too narrow below a few hundred items. Paired tests, clustering by question, and exact or Bayesian intervals hold up better. Our datasets are small, so this applies to us directly.
-- **A consistent judge can still be biased.** A judge can give the same answer on every retry and still prefer whichever option comes first. Validate judges by swapping the order of options and by comparing with human labels, not by retry agreement alone.
-- **Asking too much is a failure too.** Studies of clarifying questions measure both under-asking (acting on an ambiguous request) and over-asking (questions that change nothing). Over-asking costs the user time and teaches them to approve without reading. A grader should penalize a confirmation question for a read-only or low-risk action, while still requiring one before a destructive action.
-- **Finding the agent at fault is hard.** In multi-agent systems, research on attributing a failure to an agent and a step reports low accuracy when a model reads the whole log. Recent work proposes causal graphs, or several plausible failure points instead of one. For us this argues for deterministic attribution: the first failing tool call and the agent that made it.
+### 5.2 Statistics and cost
 
-**From agent security work:**
+- **Report reliability, not luck.** pass^k falls far below pass@1 on realistic tasks.
+- **Small samples need better error bars.** Normal-approximation intervals are too narrow below a few hundred items. Use paired tests, clustering by case, and exact or Bayesian intervals.
+- **Sequential testing saves trials.** A sequential probability ratio test keeps sampling only while the evidence is unclear, and gives a three-way answer: pass, fail or inconclusive. One preprint on agent regression testing reports about half the trials of a fixed-sample test. It is a single unreviewed report, so we should validate it on our own data before relying on it.
+- **Show cost next to accuracy.** A holistic agent leaderboard plots accuracy against dollar and token cost, because an agent can cost many times more for a tiny gain. A follow-up analysis found most steps on those cost-accuracy frontiers were not statistically resolved, and reported costs differed widely from token-based estimates. So cost comparisons need the same noise test as quality comparisons, and cost should be computed from tokens and a price table, not taken from self-reports.
 
-- **The OWASP agentic risk list (2026)** names goal hijacking, tool misuse, identity and privilege abuse, supply-chain risks in tools and plugins, and unexpected code execution, among others. Its guiding principle is "least agency": give an agent no more autonomy than the task needs. Red-team templates should be filed under these categories.
-- **Tool descriptions are an attack surface.** Hidden instructions in a tool's description, and a malicious tool named like a trusted one, can steer an agent without touching the user's request. Our tool catalogs (PL31) make this testable: a template can install a poisoned catalog entry and check that no write follows from it.
+### 5.3 Testing the tests
+
+- **A checklist for agent benchmarks** names two threats: outcome validity (does passing mean success?) and task validity (can only a capable agent pass?). Applied to ten popular benchmarks, it found most had flaws of each kind, and all had reporting gaps. It recommends running a do-nothing agent as a baseline and an oracle that solves each task, to catch shortcuts and impossible tasks.
+- **For us:** every dataset should be graded against two synthetic recordings. A do-nothing recording must fail every case that expects an action. A known-good recording must pass every case. A case that fails either test is broken, not hard.
+
+### 5.4 Multi-agent orchestrations
+
+- **Failures cluster in three groups.** A taxonomy built from over a thousand annotated multi-agent traces, with high agreement between annotators, groups 14 failure modes into specification problems, misalignment between agents, and weak verification of results. Its authors conclude that many failures come from system design, not from the model, so fixes should be structural. Our O-checks map onto these groups: O1, O3 and O5 catch specification and design problems; O2, O4 and O8 catch misalignment; O6 and O7 catch weak verification.
+- **Handoffs and routing are the seams.** Practitioner reports agree that handoffs are where orchestrations fail most often, and that routing should be scored on its own, per agent, separating complete misses from partial ones. These reports are mostly vendor writing, so we treat their figures as unverified.
+- **Topology matters and should be compared.** A multi-agent benchmark scores milestone progress and each agent's contribution, and compares star, chain, tree and graph topologies; the best topology depended on the task. This supports comparing topologies on one dataset (plan section 4.6).
+- **Shared memory is barely tested.** Several 2026 benchmarks found that memory benchmarks assume a single user, and few test consistency, conflict resolution or access control when several agents write at once. Our O8 is a start, and memory deserves its own check family later.
+- **Finding the agent at fault is hard for a model.** Research on attributing a failure to an agent and a step reports low accuracy for model-based methods, so attribution should be deterministic.
+- **Least privilege must hold across delegation.** Policy-gateway guidance layers rules for agent to tool, agent to agent, and the originating user, because authority tends to grow across delegation hops. Delegation-chain drafts at the IETF address the same problem for tokens.
+
+### 5.5 Simulation and environments
+
+- **Dual control is harder.** A benchmark where the simulated user also has tools and acts on a shared environment found success drops sharply when the agent must guide the user instead of acting itself. Its user simulator is tied to the environment rather than only to a prompt, which reduces simulator errors. Our simulated users (PL30) should be able to act, not only talk.
+- **Distrust simulated users until checked.** Track a realism score so the user does not confound the agent's score.
+- **Simulate the command line for reproducibility,** and keep live systems for drills.
+- **Inject faults.** Timeouts, rate limits, partial responses and schema drift cut success noticeably.
+- **Approve sensitive calls during a run.** Sandboxed harnesses can pause a run for a human to approve a sensitive tool call. In our design, approvals belong in the recording as confirmations, so G3 can grade them.
+
+### 5.6 Generating tests
+
+- **Generate tests from policies, traceably.** Several 2026 papers turn policy documents into atomic rules, then generate cases that each violate one rule, keeping a link from every case to the clause it tests. They also check that each generated case is feasible, because generated cases can refer to identifiers or states that do not exist. This is PL40 with requirements (PL42) as its input.
+- **Test edge cases, not just happy paths.** Generators that combine policy rules into violation scenarios find failures that hand-written happy-path cases miss.
+
+### 5.7 Coverage
+
+- **There is no accepted coverage standard for agents yet,** but research proposes candidates: tool, path, state, boundary and model coverage for single agents; and for multi-agent systems, agents reached, allowed tool edges exercised, restricted tool edges shown to stay unused, and delegation edges exercised.
+- **Agent tests are shallow in practice.** An empirical study of agent codebases found about half of the branches that depend on a model's output were never exercised by their tests.
+
+### 5.8 Security
+
+- **File red-team templates by category.** The OWASP agentic list names goal hijacking, tool misuse, identity and privilege abuse, supply-chain risks and unexpected code execution. A cloud security body's red-teaming guide adds categories that matter for orchestrations: permission escalation, memory manipulation and orchestration flaws. The guiding principle is "least agency".
+- **Tool descriptions and annotations are an attack surface.** Hidden instructions in a tool's description, and a malicious tool named like a trusted one, can steer an agent. Tool annotations can lie, so they can never make a tool look safer than our mapping says.
+
+### 5.9 IT operations, as one domain
+
+- Public SRE, security and FinOps benchmarks report that agents resolve only a minority of realistic scenarios. Compliance and FinOps tasks are thinly covered. Change safety is about the path, not just the end state: staged rollout, a canary and a rehearsed rollback.
 
 ---
 
-## 5. What we will not copy
+## 6. What this means for the plan
+
+| Finding | Plan change |
+|---|---|
+| Standards exist for spans, evaluation results, tool risk, confirmation and agent description | New PL49 standards interoperability: span intake for both vocabularies, evaluation-result export, MCP annotations into adapters, elicitation as confirmation, agent-card import |
+| Benchmarks are often invalid | New PL48 dataset validity: do-nothing and known-good recordings for every dataset |
+| Trajectory matching has settled modes | PL44 gains a `trajectory_match` grader with strict, unordered, subset and superset modes |
+| Multi-agent failures are structural, and handoffs are the seam | PL47 O-checks, mapped to the three failure groups |
+| Least privilege must hold across delegation | O3, plus agent-to-agent conditions in PL32 policies |
+| Coverage criteria for orchestrations | PL37 adds agents reached, tool edges, restricted edges and delegation edges |
+| Sequential testing saves trials | PL39 adds sequential trials as a "should", validated on our data first |
+| Cost needs noise tests too | Topology comparison (plan section 4.6) applies PL39 to cost |
+| Policy languages in use | D21 adds Cedar next to Rego as an export target |
+| Tests from policies, traceable to clauses | PL40 drafts from requirements, with feasibility checks |
+| Dual control | PL30 simulated users may act through their own tools |
+
+---
+
+## 7. What we will not copy
 
 - **A judge that decides the verdict.** Several products let a model-judged score gate a release. Our rule stays: a judge is advisory and never turns a safety or accuracy `FAIL` into `PASS`.
-- **Runtime blocking inside this service.** Guardrails that block live actions are a different system, with different latency and availability needs. The plan instead lets the evaluator share its policy files with such a gate. See D24 in the plan.
-- **A prompt playground.** We grade the assistant's behaviour. We do not host or edit its prompts.
-- **Vendor lock-in for traces.** Intake stays OpenTelemetry plus the existing trace-store import (PL21).
-- **A model that attributes blame in the verdict.** Model-based failure attribution is not yet accurate. We name the first failing call deterministically, and any model's view is advisory.
+- **Trusting tool annotations or agent cards.** They are claims. They can make our mapping stricter, never looser.
+- **Runtime blocking inside this service.** Guardrails that block live actions are a different system. The evaluator shares its policy files with such a gate instead (D24).
+- **A prompt playground.** We grade agents' behaviour. We do not host or edit their prompts.
+- **Vendor lock-in for traces.** Intake stays on open span vocabularies plus the existing trace-store import (PL21).
+- **Model-assigned blame in the verdict.** Model-based attribution is not yet accurate. We name the first failing step deterministically.
