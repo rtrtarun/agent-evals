@@ -33,7 +33,7 @@
       "id": "PL5",
       "name": "Jobs, retry, dead letters",
       "milestone": "M4",
-      "status": "in progress",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl5-job-queue-retry-and-dead-letter-queue"
     },
     {

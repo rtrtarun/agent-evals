@@ -21,6 +21,7 @@ ACTIONS = {
     "jobs.act": "maintainer",         # retry or discard a job (PL5.R5)
     "judge.start": "maintainer",      # queue the advisory judge for an evaluation (PL5.R6)
     "judge.align": "maintainer",      # judge criteria versions and alignments (PL14.R4)
+    "export.start": "maintainer",     # queue a Langfuse export of an evaluation (PL5, B3)
     "alerts.manage": "maintainer",    # add, delete and mute alert rules (PL18)
     "online.submit": "author",        # send live traces to be scored online (PL22)
     "online.manage": "admin",         # turn online evaluation on or off, and its tag (PL22)

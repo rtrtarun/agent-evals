@@ -14,7 +14,7 @@ WHERE: Postgres decides which rows are old enough, and refuses any other.
 
 TABLES = ("alert_events", "alerts", "online_scores", "draft_cases", "job_errors", "judge_spend", "jobs",
           "draft_changes", "reviews", "comparisons", "alignment_results", "judge_alignments",
-          "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
+          "judge_results", "judge_inputs", "export_inputs", "check_results", "run_results", "manifests",
           "evaluations", "audit_events", "sessions", "oidc_logins")
 
 

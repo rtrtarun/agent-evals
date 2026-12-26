@@ -3,6 +3,7 @@
 **
 !requirements-service.txt
 !requirements-judge.txt
+!requirements-langfuse.txt
 !evalsuite/
 !evalservice/
 !web/

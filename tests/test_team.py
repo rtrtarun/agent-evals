@@ -734,6 +734,8 @@ class AuditLog(unittest.TestCase):
             ("POST", "/api/v1/imports", "acme", lambda: admin.post(
                 "/api/v1/imports", json={"tag": "eval"})),
             ("POST", "/api/v1/evaluations/{eid}/judge", "acme", judge),
+            ("POST", "/api/v1/evaluations/{eid}/export", "acme",
+             lambda: admin.post(f"/api/v1/evaluations/{key['eid']}/export")),
             ("POST", "/api/v1/judge/criteria", "acme", lambda: admin.post(
                 "/api/v1/judge/criteria", json={"name": "Audited", "steps": ["Check facts."]})),
             ("POST", "/api/v1/judge/alignments", "acme", lambda: admin.post(
@@ -781,10 +783,10 @@ class AuditLog(unittest.TestCase):
         self.assertEqual(actions, ["job.retry", "job.discard", "online.receive",
                                    "online.settings", "alert.rule_delete", "alert.mute",
                                    "alert.rule_create", "judge.align", "judge.criteria",
-                                   "judge.queue", "import.queue", "redaction.set",
-                                   "review.record", "integration.remove", "draft.reject",
-                                   "draft.merge", "draft.approve", "draft.edit", "synth.queue",
-                                   "integration.set"])
+                                   "export.queue", "judge.queue", "import.queue",
+                                   "redaction.set", "review.record", "integration.remove",
+                                   "draft.reject", "draft.merge", "draft.approve", "draft.edit",
+                                   "synth.queue"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])

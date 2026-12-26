@@ -268,6 +268,13 @@ def holdout_ids(cases):
     return datasets.holdout_ids(cases)
 
 
+def export_case_data(cases):
+    """Plain data the Langfuse export needs of each case; export_langfuse accepts it in place
+    of the cases (backlog B3: the service stores it with an evaluation)."""
+    from . import langfuse_export
+    return langfuse_export.case_data(cases)
+
+
 def export_langfuse(cases, result, prefix="agent-evals", client=None):
     """Send datasets, dataset runs, traces and scores to Langfuse. See langfuse_export."""
     from . import langfuse_export

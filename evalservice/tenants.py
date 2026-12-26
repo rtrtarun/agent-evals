@@ -26,15 +26,16 @@ DELETE_ORDER = ("alert_events", "alerts", "alert_mutes", "alert_rules", "online_
                 "online_settings",
                 "draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
                 "comparisons", "alignment_results", "judge_alignments", "judge_criteria",
-                "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
-                "evaluations",
+                "judge_results", "judge_inputs", "export_inputs", "check_results", "run_results",
+                "manifests", "evaluations",
                 "dataset_versions", "datasets", "api_keys", "memberships", "tenant_secrets",
                 "tenant_limits", "tenant_redaction", "tenants")
 EXPORT = {   # table: columns (secrets and hashes of credentials are never exported)
     "tenants": "*", "memberships": "*", "datasets": "*", "dataset_versions": "*",
     "evaluations": "*", "manifests": "*", "run_results": "*", "check_results": "*",
     "judge_results": "*", "comparisons": "*", "reviews": "*", "draft_changes": "*", "jobs": "*",
-    "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "judge_spend": "*",
+    "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "export_inputs": "*",
+    "judge_spend": "*",
     "judge_criteria": "*", "judge_alignments": "*", "alignment_results": "*",
     "alert_rules": "tenant_id, rule_id, name, metric, threshold, channel, target_summary, "
                    "window_minutes, created_by, created_at, deleted_at",
@@ -52,6 +53,7 @@ ORDER = {"audit_events": "seq", "jobs": "created_at, job_id", "reviews": "create
          "judge_criteria": "created_at, version", "judge_alignments": "created_at, alignment_id",
          "alignment_results": "alignment_id, criteria_version, case_id, version, run_id",
          "judge_inputs": "evaluation_id, case_id, version, run_id",
+         "export_inputs": "evaluation_id, case_id",
          "alert_rules": "created_at, rule_id", "alert_mutes": "mute_id",
          "alerts": "opened_at, alert_id", "alert_events": "rule_id, event_key",
          "online_scores": "scored_at, source_kind, trace_ref"}

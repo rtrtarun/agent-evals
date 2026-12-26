@@ -6,6 +6,7 @@ import {
   useJobs,
   useMe,
   useRetryJob,
+  useStartExport,
   useStartJudge,
   type JobFilters,
   type Schemas,
@@ -91,6 +92,28 @@ function StartJudge() {
   );
 }
 
+/** Queue a langfuse_export job for the chosen evaluation (backlog B3). */
+function StartExport() {
+  const { eid } = useEvaluationId();
+  const start = useStartExport();
+  if (!eid) return null;
+  return (
+    <p>
+      <button type="button" onClick={() => start.mutate(eid)} disabled={start.isPending}>
+        Export evaluation {eid} to Langfuse
+      </button>{" "}
+      <span className="muted">Uses the Langfuse integration in Settings. A second export adds nothing.</span>
+      {start.data && (
+        <span role="status">
+          {" "}
+          {start.data.queued ? "Export queued" : "Already queued or done"} as job {start.data.job.job_id}.
+        </span>
+      )}
+      <MutationError mutation={start} />
+    </p>
+  );
+}
+
 /** S12: the tenant's jobs, the dead-letter list, and retry or discard (PL5). */
 export function Jobs() {
   const me = useMe();
@@ -117,6 +140,7 @@ export function Jobs() {
         dead and waits here for a maintainer.
       </p>
       {can(me.data, "judge.start") && <StartJudge />}
+      {can(me.data, "export.start") && <StartExport />}
       <div className="filters">
         <label>
           Kind

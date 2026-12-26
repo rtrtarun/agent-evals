@@ -70,7 +70,8 @@ def load(reports_dir, cases_dir):
             notes.append("comparison.json does not match report.json and was not stored")
             comparison = None
     return {"report": report, "manifest": manifest, "comparison": comparison,
-            "dataset": dataset, "notes": notes, "judge_items": api.judge_items(cases)}
+            "dataset": dataset, "notes": notes, "judge_items": api.judge_items(cases),
+            "export_items": api.export_case_data(cases)}
 
 
 def _replayed(folder, cases_dir, cases, report):
@@ -144,6 +145,7 @@ def _store(conn, ctx, eid, loaded, dataset_id):
             raise IngestError(f"evaluation {eid} is already stored with a different report; "
                               "the same manifest gave different results")
         _insert_judge_inputs(conn, tenant, eid, loaded)   # adds them to one stored before M4.1
+        _insert_export_inputs(conn, tenant, eid, loaded)  # and before backlog B3
         if comparison and _insert_comparison(conn, tenant, eid, comparison):
             return "comparison added"
         return "exists"
@@ -176,9 +178,21 @@ def _store(conn, ctx, eid, loaded, dataset_id):
                         "(%s, %s, %s, %s, %s, %s, %s)",
                         [(*j, manifest.get("judge_criteria_version") or "1") for j in judges])
     _insert_judge_inputs(conn, tenant, eid, loaded)
+    _insert_export_inputs(conn, tenant, eid, loaded)
     if comparison:
         _insert_comparison(conn, tenant, eid, comparison)
     return "stored"
+
+
+def _insert_export_inputs(conn, tenant, eid, loaded):
+    """Rows of export_inputs (backlog B3) for the cases in the report."""
+    cases = {g["case_id"] for g in loaded["report"]["groups"]}
+    rows = [(tenant, eid, case_id, _canonical(item))
+            for case_id, item in sorted((loaded.get("export_items") or {}).items())
+            if case_id in cases]
+    with conn.cursor() as cur:
+        cur.executemany("INSERT INTO export_inputs VALUES (%s, %s, %s, %s) "
+                        "ON CONFLICT DO NOTHING", rows)
 
 
 def _insert_judge_inputs(conn, tenant, eid, loaded):
@@ -209,4 +223,4 @@ def from_cases(raw_cases, version=None, versions=None, on_event=None):
                                           versions=versions, on_event=on_event)
     return {"report": result, "manifest": manifest, "comparison": None,
             "dataset": api.dataset_members(cases), "notes": [],
-            "judge_items": api.judge_items(cases)}
+            "judge_items": api.judge_items(cases), "export_items": api.export_case_data(cases)}

@@ -12,8 +12,8 @@ cannot migrate or leave the service's roles (security review SR-1). worker runs 
 import argparse
 import sys
 
-from . import (alerts, audit, config, db, imports, ingest, jobs, judging, online, retention,
-               scoped, synth, tenants, vault)
+from . import (alerts, audit, config, db, exports, imports, ingest, jobs, judging, retention,
+               online, scoped, synth, tenants, vault)
 from .auth.guard import LOOPBACK
 
 
@@ -145,6 +145,7 @@ def main(argv=None):
             judging.install(settings)
             alerts.install(settings)
             online.install(settings)
+            exports.install(settings)
             from . import tracing
             tracing.setup("agent-evals-worker")   # only if an OTLP endpoint is set (PL7)
             if not jobs.HANDLERS:

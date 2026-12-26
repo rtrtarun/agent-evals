@@ -331,12 +331,30 @@ describe("S12 jobs (PL5)", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("55 jobs queued, 0 already there (anthropic claude-opus-5-6)");
   });
 
+  it("queues a Langfuse export of the chosen evaluation (backlog B3)", async () => {
+    let posted = "";
+    fakeApi({
+      "/me": { ...MAINTAINER, actions: [...MAINTAINER.actions, "export.start"] },
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/jobs": [],
+      [`POST /evaluations/${EID}/export`]: (url: URL) => {
+        posted = url.pathname;
+        return { job: job({ job_id: "j_9", kind: "langfuse_export", status: "queued", attempts: 0 }), queued: true };
+      },
+    });
+    renderAt(`/jobs?e=${EID}`);
+    await userEvent.click(await screen.findByRole("button", { name: `Export evaluation ${EID} to Langfuse` }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Export queued as job j_9.");
+    expect(posted).toBe(`/api/v1/evaluations/${EID}/export`);
+  });
+
   it("shows an author the jobs without retry, discard or judge buttons", async () => {
     fakeApi({ "/me": { ...ME, actions: [...ME.actions, "jobs.read"] }, "/evaluations": [EVALUATION_SUMMARY], "/jobs": [job({})] });
     renderAt(`/jobs?e=${EID}`);
     const table = await screen.findByRole("table");
     expect(within(table).queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Judge evaluation/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /to Langfuse/ })).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Screens" });
     expect(within(nav).getByRole("link", { name: "Jobs" })).toBeInTheDocument();
   });

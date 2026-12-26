@@ -484,6 +484,13 @@ export const useStartJudge = () =>
     JOB_QUERIES,
   );
 
+// Backlog B3: the evaluation's datasets, runs and scores to the tenant's Langfuse project
+export const useStartExport = () =>
+  useWrite(
+    (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/export", { params: { path: { eid } } })),
+    JOB_QUERIES,
+  );
+
 // M4.6 S5 judge tab (PL14): calibration over time, criteria versions and alignments
 
 export type Calibration = Schemas["Calibration"];

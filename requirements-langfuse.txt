@@ -1,3 +1,4 @@
-# Optional Langfuse export (python -m evalsuite run --langfuse). Needs Python 3.11+.
+# Optional Langfuse export (python -m evalsuite run --langfuse, and the service worker's
+# langfuse_export job, backlog B3). Needs Python 3.11+.
 # The core suite needs none of this.
 langfuse==5.3.0

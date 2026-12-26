@@ -41,7 +41,7 @@ flowchart LR
 | `job <kind>` | `jobs.run_one`, every job kind | the request that queued it | `job.kind`, `job.id`, `tenant` |
 | `judge` | the judge handler, around the model call | `job judge` | `evaluation.id`, `case.id`, `version`, `judge.provider`, `judge.model` |
 
-Trace imports and synthetic drafts are covered by their `job trace_import` and `job synthetic_drafts` spans. There is no export job handler yet (`langfuse_export` is a reserved kind), so there is no export span.
+Trace imports and synthetic drafts are covered by their `job trace_import` and `job synthetic_drafts` spans. The export job (backlog B3) is covered the same way, by its `job langfuse_export` span.
 
 The CLI's `--judge` also calls `on_event` for each model call. The CLI does not trace; the event is there for the service and for callers of `evalsuite.api`.
 

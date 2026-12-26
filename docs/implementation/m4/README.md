@@ -16,7 +16,7 @@ The goal of M4: slow or networked work is retried, visible when it fails, and me
 | M4.8 Online evaluation (PL22) | [08-online.md](08-online.md) | Built: 5% of tagged live traces scored with the same checks (D11 A), from a Langfuse poll in the worker or an OTLP receiver; scores written back to Langfuse, kept apart from offline verdicts, alerted on by day, shown in the S1 online panel |
 
 **M4 close-out (2026-12-26).** All eight stages are built, on pull request #9. Still open:
-- `langfuse_export` has no job handler, so PL5 stays "in progress". The export runs from the CLI. A handler would need the Langfuse SDK in the service image, which is an owner decision.
+- `langfuse_export` had no job handler, so PL5 stayed "in progress". The owner approved the Langfuse SDK in the service image, and [backlog B3](../backlog/03-langfuse-export-job.md) added the handler: PL5 is built.
 - Draft sampling from failure clusters (PL28.R4, a should) is not built.
 - Not verified on real systems: Langfuse and OTLP sources, the VM's Prometheus scrape, DeepEval calls to a provider, a mail server or chat webhook, and PL18.T1's five minutes on the VM. Each stage note lists what it did not verify.
 

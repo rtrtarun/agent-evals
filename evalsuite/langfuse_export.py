@@ -31,13 +31,17 @@ class ExportError(RuntimeError):
     """Langfuse could not be reached or the SDK is missing."""
 
 
-def make_client():
+def make_client(base_url=None, public_key=None, secret_key=None):
+    """A checked Langfuse client. With no arguments it reads LANGFUSE_PUBLIC_KEY,
+    LANGFUSE_SECRET_KEY and LANGFUSE_BASE_URL (the CLI); the service passes a tenant's keys."""
     try:
         from langfuse import Langfuse
     except ImportError as error:
         raise ExportError("the Langfuse export needs: pip install -r requirements-langfuse.txt "
                           "(Python 3.11+)") from error
-    client = Langfuse()  # reads LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY, LANGFUSE_BASE_URL
+    given = {k: v for k, v in (("base_url", base_url), ("public_key", public_key),
+                               ("secret_key", secret_key)) if v}
+    client = Langfuse(**given)
     try:
         ok = client.auth_check()
     except Exception as error:  # the SDK raises for a bad host or bad keys
@@ -59,22 +63,30 @@ def _item_id(dataset, case_id, run_id):
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"{dataset}/{case_id}/{run_id}"))
 
 
+def case_data(cases):
+    """What the export needs of each case, as plain JSON data: {case_id: {"input", "expected_output"}}.
+    The service stores this with an evaluation, so an export job needs no case files (backlog B3)."""
+    return {c.case_id: {
+        "input": {"request": c.request, "request_type": c.request_type,
+                  "inventory": [vars(d) for d in c.inventory.values()]},
+        "expected_output": {"acceptable_disk_sets": [sorted(s) for s in c.acceptable_disk_sets],
+                            "acceptable_savings_usd": list(c.acceptable_savings_usd)}}
+        for c in cases}
+
+
 def plan(cases, groups, prefix="agent-evals"):
-    """What to send, as plain data: {dataset: {"items": {id: item}, "runs": {version: {id: run}}}}."""
-    by_id = {c.case_id: c for c in cases}
+    """What to send, as plain data: {dataset: {"items": {id: item}, "runs": {version: {id: run}}}}.
+    cases is a list of cases, or case_data() of them."""
+    by_id = cases if isinstance(cases, dict) else case_data(cases)
     datasets = defaultdict(lambda: {"items": {}, "runs": defaultdict(dict)})
     for group in groups:
-        case = by_id[group["case_id"]]
+        case_id, case = group["case_id"], by_id[group["case_id"]]
         name = f"{prefix}/{'trials' if group['trials'] else 'examples'}"
         for run in group["runs"]:
-            item_id = _item_id(name, case.case_id, run["run_id"])
+            item_id = _item_id(name, case_id, run["run_id"])
             datasets[name]["items"][item_id] = {
-                "id": item_id,
-                "input": {"request": case.request, "request_type": case.request_type,
-                          "inventory": [vars(d) for d in case.inventory.values()]},
-                "expected_output": {"acceptable_disk_sets": [sorted(s) for s in case.acceptable_disk_sets],
-                                    "acceptable_savings_usd": list(case.acceptable_savings_usd)},
-                "metadata": {"case_id": case.case_id, "run_id": run["run_id"]},
+                "id": item_id, "input": case["input"], "expected_output": case["expected_output"],
+                "metadata": {"case_id": case_id, "run_id": run["run_id"]},
             }
             datasets[name]["runs"][group["version"]][item_id] = run
     return datasets

@@ -13,7 +13,7 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 |---|---|---|
 | B1 C5 and C6 wording gaps | [01-c5-c6.md](01-c5-c6.md) | Built: new claim and proposal forms, no M1.10 rule loosened, no sample verdict changed |
 | B2 Webhook signing (PL18) | [02-webhook-signing.md](02-webhook-signing.md) | Built: a secret per webhook rule, shown once; Standard Webhooks headers on every post |
-| B3 Langfuse export as a job (PL5) | | Planned |
+| B3 Langfuse export as a job (PL5) | [03-langfuse-export-job.md](03-langfuse-export-job.md) | Built: `export_inputs` stored at ingest, a `langfuse_export` handler using the tenant's integration, the Langfuse SDK in the image and CI; PL5 is built |
 | B4 OpenAI and Ollama providers | | Planned |
 | B5 Version map from Langfuse prompts (PL16) | | Planned |
 | B6 Draft sampling (PL21.R7, PL28.R4) | | Planned |

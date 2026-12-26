@@ -527,7 +527,7 @@ flowchart LR
 | `ci` | `main(env, opener=None) -> int` | Exit 0, 1 (a gate failed) or 2 (bad input); a pull-request comment never changes it |
 | `pr_comment` | `render(result, comparison, artifact_url)`, `upsert(body, repo, number, token)`, `pull_request(event_path)` | One comment per pull request, found by a marker |
 | `pytest_plugin` | pytest hooks, `run_problem(run)`, `group_problem(group)` | Optional; the only module that imports pytest |
-| `langfuse_export` | `plan`, `export(cases, groups, client)`, `run_name(version, runs)`, `make_client()`, `ExportError` | Skips dataset runs that already exist |
+| `langfuse_export` | `plan`, `case_data(cases)`, `export(cases, groups, client)`, `run_name(version, runs)`, `make_client(base_url, public_key, secret_key)`, `ExportError` | Skips dataset runs that already exist. `cases` may be `case_data()`, as the service's export job stores it (backlog B3) |
 
 ### Check reference
 
