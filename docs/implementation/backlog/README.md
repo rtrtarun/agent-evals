@@ -12,7 +12,7 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 | Stage | Note | Status |
 |---|---|---|
 | B1 C5 and C6 wording gaps | [01-c5-c6.md](01-c5-c6.md) | Built: new claim and proposal forms, no M1.10 rule loosened, no sample verdict changed |
-| B2 Webhook signing (PL18) | | Planned |
+| B2 Webhook signing (PL18) | [02-webhook-signing.md](02-webhook-signing.md) | Built: a secret per webhook rule, shown once; Standard Webhooks headers on every post |
 | B3 Langfuse export as a job (PL5) | | Planned |
 | B4 OpenAI and Ollama providers | | Planned |
 | B5 Version map from Langfuse prompts (PL16) | | Planned |

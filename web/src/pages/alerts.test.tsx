@@ -123,4 +123,25 @@ describe("S13 alerts (PL18)", () => {
     expect(posted[1]).toEqual({ minutes: 240, reason: "deploy" });
     expect(screen.getByText("No alerts yet.")).toBeInTheDocument();
   }, 20000); // many keystrokes
+
+  it("shows a new webhook rule's signing secret once (backlog B2)", async () => {
+    fakeApi({
+      "/me": { ...ME, role: "maintainer", actions: [...ME.actions, "alerts.manage"] },
+      "/evaluations": [EVALUATION_SUMMARY],
+      "GET /alert-rules": [RULE],
+      "POST /alert-rules": { ...RULE, signing_secret: "whsec_c2VjcmV0" },
+      "/alerts": [],
+      "/alert-mutes": [],
+    });
+    renderAt("/alerts");
+    const user = userEvent.setup();
+    await screen.findByRole("button", { name: "Add rule" });
+    await user.type(screen.getByLabelText("Name"), "Hook");
+    await user.selectOptions(screen.getByLabelText("Send by"), "webhook");
+    await user.type(screen.getByLabelText(/Webhook URL/), "https://hooks.example.com/x");
+    await user.click(screen.getByRole("button", { name: "Add rule" }));
+    expect(await screen.findByText("whsec_c2VjcmV0")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "I have copied it" }));
+    expect(screen.queryByText("whsec_c2VjcmV0")).not.toBeInTheDocument();
+  }, 20000);
 });

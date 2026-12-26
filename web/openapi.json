@@ -5529,7 +5529,7 @@
       },
       "post": {
         "summary": "Post Rule",
-        "description": "Add a rule (PL18.R1). The target is stored encrypted. Audited.",
+        "description": "Add a rule (PL18.R1). The target is stored encrypted. A webhook rule gets a signing\nsecret, returned only here (backlog B2). Audited.",
         "operationId": "post_rule_api_v1_alert_rules_post",
         "requestBody": {
           "content": {
@@ -5547,7 +5547,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AlertRule"
+                  "$ref": "#/components/schemas/AlertRuleCreated"
                 }
               }
             }
@@ -6531,6 +6531,108 @@
           "created_at"
         ],
         "title": "AlertRule"
+      },
+      "AlertRuleCreated": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "regression",
+              "pass_rate",
+              "label_mismatch",
+              "new_cluster",
+              "judge_agreement",
+              "unknown_tool",
+              "dead_letter",
+              "online_pass_rate"
+            ],
+            "title": "Metric"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "title": "Channel"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "the address, or the webhook's host"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "title": "Window Minutes"
+          },
+          "muted_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted Until"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "signing_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Secret",
+            "description": "A webhook rule's signing secret (whsec_...), shown only in this reply. Each post carries webhook-id, webhook-timestamp and webhook-signature: v1, then base64 HMAC-SHA256 of '<id>.<timestamp>.<body>' (backlog B2)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "name",
+          "metric",
+          "threshold",
+          "channel",
+          "target",
+          "window_minutes",
+          "muted_until",
+          "created_by",
+          "created_at",
+          "signing_secret"
+        ],
+        "title": "AlertRuleCreated"
       },
       "AlertRuleRequest": {
         "properties": {

@@ -232,13 +232,19 @@ function NewRule() {
   const [channel, setChannel] = useState<"email" | "webhook">("email");
   const [target, setTarget] = useState("");
   const [minutes, setMinutes] = useState(60);
+  const [secret, setSecret] = useState<string | null>(null);
   const rate = metric === "pass_rate" || metric === "online_pass_rate";
   const needs = rate || metric === "judge_agreement";
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     add.mutate(
       { name, metric, channel, target, window_minutes: minutes, threshold: needs ? Number(threshold) / 100 : null },
-      { onSuccess: () => setTarget("") },
+      {
+        onSuccess: (made) => {
+          setTarget("");
+          setSecret(made.signing_secret ?? null);
+        },
+      },
     );
   };
   return (
@@ -297,6 +303,18 @@ function NewRule() {
         Add rule
       </button>
       <MutationError mutation={add} />
+      {secret && (
+        <div role="status" className="stack">
+          <p>
+            Signing secret for this webhook. It is shown only now: copy it to the receiver, which checks the{" "}
+            <code>webhook-signature</code> header (HMAC-SHA256 of id, timestamp and body).
+          </p>
+          <code>{secret}</code>
+          <button type="button" onClick={() => setSecret(null)}>
+            I have copied it
+          </button>
+        </div>
+      )}
     </form>
   );
 }

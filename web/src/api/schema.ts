@@ -1053,7 +1053,8 @@ export interface paths {
         put?: never;
         /**
          * Post Rule
-         * @description Add a rule (PL18.R1). The target is stored encrypted. Audited.
+         * @description Add a rule (PL18.R1). The target is stored encrypted. A webhook rule gets a signing
+         *     secret, returned only here (backlog B2). Audited.
          */
         post: operations["post_rule_api_v1_alert_rules_post"];
         delete?: never;
@@ -1336,6 +1337,46 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** AlertRuleCreated */
+        AlertRuleCreated: {
+            /** Rule Id */
+            rule_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
+            /** Threshold */
+            threshold: number | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "webhook";
+            /**
+             * Target
+             * @description the address, or the webhook's host
+             */
+            target: string;
+            /** Window Minutes */
+            window_minutes: number;
+            /** Muted Until */
+            muted_until: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Signing Secret
+             * @description A webhook rule's signing secret (whsec_...), shown only in this reply. Each post carries webhook-id, webhook-timestamp and webhook-signature: v1, then base64 HMAC-SHA256 of '<id>.<timestamp>.<body>' (backlog B2).
+             */
+            signing_secret: string | null;
         };
         /**
          * AlertRuleRequest
@@ -7535,7 +7576,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlertRule"];
+                    "application/json": components["schemas"]["AlertRuleCreated"];
                 };
             };
             /** @description Bad Request */

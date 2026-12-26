@@ -29,11 +29,15 @@ nothing, so nothing fires late when the mute ends. Mutes are audited.
 The message names the rule, what happened and a link to the screen that explains it
 (PL18.R2). It carries ids and counts, never recorded text.
 """
+import base64
+import hashlib
+import hmac
 import json
 import logging
 import re
 import secrets
 import socket
+import time
 from datetime import timedelta
 
 from . import alignment, audit, jobs, online, scoped, vault
@@ -56,6 +60,30 @@ LOG = logging.getLogger("evalservice.alerts")
 
 def _secret_name(rule_id):
     return f"alert_rule:{rule_id}"
+
+
+# Webhook signing (backlog B2), in the Standard Webhooks form: the receiver recomputes
+# HMAC-SHA256 over "<webhook-id>.<webhook-timestamp>.<body>" with the rule's secret.
+def new_signing_secret():
+    return "whsec_" + base64.b64encode(secrets.token_bytes(32)).decode()
+
+
+def sign(secret, message_id, timestamp, body):
+    """The `webhook-signature` value for these exact body bytes."""
+    key = base64.b64decode(secret.removeprefix("whsec_"))
+    signed = f"{message_id}.{timestamp}.".encode() + body
+    return "v1," + base64.b64encode(hmac.new(key, signed, hashlib.sha256).digest()).decode()
+
+
+def signed_request(secret, message_id, body, timestamp):
+    """The body bytes and headers of one webhook post. A rule made before B2 has no secret:
+    its posts carry the id and time but no signature."""
+    data = json.dumps(body, separators=(",", ":"), sort_keys=True).encode()
+    headers = {"content-type": "application/json", "webhook-id": message_id,
+               "webhook-timestamp": str(timestamp)}
+    if secret:
+        headers["webhook-signature"] = sign(secret, message_id, timestamp, data)
+    return data, headers
 
 
 def check_rule(metric, threshold, channel, target):
@@ -88,7 +116,9 @@ def summary_of(channel, target):
 def create(conn, ctx, settings, name, metric, channel, target, threshold=None, window=60):
     threshold = check_rule(metric, threshold, channel, target)
     rule_id = "ar_" + secrets.token_hex(6)
-    sealed = vault.encrypt(settings, ctx.tenant_id, _secret_name(rule_id), {"target": target})
+    secret = new_signing_secret() if channel == "webhook" else None
+    sealed = vault.encrypt(settings, ctx.tenant_id, _secret_name(rule_id),
+                           {"target": target, **({"signing_secret": secret} if secret else {})})
     shown = summary_of(channel, target)
     with scoped.tx(conn, ctx):
         conn.execute("INSERT INTO alert_rules (tenant_id, rule_id, name, metric, threshold, "
@@ -98,8 +128,10 @@ def create(conn, ctx, settings, name, metric, channel, target, threshold=None, w
                       window, ctx.actor))
         audit.record(conn, ctx, "alert.rule_create", f"alert_rule:{rule_id}",
                      {"name": name, "metric": metric, "threshold": threshold,
-                      "channel": channel, "target": shown, "window_minutes": window})
-    return rule(conn, ctx, rule_id)
+                      "channel": channel, "target": shown, "window_minutes": window,
+                      "signed": secret is not None})
+    # The signing secret is shown once, in this reply, and kept only in the vault.
+    return {**rule(conn, ctx, rule_id), "signing_secret": secret}
 
 
 _RULE = ("SELECT r.rule_id, r.name, r.metric, r.threshold, r.channel, r.target_summary AS "
@@ -464,9 +496,9 @@ def send_email(settings, to, subject, text, smtp=None):
                             f"({type(error).__name__})") from error
 
 
-def install(settings, http=None, smtp=None, resolve=socket.getaddrinfo):
-    """Register the `alert` job handler. Tests pass a fake http client, SMTP class and
-    resolver."""
+def install(settings, http=None, smtp=None, resolve=socket.getaddrinfo, clock=time.time):
+    """Register the `alert` job handler. Tests pass a fake http client, SMTP class, resolver
+    and clock."""
 
     @jobs.handler("alert")
     def deliver(conn, ctx, payload):
@@ -478,8 +510,9 @@ def install(settings, http=None, smtp=None, resolve=socket.getaddrinfo):
         if found is None or found["deleted_at"] is not None:
             return {"sent": False, "why": "the rule was deleted"}
         try:
-            target = vault.decrypt(settings, ctx.tenant_id, _secret_name(found["rule_id"]),
-                                   found["target_ciphertext"])["target"]
+            sealed = vault.decrypt(settings, ctx.tenant_id, _secret_name(found["rule_id"]),
+                                   found["target_ciphertext"])
+            target = sealed["target"]
         except (vault.SecretsOff, vault.SecretUnreadable) as error:
             raise jobs.JobError(str(error), retry=False) from error
         text, body = message(settings, found)
@@ -492,7 +525,10 @@ def install(settings, http=None, smtp=None, resolve=socket.getaddrinfo):
             import httpx
             client = httpx.Client(timeout=10, follow_redirects=False)
         try:
-            answer = client.post(target, json=body)
+            # The alert id is the message id, so a retried post can be recognised.
+            data, headers = signed_request(sealed.get("signing_secret"), found["alert_id"],
+                                           body, int(clock()))
+            answer = client.post(target, content=data, headers=headers)
         except Exception as error:   # httpx errors; the URL may hold a token, so no text
             raise jobs.JobError(f"the webhook could not be reached ({type(error).__name__})") \
                 from error
@@ -522,11 +558,12 @@ def register(app, auth, conn):
         """The tenant's live alert rules (S13). A webhook shows its host only."""
         return rules(c, ctx)
 
-    @app.post("/api/v1/alert-rules", response_model=schemas.AlertRule, status_code=201,
+    @app.post("/api/v1/alert-rules", response_model=schemas.AlertRuleCreated, status_code=201,
               **action("alerts.manage"))
     def post_rule(body: schemas.AlertRuleRequest = Body(...), c=Depends(conn),
                   ctx=Depends(auth.require("alerts.manage"))):
-        """Add a rule (PL18.R1). The target is stored encrypted. Audited."""
+        """Add a rule (PL18.R1). The target is stored encrypted. A webhook rule gets a signing
+        secret, returned only here (backlog B2). Audited."""
         try:
             return create(c, ctx, settings, body.name, body.metric, body.channel, body.target,
                           body.threshold, body.window_minutes)

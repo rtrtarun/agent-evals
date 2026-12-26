@@ -895,6 +895,13 @@ class AlertRule(BaseModel):
     created_at: datetime
 
 
+class AlertRuleCreated(AlertRule):
+    signing_secret: Optional[str] = Field(
+        description="A webhook rule's signing secret (whsec_...), shown only in this reply. "
+                    "Each post carries webhook-id, webhook-timestamp and webhook-signature: "
+                    "v1, then base64 HMAC-SHA256 of '<id>.<timestamp>.<body>' (backlog B2).")
+
+
 class Alert(BaseModel):
     alert_id: str
     rule_id: str
