@@ -22,7 +22,7 @@ from .scoped import TenantContext
 
 # Every table that holds tenant rows. Export reads them all; delete removes all but the
 # audit tables, children before parents. A test compares both lists with the catalogue.
-KEPT_ON_DELETE = ("audit_events", "audit_heads")
+KEPT_ON_DELETE = ("audit_events", "audit_heads", "siem_cursors")
 DELETE_ORDER = ("alert_events", "alerts", "alert_mutes", "alert_rules", "online_scores",
                 "online_settings",
                 "draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
@@ -45,7 +45,7 @@ EXPORT = {   # table: columns (secrets and hashes of credentials are never expor
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "tenant_redaction": "*", "audit_events": "*", "audit_heads": "*",
-    "tenant_storage": "*",
+    "tenant_storage": "*", "siem_cursors": "*",
 }
 MIB = 1024 * 1024
 MEASURE_EVERY = timedelta(hours=1)

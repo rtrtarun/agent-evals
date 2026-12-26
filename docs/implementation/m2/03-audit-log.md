@@ -1,6 +1,6 @@
 # M2.4 Audit log (PL3) and D6 retention
 
-**Status: built.** SIEM forwarding (PL3.R5, a should) is not built.
+**Status: built.** SIEM forwarding (PL3.R5, a should) is not built here. It came in [backlog B8.1](../backlog/08-integrations.md#b81-audit-log-to-a-siem-pl3r5).
 
 | | |
 |---|---|
@@ -134,7 +134,7 @@ Totals: 196 tests. Without the optional packages and a database, 62 skip: 53 of 
 
 ## Differences from the plan, and limits
 
-- **No SIEM forwarding** (PL3.R5, a should). It would send rows off the machine, which needs approval, and nothing is configured yet.
+- **No SIEM forwarding** (PL3.R5, a should). It would send rows off the machine, which needs approval, and nothing is configured yet. Built in [backlog B8.1](../backlog/08-integrations.md#b81-audit-log-to-a-siem-pl3r5), off until the operator sets `EVALS_SIEM_URL`.
 - **The database owner can still rewrite the whole chain.** Someone with owner rights who recomputes every hash after their edit, and the head, leaves a chain that verifies. The chain proves integrity against the service and its role, not against the database superuser. An external copy (SIEM), or publishing the head hash somewhere else, closes that gap.
 - **Rows removed from the start look like retention.** A chain that begins above `seq` 1 is reported in `first_seq`, not as a break. Within the first seven years of a tenant, a `first_seq` above 1 is a sign of tampering, and the S14 screen will show it.
 - **Sign-in, sign-out and tenant switches are not audited.** They change no tenant data and have no tenant at sign-in. They can be added as user events if the security review asks.

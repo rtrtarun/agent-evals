@@ -107,6 +107,8 @@ class Settings:
     smtp_from: Optional[str] = None
     private_webhook_hosts: tuple = ()
     ollama_hosts: tuple = ()
+    siem_url: Optional[str] = None
+    siem_authorization: Optional[str] = field(default=None, repr=False)
 
     def price(self, model):
         """{"input", "output"} USD per million tokens for the model, or None."""
@@ -165,8 +167,12 @@ def from_env(**overrides):
         "ollama_hosts": tuple(
             h.strip().lower() for h in (env.get("EVALS_OLLAMA_HOSTS") or "").split(",")
             if h.strip()),
+        "siem_url": env.get("EVALS_SIEM_URL") or None,
+        "siem_authorization": env.get("EVALS_SIEM_AUTHORIZATION") or None,
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
+    if values["siem_url"] and not re.match(r"https?://[^/\s@]+(/\S*)?$", values["siem_url"]):
+        raise ValueError("EVALS_SIEM_URL must be an http or https URL with no user name")
     if values["auth"] not in ("oidc", "local"):
         raise ValueError(f"EVALS_AUTH must be oidc or local, not {values['auth']!r}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,99}", values["synth_model"]):

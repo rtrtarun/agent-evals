@@ -13,7 +13,7 @@ import argparse
 import sys
 
 from . import (alerts, audit, config, db, exports, imports, ingest, jobs, judging, retention,
-               online, scoped, synth, tenants, vault)
+               online, scoped, siem, synth, tenants, vault)
 from .auth.guard import LOOPBACK
 
 
@@ -161,6 +161,7 @@ def main(argv=None):
                 tenants.measure_storage(conn)   # PL1.R5: once an hour
                 online.poll_all(conn, settings)
                 alerts.evaluate_all(conn)
+                siem.forward_all(conn, settings)   # PL3.R5: only when EVALS_SIEM_URL is set
 
             with db.connect() as conn:
                 ran = jobs.work(conn, once=args.once, poll=args.poll,
