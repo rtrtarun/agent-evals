@@ -16,8 +16,9 @@ Every source goes through the same steps (PL21.R8):
    as redaction_pending, which a later import completes.
 
 If the model pass cannot run (PL19.R8), each draft is stored as redaction_pending with no
-body: the trace id and nothing else. The job then ends failed (jobs.Incomplete), so it can
-be queued again; the next run fills in the held drafts.
+body: the trace id and nothing else. The handler returns jobs.Incomplete, so the job is
+retried after a backoff (M4.1) and the next run fills in the held drafts. After its last
+attempt it ends failed, and a maintainer can retry it.
 
 One audit row per import (traces.import), with counts only.
 """
@@ -122,14 +123,14 @@ def install(settings, source=None, load_model=ner.load):
     def trace_import(conn, ctx, payload):
         if payload.get("source") != "langfuse":
             raise jobs.JobError("a queued import reads Langfuse only; import files with "
-                                "python -m evalservice import-traces")
+                                "python -m evalservice import-traces", retry=False)
         try:
             keys = vault.read(conn, ctx, settings, "langfuse")
         except (vault.SecretsOff, vault.SecretUnreadable) as error:
-            raise jobs.JobError(f"the Langfuse keys cannot be read ({type(error).__name__})") \
-                from error
+            raise jobs.JobError(f"the Langfuse keys cannot be read ({type(error).__name__})",
+                                retry=False) from error
         if keys is None:
-            raise jobs.JobError("no Langfuse integration is set for this tenant")
+            raise jobs.JobError("no Langfuse integration is set for this tenant", retry=False)
         try:
             records = build(keys, settings).fetch(
                 payload.get("tag"), payload.get("since"), payload.get("until"),
@@ -155,7 +156,6 @@ def queue(conn, ctx, request):
 
 def register(app, auth, conn):
     from fastapi import Depends, Response
-    from starlette.exceptions import HTTPException
 
     from . import schemas
     from .auth.permissions import openapi as action
@@ -168,13 +168,6 @@ def register(app, auth, conn):
         job, queued = queue(c, ctx, body.model_dump(mode="json"))
         response.headers["Location"] = f"/api/v1/jobs/{job['job_id']}"
         return {"job": job, "queued": queued}
-
-    @app.get("/api/v1/jobs/{job_id}", response_model=schemas.Job, **action("read"))
-    def job(job_id: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
-        found = jobs.get(c, ctx, job_id)
-        if found is None:
-            raise HTTPException(404, f"no job {job_id}")
-        return found
 
 
 def when(text, now=None):

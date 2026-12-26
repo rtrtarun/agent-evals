@@ -111,6 +111,18 @@ export function RunDetail() {
                       {judge.reason && <RecordedText text={judge.reason} label="Judge reason (advisory)" />}
                     </>
                   )}
+                  {!judge && r.judge_status && r.judge_status !== "done" && (
+                    <>
+                      <h2>
+                        <JudgeBadge />
+                      </h2>
+                      <p className="judge" role="status">
+                        {r.judge_status === "pending"
+                          ? "Pending: its job is queued or running."
+                          : "Missing: its job ended without a result. This is neither a pass nor a fail."}
+                      </p>
+                    </>
+                  )}
                   <h2>Manifest</h2>
                   <dl className="manifest">
                     <dt>Code</dt>

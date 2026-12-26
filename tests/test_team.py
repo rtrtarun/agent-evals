@@ -656,10 +656,19 @@ class AuditLog(unittest.TestCase):
             response = self.admin.post("/api/v1/api-keys", json={"name": "a", "role": "viewer"})
             key["id"] = response.json()["key_id"]
             return response
+
+        def start():
+            response = admin.post("/api/v1/evaluations", json={"cases": one_case()})
+            key["eid"] = response.json()["evaluation_id"]
+            return response
+
+        def judge():
+            response = admin.post(f"/api/v1/evaluations/{key['eid']}/judge")
+            key["job"] = response.json()["jobs"][0]
+            return response
         admin = self.admin
         return [
-            ("POST", "/api/v1/evaluations", "acme",
-             lambda: admin.post("/api/v1/evaluations", json={"cases": one_case()})),
+            ("POST", "/api/v1/evaluations", "acme", start),
             ("POST", "/api/v1/members", "acme", lambda: admin.post(
                 "/api/v1/members", json={"email": "newcomer@example.com", "role": "viewer"})),
             ("DELETE", "/api/v1/members/{user_id}", "acme",
@@ -694,6 +703,11 @@ class AuditLog(unittest.TestCase):
                 "/api/v1/redaction", json={"allow_terms": ["acme-prod"]})),
             ("POST", "/api/v1/imports", "acme", lambda: admin.post(
                 "/api/v1/imports", json={"tag": "eval"})),
+            ("POST", "/api/v1/evaluations/{eid}/judge", "acme", judge),
+            ("POST", "/api/v1/jobs/{job_id}/discard", "acme",
+             lambda: admin.post(f"/api/v1/jobs/{key['job']}/discard")),
+            ("POST", "/api/v1/jobs/{job_id}/retry", "acme",
+             lambda: admin.post(f"/api/v1/jobs/{key['job']}/retry")),
             ("POST", "/api/v1/tenants", "audited", lambda: root.post(
                 "/api/v1/tenants", json={"tenant_id": "audited", "name": "Audited",
                                          "admin_email": "audit-root@example.com"})),
@@ -719,8 +733,9 @@ class AuditLog(unittest.TestCase):
                 response = call()
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
-        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:17]
-        self.assertEqual(actions, ["import.queue", "redaction.set", "review.record",
+        actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:20]
+        self.assertEqual(actions, ["job.retry", "job.discard", "judge.queue",
+                                   "import.queue", "redaction.set", "review.record",
                                    "integration.remove", "draft.reject", "draft.merge",
                                    "draft.approve", "draft.edit", "synth.queue",
                                    "integration.set", "integration.set", "integration.set",

@@ -176,6 +176,19 @@ describe("PL16 prompt and model", () => {
     expect(calls.some((u) => u.pathname.endsWith("/versions/v2/prompt") && u.searchParams.get("evaluation") === EID)).toBe(true);
   });
 
+  it("S3 shows a missing judge as missing, never as a pass or a fail (PL5.R6)", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/checks`]: [],
+      [`/evaluations/${EID}/runs/cleanup_regression/v2/t3`]: { ...DETAIL, version_map: null, judge_status: "missing" },
+    });
+    renderAt(`/runs/cleanup_regression/v2/t3?e=${EID}`);
+    expect(await screen.findByText(/Missing: its job ended without a result/)).toHaveTextContent(
+      "This is neither a pass nor a fail.",
+    );
+    expect(screen.getByText("FAIL")).toBeInTheDocument();
+  });
+
   it("S3 says not recorded when the case set has no entry", async () => {
     fakeApi({
       "/evaluations": [EVALUATION_SUMMARY],

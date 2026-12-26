@@ -63,12 +63,14 @@ services:
       EVALS_OIDC_CLIENT_SECRET: ${EVALS_OIDC_CLIENT_SECRET:?set EVALS_OIDC_CLIENT_SECRET in vm.env}
       EVALS_SECRET_KEY: ${EVALS_SECRET_KEY:?set EVALS_SECRET_KEY in vm.env}
       EVALS_DEFAULT_EVALUATIONS_PER_HOUR: ${EVALS_DEFAULT_EVALUATIONS_PER_HOUR:-60}
+      EVALS_JUDGE_MODEL: ${EVALS_JUDGE_MODEL:-claude-opus-5-6}       # M4.1; named in each judge job
     depends_on:
       migrate: {condition: service_completed_successfully}
     networks: [db, web]
 
-  # Queued jobs (M3.0): trace imports and synthetic drafts, each run once, as evals_service.
-  # It needs the web network for the sources it reads (Langfuse, a model provider).
+  # Queued jobs (M4.1): trace imports, synthetic drafts and the judge, leased and retried with
+  # backoff, as evals_service. It needs the web network for the sources it reads (Langfuse, a
+  # model provider).
   worker:
     <<: [*service-image, *hardened]
     restart: unless-stopped

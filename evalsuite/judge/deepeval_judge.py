@@ -24,7 +24,7 @@ STEPS = [
 ]
 
 
-def make_model(provider, name):
+def make_model(provider, name, api_key=None):
     os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")  # nothing leaves but the judge call
     try:
         from deepeval import models
@@ -32,27 +32,28 @@ def make_model(provider, name):
         raise JudgeError("the model judge needs DeepEval: "
                          "pip install -r requirements-judge.txt") from error
     try:
+        key = {"api_key": api_key} if api_key else {}   # else the provider's env variable
         if provider == "anthropic":
-            return models.AnthropicModel(model=name)
+            return models.AnthropicModel(model=name, **key)
         if provider == "openai":
-            return models.OpenAIModel(model=name)
+            return models.OpenAIModel(model=name, **key)
         return models.OllamaModel(model=name)
     except Exception as error:  # DeepEval raises several types for bad settings
         raise JudgeError(f"cannot set up the {provider} judge: {error}") from error
 
 
 class DeepEvalJudge:
-    def __init__(self, provider, model=None, llm=None):
+    def __init__(self, provider, model=None, llm=None, api_key=None):
         if provider not in DEFAULT_MODELS:
             raise JudgeError(f"unknown judge provider {provider!r}")
         self.provider = provider
         self.model = model or DEFAULT_MODELS[provider]
         if not self.model:
             raise JudgeError(f"--judge {provider} needs --judge-model, for example llama3.1")
-        self._llm, self._metric = llm, None
+        self._llm, self._metric, self._api_key = llm, None, api_key
 
     def _load(self):
-        self._llm = self._llm or make_model(self.provider, self.model)
+        self._llm = self._llm or make_model(self.provider, self.model, self._api_key)
         from deepeval.metrics import GEval
         from deepeval.test_case import SingleTurnParams as P
         self._metric = GEval(name=NAME, evaluation_steps=STEPS, model=self._llm,

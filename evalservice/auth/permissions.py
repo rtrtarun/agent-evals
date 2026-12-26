@@ -17,6 +17,9 @@ ACTIONS = {
     "drafts.reject": "author",        # reject a draft, with a reason
     "drafts.approve": "maintainer",   # open the pull request that adds the case
     "drafts.generate": "maintainer",  # queue synthetic drafts from a brief (PL17)
+    "jobs.read": "author",            # the jobs screen (S12, PL5)
+    "jobs.act": "maintainer",         # retry or discard a job (PL5.R5)
+    "judge.start": "maintainer",      # queue the advisory judge for an evaluation (PL5.R6)
     "members.manage": "admin",        # members and roles
     "keys.manage": "admin",           # API keys
     "integrations.manage": "admin",   # Langfuse and GitHub credentials, limits

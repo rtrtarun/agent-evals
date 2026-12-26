@@ -408,12 +408,14 @@ export const useSyncDraft = () =>
 export const useGenerateDrafts = () =>
   useWrite((body: Schemas["SynthRequest"]) => unwrap(client.POST("/api/v1/drafts/generate", { body })), ["audit"]);
 
+const FINISHED = ["done", "failed", "dead", "discarded"];
+
 /** A job's status, asked again every few seconds until it has finished. */
 export const useJob = (job_id?: string) =>
   useQuery({
     queryKey: ["job", job_id],
     enabled: !!job_id,
-    refetchInterval: (query) => (["done", "failed"].includes(query.state.data?.status ?? "") ? false : 3000),
+    refetchInterval: (query) => (FINISHED.includes(query.state.data?.status ?? "") ? false : 3000),
     queryFn: () => unwrap(client.GET("/api/v1/jobs/{job_id}", { params: { path: { job_id: job_id! } } })),
   });
 
@@ -433,3 +435,36 @@ export const useSetModel = () =>
 
 /** The export is a file: the browser downloads it from this address with the session cookie. */
 export const exportUrl = (tenant_id: string) => `/api/v1/tenants/${encodeURIComponent(tenant_id)}/export`;
+
+// M4.1 S12 jobs (PL5): the queue, dead letters, retry and discard; the judge as a job
+
+export type JobFilters = NonNullable<paths["/api/v1/jobs"]["get"]["parameters"]["query"]>;
+
+export const useJobs = (filters: JobFilters, enabled = true) =>
+  useQuery({
+    queryKey: ["jobs", filters],
+    enabled,
+    placeholderData: keepPreviousData,
+    refetchInterval: 5000,
+    queryFn: () => unwrap(client.GET("/api/v1/jobs", { params: { query: filters } })),
+  });
+
+const JOB_QUERIES = ["jobs", "job", "run", "audit"];
+
+export const useRetryJob = () =>
+  useWrite(
+    (job_id: string) => unwrap(client.POST("/api/v1/jobs/{job_id}/retry", { params: { path: { job_id } } })),
+    JOB_QUERIES,
+  );
+
+export const useDiscardJob = () =>
+  useWrite(
+    (job_id: string) => unwrap(client.POST("/api/v1/jobs/{job_id}/discard", { params: { path: { job_id } } })),
+    JOB_QUERIES,
+  );
+
+export const useStartJudge = () =>
+  useWrite(
+    (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/judge", { params: { path: { eid } } })),
+    JOB_QUERIES,
+  );

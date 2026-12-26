@@ -1,4 +1,5 @@
-# The service image for deploy/vm (M2.7): the API, the built UI, nothing else.
+# The service image for deploy/vm (M2.7): the API, the built UI and the worker's judge
+# (M4.1: DeepEval, the CLI's --judge, from requirements-judge.txt), nothing else.
 # Build context is the repository root (see docker-compose.yml); .dockerignore there is an
 # allow-list, so env files, reports and the private PDF never enter the image.
 
@@ -14,8 +15,8 @@ FROM python:3.13.3-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
-COPY requirements-service.txt .
-RUN pip install -r requirements-service.txt
+COPY requirements-service.txt requirements-judge.txt ./
+RUN pip install -r requirements-service.txt -r requirements-judge.txt
 COPY evalsuite/ evalsuite/
 COPY evalservice/ evalservice/
 COPY --from=web /src/web/dist/ web/dist/

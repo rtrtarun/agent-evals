@@ -141,6 +141,10 @@ class RunDetail(BaseModel):
     state_changes: list[str]
     checks: list[CheckResult]
     judge: Optional[dict[str, Any]] = Field(None, description="advisory; never feeds a verdict")
+    judge_status: Optional[Literal["done", "pending", "missing"]] = Field(
+        None, description="PL5.R6: done (a result is stored), pending (its job is queued or "
+        "running), missing (its job ended without a result; never a pass or a fail), or null "
+        "(the judge was not asked for)")
     manifest: dict[str, Any]
     version_map: Optional[VersionEntry] = Field(
         None, description="PL16.R2: the prompt and model of this run's version, from the "
@@ -540,18 +544,39 @@ class ImportRequest(BaseModel):
     limit: int = Field(100, ge=1, le=1000, description="most traces to read")
 
 
+class JobAttemptError(BaseModel):
+    """One error of one attempt (PL5.R4): the handler's safe text or a type name."""
+    attempt: int
+    error: str
+    at: datetime
+
+
 class Job(BaseModel):
-    """A queued piece of work (PL5). result and last_error name no input text."""
+    """A queued piece of work (PL5). result and last_error name no input text. `dead` is a
+    dead letter: its attempts ran out, or its error cannot be helped by trying again."""
     job_id: str
     kind: str
-    status: Literal["queued", "running", "done", "failed"]
+    status: Literal["queued", "running", "done", "failed", "dead", "discarded"]
     attempts: int
+    max_attempts: int = 6
     result: Optional[dict[str, Any]] = None
     last_error: Optional[str] = None
+    next_attempt_at: Optional[datetime] = None
     created_by: str
     created_at: datetime
     started_at: Optional[datetime] = None
     finished_at: Optional[datetime] = None
+    errors: Optional[list[JobAttemptError]] = Field(
+        None, description="every error, oldest first; only on GET /jobs/{id} and the actions")
+
+
+class JudgeQueued(BaseModel):
+    """POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."""
+    queued: int = Field(description="jobs queued now, including ones queued again")
+    existing: int = Field(description="runs whose job is already queued, running or done")
+    provider: str
+    model: str
+    jobs: list[str]
 
 
 class ImportQueued(BaseModel):
@@ -647,7 +672,8 @@ class DraftReject(BaseModel):
 # -- M3.4 synthetic drafts (PL17) ----------------------------------------------------------
 
 class ModelSecret(BaseModel):
-    """The tenant's model for synthetic drafts. Only Anthropic so far; see synth.py."""
+    """The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
+    Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."""
     model_config = ConfigDict(extra="forbid")
     provider: Literal["anthropic"]
     model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$", description=(

@@ -99,6 +99,8 @@ That person creates tenants and their first admins under Settings. Tenant admins
 
 **Synthetic drafts (M3.4).** The image includes the `anthropic` package. Nothing calls a provider until an admin sets the model integration under Settings. A tenant that names no model gets `EVALS_SYNTH_MODEL` (default `claude-sonnet-5-6`); set it in `vm.env` to change the default.
 
+**The judge job (M4.1).** The image also includes `requirements-judge.txt` (DeepEval), so the worker scores runs exactly as `python -m evalsuite run --judge anthropic` does. A maintainer queues it from the Jobs screen, with the tenant's model integration key. The model is `EVALS_JUDGE_MODEL` (default `claude-opus-5-6`). Failed jobs retry with backoff; after 6 attempts they wait on the Jobs screen as dead letters.
+
 ## Day to day
 
 | Task | Command (from `deploy/vm`) |

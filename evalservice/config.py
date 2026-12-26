@@ -19,6 +19,8 @@
                                 comma-separated host names, none by default
     EVALS_SYNTH_MODEL           the Claude model for synthetic drafts when a tenant's model
                                 integration names none; default claude-sonnet-5-6
+    EVALS_JUDGE_MODEL           the Claude model of the advisory judge job (M4.1); default
+                                claude-opus-5-6, the CLI's --judge anthropic default
 
 local mode serves loopback clients only, as admin of tenant 'local': a developer's laptop.
 """
@@ -44,6 +46,7 @@ class Settings:
     default_evaluations_per_hour: Optional[int] = None
     private_source_hosts: tuple = ()
     synth_model: str = "claude-sonnet-5-6"
+    judge_model: str = "claude-opus-5-6"
 
     @property
     def allowed_hosts(self):
@@ -83,10 +86,13 @@ def from_env(**overrides):
             h.strip().lower() for h in (env.get("EVALS_PRIVATE_SOURCE_HOSTS") or "").split(",")
             if h.strip()),
         "synth_model": env.get("EVALS_SYNTH_MODEL") or "claude-sonnet-5-6",
+        "judge_model": env.get("EVALS_JUDGE_MODEL") or "claude-opus-5-6",
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
     if values["auth"] not in ("oidc", "local"):
         raise ValueError(f"EVALS_AUTH must be oidc or local, not {values['auth']!r}")
     if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,99}", values["synth_model"]):
         raise ValueError("EVALS_SYNTH_MODEL must be a model id such as claude-sonnet-5-6")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,99}", values["judge_model"]):
+        raise ValueError("EVALS_JUDGE_MODEL must be a model id such as claude-opus-5-6")
     return Settings(**values)

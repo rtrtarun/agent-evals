@@ -47,7 +47,8 @@ def load(reports_dir, cases_dir):
     """Read and cross-check the files. Returns what store() needs."""
     report, manifest = _read(reports_dir, "report.json"), _read(reports_dir, "manifest.json")
     comparison = _read(reports_dir, "comparison.json", required=False)
-    dataset = api.dataset_members(api.load(cases_dir))
+    cases = api.load(cases_dir)
+    dataset = api.dataset_members(cases)
     if dataset["version"] != manifest.get("case_set_hash"):
         raise IngestError(f"the cases in {cases_dir} are not the ones that produced this report "
                           "(case_set_hash differs); ingest with the matching --cases folder")
@@ -63,7 +64,15 @@ def load(reports_dir, cases_dir):
             notes.append("comparison.json does not match report.json and was not stored")
             comparison = None
     return {"report": report, "manifest": manifest, "comparison": comparison,
-            "dataset": dataset, "notes": notes}
+            "dataset": dataset, "notes": notes, "judge_items": api.judge_items(cases)}
+
+
+def _judge_inputs(tenant, eid, report, items):
+    """Rows of judge_inputs for the runs in the report (M4.1): what a judge job reads."""
+    stored = {(g["case_id"], g["version"], r["run_id"]) for g in report["groups"]
+              for r in g["runs"]}
+    return [(tenant, eid, i["case_id"], i["version"], i["run_id"], _canonical(i["item"]))
+            for i in items if (i["case_id"], i["version"], i["run_id"]) in stored]
 
 
 def _rows(tenant, eid, report):
@@ -115,6 +124,7 @@ def _store(conn, ctx, eid, loaded, dataset_id):
         if found["report_sha256"] != digest:
             raise IngestError(f"evaluation {eid} is already stored with a different report; "
                               "the same manifest gave different results")
+        _insert_judge_inputs(conn, tenant, eid, loaded)   # adds them to one stored before M4.1
         if comparison and _insert_comparison(conn, tenant, eid, comparison):
             return "comparison added"
         return "exists"
@@ -143,9 +153,17 @@ def _store(conn, ctx, eid, loaded, dataset_id):
         cur.executemany("INSERT INTO check_results VALUES "
                         "(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)", checks)
         cur.executemany("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s)", judges)
+    _insert_judge_inputs(conn, tenant, eid, loaded)
     if comparison:
         _insert_comparison(conn, tenant, eid, comparison)
     return "stored"
+
+
+def _insert_judge_inputs(conn, tenant, eid, loaded):
+    rows = _judge_inputs(tenant, eid, loaded["report"], loaded.get("judge_items") or [])
+    with conn.cursor() as cur:
+        cur.executemany("INSERT INTO judge_inputs VALUES (%s, %s, %s, %s, %s, %s) "
+                        "ON CONFLICT DO NOTHING", rows)
 
 
 def _insert_comparison(conn, tenant, eid, comparison):
@@ -168,4 +186,5 @@ def from_cases(raw_cases, version=None, versions=None):
     result, manifest = api.evaluate_cases(cases, version=version, with_manifest=True,
                                           versions=versions)
     return {"report": result, "manifest": manifest, "comparison": None,
-            "dataset": api.dataset_members(cases), "notes": []}
+            "dataset": api.dataset_members(cases), "notes": [],
+            "judge_items": api.judge_items(cases)}

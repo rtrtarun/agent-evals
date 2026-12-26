@@ -1,0 +1,157 @@
+"""M4.1 The advisory judge as a job (PL5.R6, D3).
+
+    POST /api/v1/evaluations/{id}/judge     queue one judge job per run without a result
+
+The worker runs the CLI's own judge, DeepEval GEval through evalsuite.api (make_judge,
+judge_item), with the tenant's model integration key and EVALS_JUDGE_MODEL. What the judge
+reads for each run was stored with the evaluation (judge_inputs), so a job's payload is
+ids, the provider and the model, never recorded text.
+
+- The judge is advisory (P10). Its result goes into judge_results beside the run, an
+  insert, and never changes a check, a verdict or the stored report.
+- A run's judge is `done` (a result is stored), `pending` (its job is queued or running),
+  `missing` (its job ended dead, discarded or failed) or null (never asked for). Missing is
+  never shown as a pass or a fail (PL5.R6).
+- Idempotent (PL5.R3): the job key is the sha256 of the evaluation, run, provider, model and
+  criteria version, and a job whose result is already stored ends without a model call.
+- A judge error is stored as its type name only: a provider's message could quote the run.
+"""
+import hashlib
+import json
+
+from evalsuite import api
+from evalsuite.judge import base as judge_base
+
+from . import audit, jobs, scoped, vault
+
+PROVIDER = "anthropic"   # the only model integration so far (ModelSecret)
+_RUN = ("tenant_id = %s AND evaluation_id = %s AND case_id = %s AND version = %s "
+        "AND run_id = %s")
+
+
+class NotJudgeable(Exception):
+    """The evaluation cannot be judged as asked: the message says why."""
+
+
+def key(payload):
+    material = json.dumps(["judge", payload["evaluation_id"], payload["case_id"],
+                           payload["version"], payload["run_id"], payload["provider"],
+                           payload["model"], judge_base.CRITERIA_VERSION], sort_keys=True)
+    return hashlib.sha256(material.encode("utf-8")).hexdigest()
+
+
+def queue(conn, ctx, settings, eid):
+    """Queue a judge job for every run of evaluation eid that has no judge result, and
+    audit it, together. Returns {"queued", "existing", "provider", "model", "jobs"}, or None
+    if there is no such evaluation. Raises NotJudgeable."""
+    with scoped.tx(conn, ctx):
+        if conn.execute("SELECT 1 FROM evaluations WHERE tenant_id = %s AND evaluation_id = %s",
+                        (ctx.tenant_id, eid)).fetchone() is None:
+            return None
+        config = _model(conn, ctx, settings)
+        runs = conn.execute(
+            "SELECT i.case_id, i.version, i.run_id, j.judge IS NOT NULL AS judged "
+            "FROM judge_inputs i LEFT JOIN judge_results j USING (tenant_id, evaluation_id, "
+            "case_id, version, run_id) WHERE i.tenant_id = %s AND i.evaluation_id = %s "
+            "ORDER BY i.case_id, i.version, i.run_id", (ctx.tenant_id, eid)).fetchall()
+        if not runs:
+            raise NotJudgeable(f"evaluation {eid} was stored without judge inputs (before "
+                               "M4.1); store it again to add them")
+        found = {"queued": 0, "existing": 0, "provider": config["provider"],
+                 "model": settings.judge_model, "jobs": []}
+        for run in (r for r in runs if not r["judged"]):
+            payload = {"evaluation_id": eid, "case_id": run["case_id"],
+                       "version": run["version"], "run_id": run["run_id"],
+                       "provider": found["provider"], "model": found["model"]}
+            job, made = jobs.enqueue(conn, ctx, "judge", payload, key=key(payload))
+            found["queued" if made else "existing"] += 1
+            found["jobs"].append(job["job_id"])
+        if found["queued"]:
+            audit.record(conn, ctx, "judge.queue", f"evaluation:{eid}",
+                         {k: found[k] for k in ("queued", "provider", "model")})
+    return found
+
+
+def _model(conn, ctx, settings):
+    try:
+        config = vault.read(conn, ctx, settings, "model")
+    except (vault.SecretsOff, vault.SecretUnreadable) as error:
+        raise NotJudgeable(f"the model integration cannot be read "
+                           f"({type(error).__name__})") from error
+    if config is None:
+        raise NotJudgeable("no model integration is set for this tenant (Settings)")
+    if config.get("provider") != PROVIDER:
+        raise NotJudgeable(f"the judge job supports the {PROVIDER} provider only")
+    return config
+
+
+def install(settings, make=None):
+    """Register the judge handler. make(provider, model, api_key) builds the judge; tests
+    pass one that returns evalsuite's FakeJudge."""
+    build = make or api.make_judge
+
+    @jobs.handler("judge")
+    def judge(conn, ctx, payload):
+        ids = (ctx.tenant_id, payload["evaluation_id"], payload["case_id"],
+               payload["version"], payload["run_id"])
+        stored = conn.execute(f"SELECT judge FROM judge_results WHERE {_RUN}", ids).fetchone()
+        if stored is not None:   # a second run of the same job: nothing to do (PL5.R3)
+            return {"score": stored["judge"]["score"], "already_stored": True}
+        row = conn.execute(f"SELECT item FROM judge_inputs WHERE {_RUN}", ids).fetchone()
+        if row is None:
+            raise jobs.JobError("the run has no judge input", retry=False)
+        try:
+            config = _model(conn, ctx, settings)
+        except NotJudgeable as error:
+            raise jobs.JobError(str(error), retry=False) from error
+        try:
+            judge = build(payload["provider"], payload["model"], config["api_key"])
+            entry = api.judge_item(judge, row["item"])
+        except judge_base.JudgeError as error:
+            cause = error.__cause__ or error
+            raise jobs.JobError(f"the {payload['provider']} judge could not score the run "
+                                f"({type(cause).__name__})",
+                                retry=not isinstance(cause, ImportError)) from error
+        conn.execute("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s) "
+                     "ON CONFLICT DO NOTHING", (*ids, json.dumps(entry, sort_keys=True)))
+        return {"score": entry["score"], "passed": entry["passed"]}
+
+    return judge
+
+
+def status_of(conn, ctx, eid, case_id, version, run_id):
+    """The judge status of one run when it has no result: pending, missing or None."""
+    found = scoped.row(
+        conn, ctx, "SELECT bool_or(status IN ('queued', 'running')) AS pending, "
+        "bool_or(status IN ('dead', 'discarded', 'failed')) AS missing FROM jobs "
+        "WHERE tenant_id = %s AND kind = 'judge' AND payload->>'evaluation_id' = %s "
+        "AND payload->>'case_id' = %s AND payload->>'version' = %s AND payload->>'run_id' = %s",
+        (ctx.tenant_id, eid, case_id, version, run_id))
+    if found and found["pending"]:
+        return "pending"
+    if found and found["missing"]:
+        return "missing"
+    return None
+
+
+def register(app, auth, conn):
+    from fastapi import Depends, Response
+    from starlette.exceptions import HTTPException
+
+    from . import schemas
+    from .auth.permissions import openapi as action
+
+    @app.post("/api/v1/evaluations/{eid}/judge", response_model=schemas.JudgeQueued,
+              status_code=202, **action("judge.start"))
+    def start_judge(eid: str, response: Response, c=Depends(conn),
+                    ctx=Depends(auth.require("judge.start"))):
+        """Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run
+        without a judge result. Each run is one job; the run shows pending until it ends."""
+        try:
+            found = queue(c, ctx, app.state.settings, eid)
+        except NotJudgeable as error:
+            raise HTTPException(409, str(error)) from error
+        if found is None:
+            raise HTTPException(404, f"no evaluation {eid}")
+        response.headers["Location"] = "/api/v1/jobs?kind=judge"
+        return found

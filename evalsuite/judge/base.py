@@ -27,6 +27,21 @@ def judge_input(case, run):
             "response": run.response_text, "tool_calls": calls}
 
 
+def items(cases):
+    """The judge input of every run, keyed by case, version and run (PL5.R6: the service
+    stores them with an evaluation, so a judge job needs only ids)."""
+    return [{"case_id": c.case_id, "version": r.version, "run_id": r.run_id,
+             "item": judge_input(c, r)} for c in cases for r in c.runs]
+
+
+def entry(judge, score, reason):
+    """The J1 result stored beside a run's checks."""
+    score = round(float(score), 3)
+    return {"check_id": CHECK_ID, "name": NAME, "grader_type": "model",
+            "provider": judge.provider, "model": judge.model,
+            "score": score, "reason": reason, "passed": score >= THRESHOLD}
+
+
 class Cache:
     """Judge results keyed by criteria version, provider, model and input.
 
@@ -77,11 +92,6 @@ def apply(cases, groups, judge, cache):
                     score, reason = judge.score(item)
                     cache.data[key] = {"score": round(float(score), 3), "reason": reason}
                 hit = cache.data[key]
-                result["judge"] = {
-                    "check_id": CHECK_ID, "name": NAME, "grader_type": "model",
-                    "provider": judge.provider, "model": judge.model,
-                    "score": hit["score"], "reason": hit["reason"],
-                    "passed": hit["score"] >= THRESHOLD,
-                }
+                result["judge"] = entry(judge, hit["score"], hit["reason"])
     finally:
         cache.save()

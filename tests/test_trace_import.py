@@ -466,8 +466,8 @@ class Database(unittest.TestCase):
             return cur.fetchall() if cur.description else None
 
     def setUp(self):
-        for table in ("draft_cases", "jobs", "audit_events", "audit_heads", "tenant_secrets",
-                      "tenant_redaction"):
+        for table in ("draft_cases", "job_errors", "jobs", "audit_events", "audit_heads",
+                      "tenant_secrets", "tenant_redaction"):
             self.owner(f"DELETE FROM {table}")
 
     def connect(self):
@@ -478,7 +478,7 @@ class Database(unittest.TestCase):
 
     def stored_strings(self):
         rows = []
-        for table in ("draft_cases", "jobs", "audit_events", "audit_heads"):
+        for table in ("draft_cases", "jobs", "job_errors", "audit_events", "audit_heads"):
             rows += self.owner(f"SELECT * FROM {table}")
         return [s for row in rows for s in strings({k: str(v) if not isinstance(
             v, (dict, list, str, type(None))) else v for k, v in row.items()})]
@@ -666,7 +666,7 @@ class ImportJob(Database):
         target = self.owner("SELECT job_id FROM draft_cases LIMIT 1")[0]["job_id"]
         self.assertEqual(target, job["job_id"])
 
-    def test_review_point_4_held_drafts_fail_the_job_and_a_requeue_completes_them(self):
+    def test_pl19_r8_held_drafts_are_retried_as_a_job_and_the_retry_completes_them(self):
         from evalservice import imports, jobs, vault
         from evalservice.traces.model import ModelUnavailable
         conn = self.connect()
@@ -679,24 +679,30 @@ class ImportJob(Database):
 
         handlers, _ = self.handler(records, missing)
         job, _ = imports.queue(conn, self.acme, {"tag": "eval"})
-        failed = jobs.run_one(conn, handlers)
-        self.assertEqual((failed["status"], failed["result"]["held"]), ("failed", 4))
-        self.assertEqual(failed["last_error"], imports.held_message(failed["result"]))
-        self.assertNotIn("ops.lead", json.dumps(self.owner("SELECT * FROM jobs"), default=str))
+        with self.assertLogs("evalservice.jobs", "WARNING"):
+            held = jobs.run_one(conn, handlers)
+        self.assertEqual((held["status"], held["result"]["held"]), ("queued", 4),
+                         "M4.1: kept and retried after a backoff")
+        self.assertEqual(held["last_error"], imports.held_message(held["result"]))
+        for table in ("jobs", "job_errors"):
+            self.assertNotIn("ops.lead", json.dumps(self.owner(f"SELECT * FROM {table}"),
+                                                    default=str))
         again, queued = imports.queue(conn, self.acme, {"tag": "eval"})
-        self.assertEqual((again["job_id"], queued), (job["job_id"], True))
+        self.assertEqual((again["job_id"], queued), (job["job_id"], False), "already queued")
+        self.owner("UPDATE jobs SET next_attempt_at = now()")   # the backoff has passed
         handlers, _ = self.handler(records)
         done = jobs.run_one(conn, handlers)
-        self.assertEqual((done["status"], done["result"]["completed"]), ("done", 4))
+        self.assertEqual((done["status"], done["result"]["completed"], done["attempts"]),
+                         ("done", 4, 2))
 
     def test_review_point_4_failures_store_a_safe_message(self):
         from evalservice import imports, jobs
         conn = self.connect()
         handlers, _ = self.handler([])
         imports.queue(conn, self.acme, {"tag": "eval"})
-        failed = jobs.run_one(conn, handlers)
-        self.assertEqual((failed["status"], failed["last_error"]),
-                         ("failed", "no Langfuse integration is set for this tenant"))
+        failed = jobs.run_one(conn, handlers)   # M4.1: retrying cannot help, so dead at once
+        self.assertEqual((failed["status"], failed["attempts"], failed["last_error"]),
+                         ("dead", 1, "no Langfuse integration is set for this tenant"))
         jobs.enqueue(conn, self.acme, "trace_import", {"source": "otlp", "tag": "x"})
         self.assertIn("Langfuse only", jobs.run_one(conn, handlers)["last_error"])
 

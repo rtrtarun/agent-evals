@@ -7,6 +7,7 @@ missing one (no probing of ids; PL1.T1).
 """
 from evalsuite import api
 
+from . import judging
 from .scoped import row as _row, rows as _rows, tx
 
 FAILING = ("FAIL", "PARTIAL")
@@ -94,6 +95,8 @@ def run(conn, ctx, eid, case_id, version, run_id):
     detail = row.pop("detail")
     found = {"case_id": case_id, **detail, **row}
     found["version_map"] = (row["manifest"].get("versions") or {}).get(version)
+    found["judge_status"] = "done" if row["judge"] is not None else \
+        judging.status_of(conn, ctx, eid, case_id, version, run_id)
     return found
 
 

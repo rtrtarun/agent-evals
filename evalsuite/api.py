@@ -34,8 +34,9 @@ from .models import InputError, check_cases, load_cases, parse_case
 __all__ = ["InputError", "bisect", "bisect_cases", "bisect_result", "build_manifest",
            "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
            "diff_members", "evaluate", "evaluate_case", "evaluate_cases", "export_langfuse",
-           "holdout_ids", "label_mismatches", "list_checks", "load", "load_versions", "parse_cases",
-           "parse_versions", "version_pair", "write_report"]
+           "holdout_ids", "judge_item", "judge_items", "label_mismatches", "list_checks", "load",
+           "load_versions", "make_judge", "parse_cases", "parse_versions", "version_pair",
+           "write_report"]
 
 
 def load(cases_dir="cases"):
@@ -69,6 +70,24 @@ def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cach
     if with_manifest:
         return result, build_manifest(cases, judge=judge, version=version, versions=versions)
     return result
+
+
+def judge_items(cases):
+    """What the advisory judge reads for every run: [{case_id, version, run_id, item}]."""
+    return _judge.items(cases)
+
+
+def make_judge(provider, model=None, api_key=None):
+    """The DeepEval J1 judge. api_key None reads the provider's environment variable.
+    Nothing is imported or called until the first score."""
+    return _judge.DeepEvalJudge(provider, model, api_key=api_key)
+
+
+def judge_item(judge, item):
+    """Score one judge input (judge_items) now. The J1 entry; advisory, never a verdict.
+    Raises judge.JudgeError when the judge cannot run."""
+    score, reason = judge.score(item)
+    return _judge.entry(judge, score, reason)
 
 
 def build_manifest(cases, judge=None, version=None, versions=None):

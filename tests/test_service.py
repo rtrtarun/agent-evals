@@ -270,7 +270,8 @@ class Service(unittest.TestCase):
     def _remove(self, eid):
         import psycopg
         with psycopg.connect(self.database.url, autocommit=True) as conn:
-            for table in ("comparisons", "judge_results", "check_results", "run_results",
+            for table in ("comparisons", "judge_results", "judge_inputs", "check_results",
+                          "run_results",
                           "manifests", "evaluations"):
                 conn.execute(f"DELETE FROM {table} WHERE evaluation_id = %s", (eid,))
 

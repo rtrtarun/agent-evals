@@ -12,7 +12,7 @@ cannot migrate or leave the service's roles (security review SR-1). worker runs 
 import argparse
 import sys
 
-from . import (audit, config, db, imports, ingest, jobs, retention, scoped, synth,
+from . import (audit, config, db, imports, ingest, jobs, judging, retention, scoped, synth,
                tenants, vault)
 from .auth.guard import LOOPBACK
 
@@ -139,6 +139,7 @@ def main(argv=None):
             settings = config.from_env()
             imports.install(settings)
             synth.install(settings)
+            judging.install(settings)
             if not jobs.HANDLERS:
                 print("worker: no job kinds are handled yet", file=sys.stderr)
             with db.connect() as conn:

@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: plan only. Nothing here is built.** What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: in progress.** M4.1 is built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -16,12 +16,13 @@
 
 | Item | Needed for | Status |
 |---|---|---|
-| Owner signs off M2 (and M3, or runs M4 alongside it) | Everything | |
+| Owner signs off M2 (and M3, or runs M4 alongside it) | Everything | **Done:** M3 merged as pull request #8 (2026-12-25) |
 | D9 Alert channels | M4.4 | **Decided: A, email and one generic webhook** |
 | D10 A judge rubric per request type | M4.6 | **Decided: A, each rubric a new criteria version** |
 | D14 Move online evaluation (PL22) to M4 | M4.8 | **Decided: A** |
 | D11 Online sampling rate | M4.8 | **Decided: A, 5% of traces, at most 10,000 a day per tenant** |
-| Dependencies: `prometheus-client`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp` | M4.2, M4.3 | Pinned in `requirements-service.txt` |
+| Dependencies: `prometheus-client`, `opentelemetry-sdk`, `opentelemetry-exporter-otlp` | M4.2, M4.3 | **Approved** (2026-12-26): `prometheus-client==0.27.0`, `opentelemetry-sdk==1.46.2`, `opentelemetry-exporter-otlp-proto-http==1.46.2`; pinned with M4.2 and M4.3 |
+| The judge job's runtime | M4.1 | **Decided** (2026-12-26): DeepEval in the worker; the image installs `requirements-judge.txt` |
 
 **Carried over from M3** (owner decisions at the M3 close-out, 2026-12-25):
 
@@ -44,7 +45,7 @@
 
 ### M4.1 Job queue, retry and dead letters (PL5)
 
-**Covers** PL5.R1–R7, PL5.T1–T3. **Size** 6 days. **Builds on** M3.0's job table.
+**Covers** PL5.R1–R7, PL5.T1–T3. **Size** 6 days. **Builds on** M3.0's job table. **Status: built** ([01-job-queue.md](../implementation/m4/01-job-queue.md)). The judge key also names the evaluation and provider; the export job waits for a `langfuse_export` handler.
 
 **Build**
 

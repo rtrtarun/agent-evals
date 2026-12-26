@@ -1,0 +1,22 @@
+# M4 Operations: implementation notes
+
+The plan is [milestones/m4-operations.md](../../milestones/m4-operations.md), and the requirements are in [platform-spec.md section 8](../../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). These notes record what was built, stage by stage, and why.
+
+The goal of M4: slow or networked work is retried, visible when it fails, and measured, and teams hear when quality drops.
+
+| Stage | Note | Status |
+|---|---|---|
+| M4.1 Job queue, retry and dead letters (PL5) | [01-job-queue.md](01-job-queue.md) | Built: leases, backoff, dead letters, retry and discard, S12, and the judge as a job |
+| M4.2 Metrics and Grafana (PL6) | | Not started |
+| M4.3 OpenTelemetry tracing (PL7) | | Not started |
+| M4.4 Alerts (PL18) | | Not started |
+| M4.5 Cost and latency (PL15) | | Not started |
+| M4.6 Judge calibration and alignment (PL14) | | Not started |
+| M4.7 Failure clustering (PL28) | | Not started |
+| M4.8 Online evaluation (PL22) | | Not started |
+
+## Owner decisions at the start of M4 (2026-12-26)
+
+- M3 is merged (pull request #8), which meets the entry gate's sign-off.
+- **The judge job runs DeepEval in the worker.** The service image installs `requirements-judge.txt`, so the worker scores exactly as the CLI's `--judge` does.
+- **Dependencies approved:** `prometheus-client==0.27.0`, `opentelemetry-sdk==1.46.2` and `opentelemetry-exporter-otlp-proto-http==1.46.2`. They are added to `requirements-service.txt` with the stages that use them (M4.2, M4.3).

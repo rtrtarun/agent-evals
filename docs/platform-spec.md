@@ -1083,7 +1083,8 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `POST /github/webhook` (signed with the GitHub App's webhook secret) | PL21.R5 | M3 | GitHub |
 | `POST /drafts/generate` | PL17 | M3 | maintainer |
 | `GET /versions/{name}/prompt?evaluation=` | PL16 | M3 | viewer |
-| `GET /jobs`, `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author; act maintainer |
+| `GET /jobs?kind=&status=`, `GET /jobs/{id}` (with every error), `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author (one job: viewer); act maintainer |
+| `POST /evaluations/{id}/judge` (one advisory judge job per run) | PL5.R6 | M4 | maintainer |
 | `GET/POST/DELETE /alert-rules`, `POST /alert-rules/{id}/mute` | PL18 | M4 | maintainer |
 | `GET /judge/calibration?model=` | PL14 | M4 | viewer |
 | `POST /judge/alignments`, `GET /judge/alignments/{id}` | PL14.R4 | M4 | maintainer |

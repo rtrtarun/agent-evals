@@ -52,6 +52,17 @@ class DeepEvalAdapter(unittest.TestCase):
         for text in ("disk-101: 500 GB total", "disk-101 is underused.", "Tool calls:"):
             self.assertIn(text, prompt)
 
+    def test_m4_1_a_tenant_key_is_given_to_the_model_not_read_from_the_environment(self):
+        from unittest import mock
+
+        from evalsuite import api
+        from evalsuite.judge.deepeval_judge import make_model
+        with mock.patch.dict("os.environ", {"ANTHROPIC_API_KEY": "sk-from-env-" + "e" * 20}):
+            llm = make_model("anthropic", "claude-opus-5-6", "sk-tenant-" + "t" * 20)
+        self.assertEqual(llm.api_key.get_secret_value(), "sk-tenant-" + "t" * 20)
+        judge = api.make_judge("anthropic", api_key="sk-tenant-" + "t" * 20)
+        self.assertEqual((judge.provider, judge.model), ("anthropic", "claude-opus-5-6"))
+
 
 if __name__ == "__main__":
     unittest.main()
