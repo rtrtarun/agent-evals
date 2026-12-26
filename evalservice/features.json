@@ -103,7 +103,7 @@
       "id": "PL15",
       "name": "Cost and latency",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl15-cost-and-latency-tracking"
     },
     {

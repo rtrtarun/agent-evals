@@ -23,13 +23,49 @@
                                 claude-opus-5-6, the CLI's --judge anthropic default
     EVALS_METRICS_TOKEN         the bearer token Prometheus sends to GET /metrics (M4.2), 24
                                 or more characters; unset, /metrics answers 404
+    EVALS_MODEL_PRICES          JSON, {"model": {"input": USD, "output": USD}} per million
+                                tokens (M4.5, PL15), merged over DEFAULT_PRICES. Used for
+                                judge spend and for trace token counts with no cost
 
 local mode serves loopback clients only, as admin of tenant 'local': a developer's laptop.
 """
+import json
 import os
 import re
 from dataclasses import dataclass, field, replace
 from typing import Optional
+
+# Anthropic's list prices in USD per million tokens, as published in December 2026, for
+# prompts up to 100K tokens. They change: set EVALS_MODEL_PRICES to override or add models.
+DEFAULT_PRICES = {
+    "claude-fable-5-2": {"input": 8.0, "output": 40.0},
+    "claude-opus-5-6": {"input": 4.0, "output": 20.0},
+    "claude-opus-5-5": {"input": 4.0, "output": 20.0},
+    "claude-sonnet-5-6": {"input": 2.0, "output": 10.0},
+    "claude-sonnet-5-5": {"input": 2.0, "output": 10.0},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50},
+}
+
+
+def prices(raw):
+    """DEFAULT_PRICES with EVALS_MODEL_PRICES (JSON text, or empty) merged over them."""
+    merged = {k: dict(v) for k, v in DEFAULT_PRICES.items()}
+    if not raw:
+        return merged
+    try:
+        given = json.loads(raw)
+    except ValueError as error:
+        raise ValueError("EVALS_MODEL_PRICES must be JSON") from error
+    ok = isinstance(given, dict) and all(
+        isinstance(v, dict) and set(v) == {"input", "output"} and all(
+            isinstance(n, (int, float)) and not isinstance(n, bool) and n >= 0
+            for n in v.values()) for v in given.values())
+    if not ok:
+        raise ValueError('EVALS_MODEL_PRICES must map model ids to {"input": USD, '
+                         '"output": USD} per million tokens, both zero or more')
+    merged.update({k: {"input": float(v["input"]), "output": float(v["output"])}
+                   for k, v in given.items()})
+    return merged
 
 
 @dataclass(frozen=True)
@@ -50,6 +86,11 @@ class Settings:
     synth_model: str = "claude-sonnet-5-6"
     judge_model: str = "claude-opus-5-6"
     metrics_token: Optional[str] = field(default=None, repr=False)
+    model_prices: dict = field(default_factory=lambda: prices(None))
+
+    def price(self, model):
+        """{"input", "output"} USD per million tokens for the model, or None."""
+        return self.model_prices.get(model)
 
     @property
     def allowed_hosts(self):
@@ -91,6 +132,7 @@ def from_env(**overrides):
         "synth_model": env.get("EVALS_SYNTH_MODEL") or "claude-sonnet-5-6",
         "judge_model": env.get("EVALS_JUDGE_MODEL") or "claude-opus-5-6",
         "metrics_token": env.get("EVALS_METRICS_TOKEN") or None,
+        "model_prices": prices(env.get("EVALS_MODEL_PRICES")),
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
     if values["auth"] not in ("oidc", "local"):

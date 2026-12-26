@@ -9,6 +9,10 @@
 | source's version field         |                                                        |
 | records with a disk_id in tool | inventory, to confirm: the trace shows what the        |
 | results                        | assistant saw, which a reviewer must check             |
+| the source's cost, or token    | runs[0].cost_usd, verdict-free (PL15.R1); unknown when |
+| counts times the price table   | any model call has neither a cost nor a price          |
+| the trace's first start to its | runs[0].latency_ms, verdict-free                       |
+| last end                       |                                                        |
 
 A draft is unlabelled: it has no expected_label, request_type or expectations, and
 to_confirm lists what a reviewer must fill in before it can be merged and graded
@@ -92,7 +96,23 @@ def inventory(spans):
     return list(found.values())
 
 
-def to_draft(record, source_kind):
+def cost(record, prices=None):
+    """The run's cost in USD: the source's own cost plus its unpriced model calls priced
+    from `prices` ({model: {"input", "output"}} per million tokens). None when nothing was
+    recorded, or when any call has no price or no token counts: a partial sum would look
+    cheaper than the run was."""
+    if record.cost_usd is None and not record.usage:
+        return None
+    total = record.cost_usd or 0.0
+    for model, input_tokens, output_tokens in record.usage:
+        price = (prices or {}).get(model)
+        if price is None or input_tokens is None or output_tokens is None:
+            return None
+        total += (input_tokens * price["input"] + output_tokens * price["output"]) / 1e6
+    return round(total, 6)
+
+
+def to_draft(record, source_kind, prices=None):
     """(draft case, to_confirm). Both are in memory; the caller redacts before storing."""
     users = [m.text for m in record.messages if m.role == "user" and m.text]
     replies = [m.text for m in record.messages if m.role == "assistant" and m.text]
@@ -109,6 +129,9 @@ def to_draft(record, source_kind):
         "runs": [{"run_id": "trace", "version": version or "unknown",
                   "response_text": replies[-1] if replies else "", "tool_calls": calls}],
     }
+    measured = {"cost_usd": cost(record, prices), "latency_ms": None if record.latency_ms is None
+                else round(record.latency_ms, 3)}
+    draft["runs"][0].update({k: v for k, v in measured.items() if v is not None})
     tags = [t for t in record.tags if isinstance(t, str)]
     if tags:
         draft["tags"] = tags

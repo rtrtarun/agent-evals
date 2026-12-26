@@ -117,7 +117,7 @@
 
 ### M4.5 Cost and latency (PL15)
 
-**Covers** PL15.R1–R3, PL15.T1–T2. **Size** 3 days.
+**Covers** PL15.R1–R3, PL15.T1–T2. **Size** 3 days. **Status: built** ([05-cost-latency.md](../implementation/m4/05-cost-latency.md)). The judge limit is a per-tenant setting next to the hourly evaluation limit.
 
 **Build**
 

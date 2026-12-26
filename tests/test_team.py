@@ -105,6 +105,27 @@ class TenantScoping(unittest.TestCase):
         self.assertEqual(stored["report"]["summary"], cli["summary"])
         self.assertEqual(canonical(stored["report"]["groups"]), canonical(cli["groups"]))
 
+    def test_pl15_r2_stored_runs_show_cost_and_latency_beside_the_verdict(self):
+        from .test_cost import with_cost
+        cases = with_cost(inline_cases())
+        posted = self.client.post("/api/v1/evaluations", json={"cases": cases})
+        self.assertEqual(posted.status_code, 201, posted.text)
+        eid = posted.json()["evaluation_id"]
+        rows = self.client.get(f"/api/v1/evaluations/{eid}/runs").json()
+        plain = api.evaluate_cases(api.parse_cases(inline_cases()))
+        verdicts = {(g["case_id"], r["version"], r["run_id"]): r["verdict"]
+                    for g in plain["groups"] for r in g["runs"]}
+        for row in rows:
+            self.assertEqual(row["verdict"], verdicts[row["case_id"], row["version"],
+                                                      row["run_id"]], "PL15.T1 in the service")
+            self.assertIsNotNone(row["cost_usd"])
+            self.assertIsNotNone(row["latency_ms"])
+        first = rows[0]
+        detail = self.client.get(f"/api/v1/evaluations/{eid}/runs/{first['case_id']}/"
+                                 f"{first['version']}/{first['run_id']}").json()
+        self.assertEqual((detail["cost_usd"], detail["latency_ms"]),
+                         (first["cost_usd"], first["latency_ms"]))
+
     def test_bad_cases_are_a_400_and_a_file_reference_is_refused(self):
         bad = self.client.post("/api/v1/evaluations", json={"cases": [{"case_id": "x"}]})
         self.assertEqual((bad.status_code, bad.json()["code"]), (400, "invalid"))
@@ -1096,6 +1117,24 @@ class Tenants(unittest.TestCase):
         self.root.put("/api/v1/tenants/capped/limits", json={"evaluations_per_hour": None})
         self.assertLess(admin.post("/api/v1/evaluations",
                                    json={"cases": one_case()}).status_code, 300)
+
+    def test_pl15_r3_a_judge_limit_and_time_zone_are_set_with_the_other_limits(self):
+        self.team.owner("INSERT INTO tenants VALUES ('spender', 'Spender')")
+        set_ = self.root.put("/api/v1/tenants/spender/limits", json={
+            "evaluations_per_hour": 3, "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata"})
+        self.assertEqual(set_.status_code, 200, set_.text)
+        self.assertEqual(set_.json(), {"tenant_id": "spender", "evaluations_per_hour": 3,
+                                       "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata"})
+        [row] = [r for r in self.root.get("/api/v1/tenants").json()
+                 if r["tenant_id"] == "spender"]
+        self.assertEqual((row["judge_usd_per_day"], row["time_zone"],
+                          row["judge_spent_today_usd"]), (2.5, "Asia/Kolkata", 0.0))
+        bad = self.root.put("/api/v1/tenants/spender/limits",
+                            json={"judge_usd_per_day": 1, "time_zone": "Mars/Olympus"})
+        self.assertEqual((bad.status_code, bad.json()["code"]), (400, "invalid"))
+        self.assertIn("unknown time zone", bad.json()["error"])
+        self.assertEqual(self.acme.put("/api/v1/tenants/acme/limits",
+                                       json={"judge_usd_per_day": 1000}).status_code, 403)
 
     def test_sr3_a_default_limit_covers_tenants_without_their_own(self):
         from evalservice import app as service

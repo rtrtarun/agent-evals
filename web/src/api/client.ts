@@ -340,13 +340,16 @@ export const useTenants = (enabled = true) =>
 export const useCreateTenant = () =>
   useWrite((body: Schemas["TenantRequest"]) => unwrap(client.POST("/api/v1/tenants", { body })), ["tenants", "me"]);
 
+export type TenantLimits = Schemas["TenantLimitsRequest"];
+
+/** Sets all of a tenant's limits at once (PL1.R5); a null limit is none. */
 export const useSetLimit = () =>
   useWrite(
-    ({ tenant_id, evaluations_per_hour }: { tenant_id: string; evaluations_per_hour: number | null }) =>
+    ({ tenant_id, ...body }: TenantLimits & { tenant_id: string }) =>
       unwrap(
         client.PUT("/api/v1/tenants/{tenant_id}/limits", {
           params: { path: { tenant_id } },
-          body: { evaluations_per_hour },
+          body,
         }),
       ),
     ["tenants"],

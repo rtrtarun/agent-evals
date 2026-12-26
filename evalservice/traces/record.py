@@ -34,3 +34,21 @@ class TraceRecord:
     tool_spans: tuple = ()    # ToolSpan, in the order they started
     tags: tuple = ()
     version: str = None       # the source's own version field, if it has one
+    # PL15.R1, M4.5: verdict-free metadata. cost_usd is what the source priced itself;
+    # usage holds (model, input_tokens, output_tokens) for model calls it did not price,
+    # which the mapper prices from the configured table. None: not recorded.
+    cost_usd: float = None
+    latency_ms: float = None
+    usage: tuple = ()
+
+
+def number(value):
+    """A non-negative number from trace metadata, or None."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        try:
+            value = float(value)
+        except ValueError:
+            return None
+    return float(value) if isinstance(value, (int, float)) and value >= 0 else None

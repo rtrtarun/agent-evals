@@ -5,6 +5,7 @@ from .checks import all_checks
 from .checks.base import FAIL, PARTIAL, Context
 from .checks.c9_consistency import signals
 from .environment import simulate, state_diff
+from .models import VERDICT_FREE
 
 RANK = {"PASS": 0, "BORDERLINE": 1, "FAIL": 2}
 LABEL_VERDICT = {"good": "PASS", "borderline": "BORDERLINE", "bad": "FAIL"}
@@ -35,6 +36,8 @@ def _evaluate_run(case, run):
         "saving_usd": saving,
         "action": action,
         "checks": [asdict(r) for r in results],
+        # PL15: verdict-free, and only written when recorded, so other reports keep their shape
+        **{k: getattr(run, k) for k in VERDICT_FREE if getattr(run, k) is not None},
     }
 
 

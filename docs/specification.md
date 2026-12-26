@@ -144,6 +144,7 @@ Each run object must include these fields:
   * `arguments` (object): Key-value parameters, including `disk_id` or `disk_ids` when applicable.
   * `step`, `status`, `result`, `error`, `retry_of`: See 4.5.
 * `expected_label` (string, optional): Ground-truth tag (`good`, `borderline`, or `bad`) for suite self-verification.
+* `cost_usd`, `latency_ms` (numbers of zero or more, optional): the assistant's cost and latency for the run, usually read from trace metadata (PL15.R1, M4 plan). They are *verdict-free*: no check reads them. A run result carries them in `report.json` only when they are recorded. A run that has them hashes with them, because they are part of what was recorded; a run without them hashes as before.
 
 ---
 
@@ -551,7 +552,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is built. The second iteration (section 15) adds the optional model judge. 403 tests pass (183 skip without the optional packages and a test database: 3 need DeepEval, 6 pytest, 1 openapi-spec-validator, 4 the anthropic package, 169 the service, 148 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is built. The second iteration (section 15) adds the optional model judge. 420 tests pass (190 skip without the optional packages and a test database: 4 need DeepEval, 6 pytest, 1 openapi-spec-validator, 4 the anthropic package, 175 the service, 150 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 Where the code differs from or adds to this document:
 

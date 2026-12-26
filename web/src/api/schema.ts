@@ -2128,6 +2128,16 @@ export interface components {
             /** Checks */
             checks: components["schemas"]["CheckResult"][];
             /**
+             * Cost Usd
+             * @description PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded
+             */
+            cost_usd?: number | null;
+            /**
+             * Latency Ms
+             * @description PL15: the run's latency; as cost_usd
+             */
+            latency_ms?: number | null;
+            /**
              * Judge
              * @description advisory; never feeds a verdict
              */
@@ -2179,6 +2189,16 @@ export interface components {
              * @description the case's tags (M3.5)
              */
             tags?: string[];
+            /**
+             * Cost Usd
+             * @description PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded
+             */
+            cost_usd?: number | null;
+            /**
+             * Latency Ms
+             * @description PL15: the run's latency; as cost_usd
+             */
+            latency_ms?: number | null;
         };
         /** Step */
         Step: {
@@ -2268,6 +2288,13 @@ export interface components {
             tenant_id: string;
             /** Evaluations Per Hour */
             evaluations_per_hour: number | null;
+            /** Judge Usd Per Day */
+            judge_usd_per_day?: number | null;
+            /**
+             * Time Zone
+             * @default UTC
+             */
+            time_zone: string;
         };
         /** TenantLimitsRequest */
         TenantLimitsRequest: {
@@ -2276,6 +2303,17 @@ export interface components {
              * @description null removes the limit
              */
             evaluations_per_hour?: number | null;
+            /**
+             * Judge Usd Per Day
+             * @description judge spend a day in USD (PL15.R3); null: none
+             */
+            judge_usd_per_day?: number | null;
+            /**
+             * Time Zone
+             * @description IANA name; the judge limit's day starts at its midnight
+             * @default UTC
+             */
+            time_zone: string;
         };
         /** TenantRequest */
         TenantRequest: {
@@ -2309,6 +2347,19 @@ export interface components {
             evaluations: number;
             /** Evaluations Per Hour */
             evaluations_per_hour: number | null;
+            /** Judge Usd Per Day */
+            judge_usd_per_day?: number | null;
+            /**
+             * Time Zone
+             * @default UTC
+             */
+            time_zone: string;
+            /**
+             * Judge Spent Today Usd
+             * @description since the tenant's local midnight
+             * @default 0
+             */
+            judge_spent_today_usd: number;
         };
         /** UserInfo */
         UserInfo: {

@@ -22,8 +22,8 @@ from .scoped import TenantContext
 # Every table that holds tenant rows. Export reads them all; delete removes all but the
 # audit tables, children before parents. A test compares both lists with the catalogue.
 KEPT_ON_DELETE = ("audit_events", "audit_heads")
-DELETE_ORDER = ("draft_cases", "job_errors", "jobs", "draft_changes", "reviews", "comparisons",
-                "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
+DELETE_ORDER = ("draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
+                "comparisons", "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
                 "evaluations",
                 "dataset_versions", "datasets", "api_keys", "memberships", "tenant_secrets",
                 "tenant_limits", "tenant_redaction", "tenants")
@@ -31,7 +31,7 @@ EXPORT = {   # table: columns (secrets and hashes of credentials are never expor
     "tenants": "*", "memberships": "*", "datasets": "*", "dataset_versions": "*",
     "evaluations": "*", "manifests": "*", "run_results": "*", "check_results": "*",
     "judge_results": "*", "comparisons": "*", "reviews": "*", "draft_changes": "*", "jobs": "*",
-    "draft_cases": "*", "job_errors": "*", "judge_inputs": "*",
+    "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "judge_spend": "*",
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "tenant_redaction": "*", "audit_events": "*", "audit_heads": "*",
@@ -40,7 +40,7 @@ ORDER = {"audit_events": "seq", "jobs": "created_at, job_id", "reviews": "create
          "draft_changes": "draft_id", "draft_cases": "created_at, draft_id",
          "run_results": "evaluation_id, case_id, version, run_id",
          "check_results": "evaluation_id, case_id, version, run_id, check_id",
-         "job_errors": "job_id, error_id",
+         "job_errors": "job_id, error_id", "judge_spend": "spend_id",
          "judge_inputs": "evaluation_id, case_id, version, run_id"}
 
 
@@ -74,7 +74,12 @@ def listing(conn):
             "SELECT t.tenant_id, t.name, t.created_at, "
             "(SELECT count(*) FROM memberships m WHERE m.tenant_id = t.tenant_id) AS members, "
             "(SELECT count(*) FROM evaluations e WHERE e.tenant_id = t.tenant_id) AS evaluations, "
-            "l.evaluations_per_hour FROM tenants t LEFT JOIN tenant_limits l USING (tenant_id) "
+            "l.evaluations_per_hour, l.judge_usd_per_day::float8 AS judge_usd_per_day, "
+            "COALESCE(l.time_zone, 'UTC') AS time_zone, "
+            "COALESCE((SELECT sum(s.cost_usd) FROM judge_spend s WHERE s.tenant_id = t.tenant_id "
+            "  AND s.at >= date_trunc('day', now() AT TIME ZONE COALESCE(l.time_zone, 'UTC')) "
+            "  AT TIME ZONE COALESCE(l.time_zone, 'UTC')), 0)::float8 AS judge_spent_today_usd "
+            "FROM tenants t LEFT JOIN tenant_limits l USING (tenant_id) "
             "ORDER BY t.tenant_id").fetchall()
 
 
@@ -94,18 +99,31 @@ def delete(conn, principal, tenant_id):
     return counts
 
 
-def set_limits(conn, principal, tenant_id, evaluations_per_hour):
+def set_limits(conn, principal, tenant_id, evaluations_per_hour, judge_usd_per_day=None,
+               time_zone="UTC"):
+    """Set all of a tenant's limits (PL1.R5): a null limit is none. Returns them, or None
+    if there is no such tenant. Raises ValueError for a time zone Postgres does not know."""
+    limits = {"evaluations_per_hour": evaluations_per_hour,
+              "judge_usd_per_day": judge_usd_per_day, "time_zone": time_zone}
     with scoped.platform_tx(conn):
         if not conn.execute("SELECT 1 FROM tenants WHERE tenant_id = %s", (tenant_id,)).fetchone():
             return None
-        conn.execute("INSERT INTO tenant_limits (tenant_id, evaluations_per_hour, updated_by) "
-                     "VALUES (%s, %s, %s) ON CONFLICT (tenant_id) DO UPDATE SET "
+        if not conn.execute("SELECT 1 FROM pg_timezone_names WHERE name = %s",
+                            (time_zone,)).fetchone():
+            raise ValueError(f"unknown time zone {time_zone!r}; use an IANA name such as "
+                             "Europe/Berlin")
+        conn.execute("INSERT INTO tenant_limits (tenant_id, evaluations_per_hour, "
+                     "judge_usd_per_day, time_zone, updated_by) VALUES (%s, %s, %s, %s, %s) "
+                     "ON CONFLICT (tenant_id) DO UPDATE SET "
                      "evaluations_per_hour = excluded.evaluations_per_hour, "
+                     "judge_usd_per_day = excluded.judge_usd_per_day, "
+                     "time_zone = excluded.time_zone, "
                      "updated_by = excluded.updated_by, updated_at = now()",
-                     (tenant_id, evaluations_per_hour, principal.actor))
+                     (tenant_id, evaluations_per_hour, judge_usd_per_day, time_zone,
+                      principal.actor))
         audit.record(conn, _as(principal, tenant_id), "tenant.limits", f"tenant:{tenant_id}",
-                     {"evaluations_per_hour": evaluations_per_hour})
-    return {"tenant_id": tenant_id, "evaluations_per_hour": evaluations_per_hour}
+                     limits)
+    return {"tenant_id": tenant_id, **limits}
 
 
 def check_limits(conn, ctx, now=None, default=None):
@@ -225,7 +243,11 @@ def register(app, auth, conn):
              **action("tenants.manage"))
     def limits(tenant_id: str, body: schemas.TenantLimitsRequest, c=Depends(conn),
                who=Depends(service_admin)):
-        found = set_limits(c, who, tenant_id, body.evaluations_per_hour)
+        try:
+            found = set_limits(c, who, tenant_id, body.evaluations_per_hour,
+                               body.judge_usd_per_day, body.time_zone)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
         return found if found is not None else _none(tenant_id)
 
     @app.get("/api/v1/tenants/{tenant_id}/export", response_class=Response,

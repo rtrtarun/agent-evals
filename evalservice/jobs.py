@@ -25,6 +25,9 @@ route queues a job and a worker runs it.
   is added to job_errors, and the job is queued again after the same backoff, so held work
   is retried (an import that held drafts back, PL19.R8). After its last attempt it ends
   `failed`: partly done, and a maintainer can retry it.
+- A handler may raise Deferred(message, until) for a limit that resets: its writes roll
+  back and the job is queued for `until` with the attempt not counted, so waiting for the
+  next day never makes a job dead (a tenant's daily judge spend, PL15.R3).
 - An error message is stored only if the handler chose it (JobError, Incomplete). Any other
   exception is stored and logged as its type name alone, because its text could quote the
   input, such as an unredacted trace.
@@ -79,6 +82,16 @@ class JobError(Exception):
 
 class LeaseLost(Exception):
     """This worker's lease ran out and the job moved on; its writes are rolled back."""
+
+
+class Deferred(Exception):
+    """Not now: run the job again at `until` (a timestamp), and do not count this attempt.
+    For a limit that resets, such as a tenant's daily judge spend (PL15.R3). The handler's
+    writes roll back; the message, safe to show, becomes the job's last_error."""
+
+    def __init__(self, message, until):
+        super().__init__(message)
+        self.until = until
 
 
 class Incomplete:
@@ -226,6 +239,13 @@ def _attempt(conn, ctx, claimed, payload, handlers, policies, rand):
                     result.message if part else None, policies[claimed["kind"]], rand)
     except LeaseLost:
         LOG.warning(json.dumps({"event": "job.lease_lost", "tenant": ctx.tenant_id,
+                                "job": claimed["job_id"], "kind": claimed["kind"]}))
+        return get(conn, ctx, claimed["job_id"])
+    except Deferred as wait:
+        with scoped.tx(conn, ctx):
+            _owned(conn, ctx, claimed, "status = 'queued', attempts = attempts - 1, "
+                   "next_attempt_at = %s, last_error = %s", (wait.until, str(wait)[:ERROR_LIMIT]))
+        LOG.warning(json.dumps({"event": "job.deferred", "tenant": ctx.tenant_id,
                                 "job": claimed["job_id"], "kind": claimed["kind"]}))
         return get(conn, ctx, claimed["job_id"])
     except Exception as error:   # any failure ends the attempt; the worker carries on

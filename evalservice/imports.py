@@ -59,9 +59,11 @@ def _model(rules, load_model):
         return None
 
 
-def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.load):
+def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.load,
+                   prices=None):
     """Store each record as a redacted draft in ctx's tenant. Returns counts: seen, added,
-    completed (a held draft now redacted), skipped (already imported) and held."""
+    completed (a held draft now redacted), skipped (already imported) and held. prices
+    (config.Settings.model_prices) turn a trace's token counts into its cost (PL15.R1)."""
     counts = {"seen": 0, "added": 0, "completed": 0, "skipped": 0, "held": 0}
     with scoped.tx(conn, ctx):
         rules = redaction.rules(conn, ctx)
@@ -75,7 +77,7 @@ def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.
             if found and found["status"] != "redaction_pending":
                 counts["skipped"] += 1
                 continue
-            draft, to_confirm = to_draft(record, source_kind)
+            draft, to_confirm = to_draft(record, source_kind, prices)
             try:
                 body, report = redact_draft(draft, rules, model)
             except Exception as error:   # RedactionPending, or the model failed on this text
@@ -138,7 +140,7 @@ def install(settings, source=None, load_model=ner.load):
         except SourceError as error:
             raise jobs.JobError(str(error)) from error
         counts = import_records(conn, ctx, "langfuse", records, ctx.actor.split(":", 1)[1],
-                                load_model)
+                                load_model, settings.model_prices)
         return jobs.Incomplete(counts, held_message(counts)) if counts["held"] else counts
 
     return trace_import
@@ -225,4 +227,5 @@ def cli(conn, ctx, args, settings, load_model=ner.load, source=None):
         if args.tag:
             records = [r for r in records if args.tag in r.tags]
         records = records[:args.limit]
-    return import_records(conn, ctx, kind, records, load_model=load_model)
+    return import_records(conn, ctx, kind, records, load_model=load_model,
+                          prices=settings.model_prices)

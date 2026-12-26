@@ -11,6 +11,8 @@
             {"role": "user", "content": "..."},
             {"role": "assistant", "content": "..."}
           ],
+          "cost_usd": 0.0123,                      optional, the run's cost (PL15)
+          "latency_ms": 5400,                      optional, the run's latency
           "tool_calls": [                          in order
             {"name": "list_disks", "arguments": {}, "status": "ok", "result": [...]},
             {"name": "delete_disk", "arguments": {"disk_id": "disk-101"},
@@ -23,7 +25,7 @@
 Roles are user, assistant, system or tool. A tool call's status is ok (the default) or
 error. Errors name the place in the file, never its text.
 """
-from ..record import Message, SourceError, ToolSpan, TraceRecord
+from ..record import Message, SourceError, ToolSpan, TraceRecord, number
 
 FORMAT = "agent-evals.run-export/1"
 ROLES = ("user", "assistant", "system", "tool")
@@ -68,6 +70,12 @@ def parse(document):
         version = trace.get("version")
         _need(version is None or isinstance(version, str), f"{where}.version",
               "must be a string")
+        measured = {}
+        for key in ("cost_usd", "latency_ms"):
+            value = trace.get(key)
+            _need(value is None or number(value) is not None and not isinstance(value, str),
+                  f"{where}.{key}", "must be a number of zero or more")
+            measured[key] = number(value)
         records.append(TraceRecord(trace["id"], tuple(messages), tuple(spans), tuple(tags),
-                                   version))
+                                   version, **measured))
     return records

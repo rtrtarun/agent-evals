@@ -140,4 +140,4 @@ The owner chose to run the CLI's own judge in the worker (2026-12-26): DeepEval 
 
 - `langfuse_export` and `online_score` have no handler yet. The export still runs in the CLI (`--langfuse`), and online scoring is M4.8. Their kinds are accepted, and an older worker never takes a kind it cannot run.
 - Judge providers other than Anthropic, like draft generation (owner decision at the M3 close-out).
-- The judge job does not check PL15's daily spend limit; that comes with M4.5.
+- The judge job did not check PL15's daily spend limit. M4.5 added it ([05-cost-latency.md](05-cost-latency.md)).

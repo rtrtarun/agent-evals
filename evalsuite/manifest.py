@@ -17,6 +17,7 @@ from pathlib import Path
 
 from .checks import REGISTRY
 from .judge.base import CRITERIA_VERSION
+from .models import VERDICT_FREE
 
 MANIFEST_VERSION = 2  # 2: checks_version also covers the grading modules (M1.10)
 
@@ -49,6 +50,10 @@ def canonical_case(case):
     left out: they label a case and never change how it is graded (D3, extended), so
     tagging a case keeps its hash and the dataset version."""
     fields = {k: v for k, v in asdict(case).items() if k != "tags"}
+    # Cost and latency (PL15) are part of what was recorded, so a run that has them hashes
+    # with them; one without them hashes as it did before M4.5.
+    fields["runs"] = [{k: v for k, v in run.items() if k not in VERDICT_FREE or v is not None}
+                      for run in fields["runs"]]
     return json.dumps(_plain(fields), sort_keys=True, separators=(",", ":"))
 
 

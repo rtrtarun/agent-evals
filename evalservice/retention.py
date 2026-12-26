@@ -10,7 +10,7 @@ policies (migration 0005) match only rows past their limit. So the DELETEs below
 WHERE: Postgres decides which rows are old enough, and refuses any other.
 """
 
-TABLES = ("draft_cases", "job_errors", "jobs", "draft_changes", "reviews", "comparisons",
+TABLES = ("draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews", "comparisons",
           "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
           "evaluations", "audit_events", "sessions", "oidc_logins")
 

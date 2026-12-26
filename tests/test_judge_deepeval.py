@@ -63,6 +63,17 @@ class DeepEvalAdapter(unittest.TestCase):
         judge = api.make_judge("anthropic", api_key="sk-tenant-" + "t" * 20)
         self.assertEqual((judge.provider, judge.model), ("anthropic", "claude-opus-5-6"))
 
+    def test_pl15_r3_the_configured_price_reaches_deepeval_and_usage_is_reported(self):
+        from evalsuite import api
+        from evalsuite.judge.deepeval_judge import make_model
+        llm = make_model("anthropic", "claude-opus-5-6", "sk-tenant-" + "t" * 20,
+                         {"input": 4.0, "output": 20.0})
+        self.assertAlmostEqual(float(llm.calculate_cost(1000, 200)), 0.008)
+        judge = DeepEvalJudge("anthropic", llm=fake_model('{"score": 7, "reason": "ok"}'))
+        self.assertIsNone(api.judge_usage(judge))
+        judge.score(ITEM)
+        self.assertIsNone(api.judge_usage(judge)["cost_usd"], "no price given: no cost")
+
 
 if __name__ == "__main__":
     unittest.main()

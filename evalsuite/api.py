@@ -80,10 +80,17 @@ def judge_items(cases):
     return _judge.items(cases)
 
 
-def make_judge(provider, model=None, api_key=None):
+def make_judge(provider, model=None, api_key=None, price=None):
     """The DeepEval J1 judge. api_key None reads the provider's environment variable.
+    price, {"input": USD, "output": USD} per million tokens, lets it report a cost.
     Nothing is imported or called until the first score."""
-    return _judge.DeepEvalJudge(provider, model, api_key=api_key)
+    return _judge.DeepEvalJudge(provider, model, api_key=api_key, price=price)
+
+
+def judge_usage(judge):
+    """What the judge's last score used: {cost_usd, input_tokens, output_tokens}, any of
+    them None when unknown, or None if the judge does not report usage (PL15.R3)."""
+    return getattr(judge, "usage", None)
 
 
 def judge_item(judge, item):

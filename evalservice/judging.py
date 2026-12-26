@@ -22,7 +22,7 @@ import json
 from evalsuite import api
 from evalsuite.judge import base as judge_base
 
-from . import audit, jobs, scoped, tracing, vault
+from . import audit, jobs, scoped, spend, tracing, vault
 
 PROVIDER = "anthropic"   # the only model integration so far (ModelSecret)
 _RUN = ("tenant_id = %s AND evaluation_id = %s AND case_id = %s AND version = %s "
@@ -87,8 +87,10 @@ def _model(conn, ctx, settings):
 
 def install(settings, make=None):
     """Register the judge handler. make(provider, model, api_key) builds the judge; tests
-    pass one that returns evalsuite's FakeJudge."""
-    build = make or api.make_judge
+    pass one that returns evalsuite's FakeJudge. The default judge is priced from the
+    settings' price table, so its calls count against a daily limit (PL15.R3)."""
+    build = make or (lambda provider, model, key: api.make_judge(
+        provider, model, key, settings.price(model)))
 
     @jobs.handler("judge")
     def judge(conn, ctx, payload):
@@ -104,6 +106,7 @@ def install(settings, make=None):
             config = _model(conn, ctx, settings)
         except NotJudgeable as error:
             raise jobs.JobError(str(error), retry=False) from error
+        spend.check(conn, ctx, payload["model"], settings.price(payload["model"]))
         try:
             judge = build(payload["provider"], payload["model"], config["api_key"])
             with tracing.span("judge", {"evaluation.id": payload["evaluation_id"],
@@ -119,6 +122,8 @@ def install(settings, make=None):
                                 retry=not isinstance(cause, ImportError)) from error
         conn.execute("INSERT INTO judge_results VALUES (%s, %s, %s, %s, %s, %s) "
                      "ON CONFLICT DO NOTHING", (*ids, json.dumps(entry, sort_keys=True)))
+        spend.record(conn, ctx, ctx.actor.removeprefix("job:"), payload["evaluation_id"],
+                     payload["model"], api.judge_usage(judge))
         return {"score": entry["score"], "passed": entry["passed"]}
 
     return judge

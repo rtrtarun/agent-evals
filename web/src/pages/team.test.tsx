@@ -258,6 +258,35 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
   });
 });
 
+describe("PL15.R3 judge spend limits", () => {
+  it("sets a tenant's judge limit and time zone with its other limits, and shows today's spend", async () => {
+    let sent: unknown;
+    const row = {
+      tenant_id: "acme", name: "Acme", created_at: "2026-12-25T10:00:00Z", members: 1, evaluations: 2,
+      evaluations_per_hour: 5, judge_usd_per_day: null, time_zone: "UTC", judge_spent_today_usd: 0.25,
+    };
+    fakeApi({
+      "/me": { ...ADMIN, service_admin: true, actions: [...ADMIN.actions, "tenants.manage"] },
+      "/evaluations": [], "GET /api-keys": [], "/integrations": [],
+      "GET /tenants": [row],
+      "PUT /tenants/acme/limits": async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return { tenant_id: "acme", evaluations_per_hour: 5, judge_usd_per_day: 2.5, time_zone: "Europe/Berlin" };
+      },
+    });
+    renderAt("/settings");
+    const form = await screen.findByRole("form", { name: "Limit of acme" });
+    expect(screen.getByText("Judge spend today: $0.25 (UTC)")).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText("Judge USD per day"), "2.5");
+    await userEvent.clear(within(form).getByLabelText("Time zone"));
+    await userEvent.type(within(form).getByLabelText("Time zone"), "Europe/Berlin");
+    await userEvent.click(within(form).getByRole("button", { name: "Set" }));
+    await waitFor(() =>
+      expect(sent).toEqual({ evaluations_per_hour: 5, judge_usd_per_day: 2.5, time_zone: "Europe/Berlin" }),
+    );
+  });
+});
+
 describe("S12 jobs (PL5)", () => {
   const job = (over: Record<string, unknown>) => ({
     job_id: "j_1", kind: "judge", status: "dead", attempts: 6, max_attempts: 6, result: null,

@@ -4,6 +4,7 @@ import { Label, Verdict } from "../components/Badges";
 import { ClusterTable } from "../components/Clusters";
 import { ErrorState, Loading, Query } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
+import { duration, usd } from "../format";
 
 const FILTERS = ["version", "verdict", "check", "split", "case_id", "tag", "label_mismatch"] as const;
 const CHECK_IDS = Array.from({ length: 12 }, (_, i) => `C${i + 1}`);
@@ -153,6 +154,8 @@ export function Runs() {
                 <th scope="col">Version</th>
                 <th scope="col">Run</th>
                 <th scope="col">Verdict</th>
+                <th scope="col">Cost</th>
+                <th scope="col">Latency</th>
                 <th scope="col">Failing checks</th>
                 <th scope="col">Label</th>
                 <th scope="col">Split</th>
@@ -170,6 +173,8 @@ export function Runs() {
                   <td>
                     <Verdict value={r.verdict} />
                   </td>
+                  <td>{r.cost_usd == null ? <span className="muted">—</span> : usd(r.cost_usd)}</td>
+                  <td>{r.latency_ms == null ? <span className="muted">—</span> : duration(r.latency_ms)}</td>
                   <td>{r.failing_checks.join(", ") || <span className="muted">none</span>}</td>
                   <td>
                     <Label value={r.expected_label} mismatch={r.label_mismatch} />

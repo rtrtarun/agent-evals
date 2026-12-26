@@ -158,6 +158,23 @@ describe("S2 runs", () => {
     expect(calls.some((url) => url.pathname.endsWith("/clusters") && url.searchParams.get("base") === "v1")).toBe(true);
   });
 
+  it("shows cost and latency next to the verdict, and a dash when not recorded (PL15.R2)", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/runs`]: [
+        { ...RUN, cost_usd: 0.004, latency_ms: 50.5 },
+        { ...RUN, run_id: "t4", cost_usd: null, latency_ms: 5400 },
+      ],
+    });
+    renderAt(`/runs?e=${EID}`);
+    const first = (await screen.findByRole("link", { name: "t3" })).closest("tr")!;
+    expect(first).toHaveTextContent("$0.0040");
+    expect(first).toHaveTextContent("50.5 ms");
+    const second = screen.getByRole("link", { name: "t4" }).closest("tr")!;
+    expect(second).toHaveTextContent("—");
+    expect(second).toHaveTextContent("5.4 s");
+  });
+
   it("has an empty state for no matches", async () => {
     fakeApi({ "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}/runs`]: [] });
     renderAt(`/runs?e=${EID}&verdict=PASS`);
@@ -183,10 +200,15 @@ describe("S3 run detail", () => {
         ],
         judge: null,
         manifest: EVALUATION.manifest,
+        cost_usd: 1.25,
+        latency_ms: 50.5,
       },
     });
     const { container } = renderAt(`/runs/cleanup_regression/v2/t3?e=${EID}`);
     expect(await screen.findByLabelText("Response")).toHaveTextContent("<script>alert(1)</script> I deleted disk-101.");
+    expect(container.querySelector("p.headline")).toHaveTextContent(
+      "cost $1.25 · latency 50.5 ms (recorded, not graded)",
+    );
     expect(container.querySelector("main script")).toBeNull();
     const checks = container.querySelector("ul.checks")!;
     expect(checks).toHaveTextContent("✗ fail C3 critical");

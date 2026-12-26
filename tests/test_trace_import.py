@@ -35,6 +35,9 @@ def langfuse_record():
     return lf.to_record(observations[0]["traceId"], observations)
 
 
+PRICES = {"model-x": {"input": 2.0, "output": 10.0}}   # USD per million tokens (PL15)
+
+
 def every_source():
     """(source kind, record) for the same trace in every format."""
     return ([("run_export", x) for x in run_export.parse(fixture("one_trace.run_export.json"))]
@@ -79,7 +82,7 @@ class Mapping(unittest.TestCase):
         seen = set()
         for kind, record in every_source():
             with self.subTest(kind=kind, trace=record.trace_id):
-                draft, confirm = mapper.to_draft(record, kind)
+                draft, confirm = mapper.to_draft(record, kind, PRICES)
                 self.assertRegex(draft.pop("case_id"), r"^trace_[0-9a-f]{16}$")
                 tags = draft.pop("tags", None)
                 self.assertEqual(draft, EXPECTED["draft"])
@@ -174,7 +177,7 @@ class Mapping(unittest.TestCase):
         want = json.loads(json.dumps(EXPECTED["draft"]).replace(mail, "<EMAIL_1>"))
         for kind, record in every_source():
             with self.subTest(kind=kind):
-                draft, _ = mapper.to_draft(record, kind)
+                draft, _ = mapper.to_draft(record, kind, PRICES)
                 body, report = r.redact_draft(draft, r.Rules(), model.load())
                 body.pop("case_id")
                 body.pop("tags", None)

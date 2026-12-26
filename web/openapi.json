@@ -8022,6 +8022,30 @@
             "type": "array",
             "title": "Checks"
           },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms",
+            "description": "PL15: the run's latency; as cost_usd"
+          },
           "judge": {
             "anyOf": [
               {
@@ -8156,6 +8180,30 @@
             "type": "array",
             "title": "Tags",
             "description": "the case's tags (M3.5)"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd",
+            "description": "PL15: the assistant's cost for the run, from trace metadata; shown next to the verdict, never part of it. null when not recorded"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms",
+            "description": "PL15: the run's latency; as cost_usd"
           }
         },
         "type": "object",
@@ -8391,6 +8439,22 @@
               }
             ],
             "title": "Evaluations Per Hour"
+          },
+          "judge_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Usd Per Day"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "default": "UTC"
           }
         },
         "type": "object",
@@ -8415,6 +8479,28 @@
             ],
             "title": "Evaluations Per Hour",
             "description": "null removes the limit"
+          },
+          "judge_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 100000.0,
+                "minimum": 0.01
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Usd Per Day",
+            "description": "judge spend a day in USD (PL15.R3); null: none"
+          },
+          "time_zone": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Time Zone",
+            "description": "IANA name; the judge limit's day starts at its midnight",
+            "default": "UTC"
           }
         },
         "additionalProperties": false,
@@ -8486,6 +8572,28 @@
               }
             ],
             "title": "Evaluations Per Hour"
+          },
+          "judge_usd_per_day": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Judge Usd Per Day"
+          },
+          "time_zone": {
+            "type": "string",
+            "title": "Time Zone",
+            "default": "UTC"
+          },
+          "judge_spent_today_usd": {
+            "type": "number",
+            "title": "Judge Spent Today Usd",
+            "description": "since the tenant's local midnight",
+            "default": 0.0
           }
         },
         "type": "object",

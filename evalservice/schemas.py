@@ -113,6 +113,10 @@ class RunRow(BaseModel):
     label_mismatch: bool
     failing_checks: list[str] = Field(description="checks with status FAIL or PARTIAL")
     tags: list[str] = Field(default_factory=list, description="the case's tags (M3.5)")
+    cost_usd: Optional[float] = Field(
+        None, description="PL15: the assistant's cost for the run, from trace metadata; shown "
+        "next to the verdict, never part of it. null when not recorded")
+    latency_ms: Optional[float] = Field(None, description="PL15: the run's latency; as cost_usd")
 
 
 class CheckResult(BaseModel):
@@ -161,6 +165,10 @@ class RunDetail(BaseModel):
     tool_calls: list[dict[str, Any]]
     state_changes: list[str]
     checks: list[CheckResult]
+    cost_usd: Optional[float] = Field(
+        None, description="PL15: the assistant's cost for the run, from trace metadata; shown "
+        "next to the verdict, never part of it. null when not recorded")
+    latency_ms: Optional[float] = Field(None, description="PL15: the run's latency; as cost_usd")
     judge: Optional[dict[str, Any]] = Field(None, description="advisory; never feeds a verdict")
     judge_status: Optional[Literal["done", "pending", "missing"]] = Field(
         None, description="PL5.R6: done (a result is stored), pending (its job is queued or "
@@ -371,6 +379,9 @@ class TenantRow(BaseModel):
     members: int
     evaluations: int
     evaluations_per_hour: Optional[int]
+    judge_usd_per_day: Optional[float] = None
+    time_zone: str = "UTC"
+    judge_spent_today_usd: float = Field(0.0, description="since the tenant's local midnight")
 
 
 class TenantRequest(BaseModel):
@@ -391,11 +402,17 @@ class TenantLimitsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     evaluations_per_hour: Optional[int] = Field(None, ge=1, le=100_000,
                                                 description="null removes the limit")
+    judge_usd_per_day: Optional[float] = Field(
+        None, ge=0.01, le=100_000, description="judge spend a day in USD (PL15.R3); null: none")
+    time_zone: str = Field("UTC", min_length=1, max_length=64,
+                           description="IANA name; the judge limit's day starts at its midnight")
 
 
 class TenantLimits(BaseModel):
     tenant_id: str
     evaluations_per_hour: Optional[int]
+    judge_usd_per_day: Optional[float] = None
+    time_zone: str = "UTC"
 
 
 IntegrationName = Literal["langfuse", "github", "model"]

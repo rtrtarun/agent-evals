@@ -4,7 +4,7 @@ import { CheckStatus, JudgeBadge, Label, Severity, Verdict } from "../components
 import { ReviewForm, ReviewList } from "../components/ReviewPanel";
 import { ErrorState, Loading, Query, RecordedText } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
-import { short } from "../format";
+import { duration, short, usd } from "../format";
 
 /** PL16.R3: other stored evaluations that map this version name differently. */
 function VersionConflicts({ version, eid }: { version: string; eid?: string }) {
@@ -53,6 +53,12 @@ export function RunDetail() {
               <p className="headline">
                 Verdict: <Verdict value={r.verdict} /> · Label: <Label value={r.expected_label} mismatch={r.label_mismatch} />{" "}
                 · split {r.split}
+                {(r.cost_usd != null || r.latency_ms != null) && (
+                  <span className="muted">
+                    {" "}
+                    · cost {usd(r.cost_usd)} · latency {duration(r.latency_ms)} (recorded, not graded)
+                  </span>
+                )}
                 {judge && (
                   <>
                     {" "}
