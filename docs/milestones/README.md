@@ -23,6 +23,8 @@ The three platform documents divide the work:
 
 Sizes are rough, for one engineer, and include tests and docs. They are not commitments; re-estimate at each milestone's start.
 
+**Proposed, not decided:** [generalization.md](generalization.md) plans to widen the evaluator from disk cleanup to every infrastructure domain, adding agent testers and coverage of real usage (PL31–PL41, decisions D20–D27). If the owner picks D20 A, new milestones M5 Domains, M6 Agent testers and M7 Coverage come first, and the M5 and M6 above become M8 and M9. The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
+
 ```mermaid
 flowchart LR
     M0["M0 done"] --> M1["M1 Insight"]
