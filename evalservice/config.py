@@ -17,6 +17,10 @@
     EVALS_PRIVATE_SOURCE_HOSTS  trace source hosts (a self-hosted Langfuse) the worker may
                                 call although they resolve to a private address (SR-7);
                                 comma-separated host names, none by default
+    EVALS_OLLAMA_HOSTS          Ollama servers (backlog B4) a tenant's model integration may
+                                name although they are private or plain http (SR-7);
+                                comma-separated host names, none by default. Kept apart from
+                                the source hosts, so no tenant can aim "Ollama" at them
     EVALS_SYNTH_MODEL           the Claude model for synthetic drafts when a tenant's model
                                 integration names none; default claude-sonnet-5-6
     EVALS_JUDGE_MODEL           the Claude model of the advisory judge job (M4.1); default
@@ -102,6 +106,7 @@ class Settings:
     smtp_password: Optional[str] = field(default=None, repr=False)
     smtp_from: Optional[str] = None
     private_webhook_hosts: tuple = ()
+    ollama_hosts: tuple = ()
 
     def price(self, model):
         """{"input", "output"} USD per million tokens for the model, or None."""
@@ -156,6 +161,9 @@ def from_env(**overrides):
         "smtp_from": env.get("EVALS_SMTP_FROM") or None,
         "private_webhook_hosts": tuple(
             h.strip().lower() for h in (env.get("EVALS_PRIVATE_WEBHOOK_HOSTS") or "").split(",")
+            if h.strip()),
+        "ollama_hosts": tuple(
+            h.strip().lower() for h in (env.get("EVALS_OLLAMA_HOSTS") or "").split(",")
             if h.strip()),
     }
     values.update({k: v for k, v in overrides.items() if v is not None})

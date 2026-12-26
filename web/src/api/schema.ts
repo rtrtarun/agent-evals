@@ -2640,22 +2640,31 @@ export interface components {
         };
         /**
          * ModelSecret
-         * @description The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
-         *     Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`.
+         * @description The tenant's model: synthetic drafts (synth.py) and the judge job (judging.py).
+         *     Anthropic, OpenAI or a tenant's Ollama server (backlog B4). An Anthropic judge uses
+         *     EVALS_JUDGE_MODEL; OpenAI and Ollama use `model` for both.
          */
         ModelSecret: {
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "anthropic";
+            provider: "anthropic" | "openai" | "ollama";
             /**
              * Model
-             * @description a Claude model id, such as claude-opus-5-6; null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6)
+             * @description a model id, such as claude-opus-5-6, gpt-5.4 or llama3.1:8b. For anthropic, null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6); openai and ollama must name one
              */
             model?: string | null;
-            /** Api Key */
-            api_key: string;
+            /**
+             * Api Key
+             * @description needed for anthropic and openai; an Ollama server takes none
+             */
+            api_key?: string | null;
+            /**
+             * Base Url
+             * @description the Ollama server, such as https://ollama.example.com; for ollama only
+             */
+            base_url?: string | null;
         };
         /** OnlineDay */
         OnlineDay: {

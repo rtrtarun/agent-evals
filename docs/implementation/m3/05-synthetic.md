@@ -90,7 +90,7 @@ Anything but `stop_reason: end_turn` is an error, each with its own message: `re
 
 ## Differences from the plan, and limits
 
-- **Anthropic only.** OpenAI and Ollama are deferred to M4 (owner decision). Ollama will call only an endpoint the operator configures, never a private host a tenant supplies. A generation with another provider is refused.
+- **Anthropic only.** OpenAI and Ollama were deferred to M4 (owner decision), and came in [backlog B4](../backlog/04-model-providers.md). A private or plain-http Ollama server must be in the operator's own `EVALS_OLLAMA_HOSTS`, never only a host a tenant supplies.
 - **Cost is recorded as tokens**, not dollars. Prices change, and a price table in the code would go stale.
 - **Data leaves the service.** A generation sends the brief and up to three non-holdout cases to the provider. Those cases are already in the tenant's repository; no trace text is sent.
 - **Variants of adversarial templates** came with M3.5 (PL29.R5): the brief's optional `attack`. See [06-adversarial.md](06-adversarial.md).

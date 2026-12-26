@@ -87,11 +87,13 @@ def judge_items(cases):
     return _judge.items(cases)
 
 
-def make_judge(provider, model=None, api_key=None, price=None):
+def make_judge(provider, model=None, api_key=None, price=None, base_url=None):
     """The DeepEval J1 judge. api_key None reads the provider's environment variable.
     price, {"input": USD, "output": USD} per million tokens, lets it report a cost.
-    Nothing is imported or called until the first score."""
-    return _judge.DeepEvalJudge(provider, model, api_key=api_key, price=price)
+    base_url is an Ollama server's address. Nothing is imported or called until the first
+    score."""
+    return _judge.DeepEvalJudge(provider, model, api_key=api_key, price=price,
+                                base_url=base_url)
 
 
 def judge_usage(judge):

@@ -4,6 +4,7 @@ The worker runs evalsuite's judge through evalsuite.api; here the judge is FakeJ
 model is called. Skipped like test_service.py unless the service packages are installed and
 EVALS_TEST_DATABASE_URL is set.
 """
+import dataclasses
 import json
 import os
 import subprocess
@@ -98,8 +99,8 @@ class JudgeJob(unittest.TestCase):
     def handler(self, judge=None):
         from evalservice import judging
 
-        def make(provider, model, key):
-            self.calls.append((provider, model, key))
+        def make(provider, model, key, base_url=None):
+            self.calls.append((provider, model, key) + ((base_url,) if base_url else ()))
             if isinstance(judge, Exception):
                 raise judge
             return judge or FakeJudge()
@@ -163,6 +164,50 @@ class JudgeJob(unittest.TestCase):
                          "the judge never changes the stored report")
         self.assertEqual(judging.queue(self.connect(), self.ctx, self.settings,
                                        self.eid)["queued"], 0, "every run is judged")
+
+    def test_b4_openai_and_ollama_judge_with_the_integration_model(self):
+        from evalservice import jobs, judging, scoped, vault
+        settings = dataclasses.replace(self.settings, ollama_hosts=("ollama",))
+        for config, call in (
+                ({"provider": "openai", "model": "gpt-5.4", "api_key": KEY},
+                 ("openai", "gpt-5.4", KEY)),
+                ({"provider": "ollama", "model": "llama3.1:8b", "api_key": None,
+                  "base_url": "http://ollama:11434"},
+                 ("ollama", "llama3.1:8b", None, "http://ollama:11434"))):
+            with self.subTest(provider=config["provider"]):
+                self.setUp()
+                vault.put(self.connect(), scoped.cli("local"), self.settings, "model", config)
+                found = judging.queue(self.connect(), self.ctx, settings, self.eid)
+                self.assertEqual((found["provider"], found["model"]), call[:2])
+                done = jobs.run_one(self.connect(), {"judge": judging.install(
+                    settings, lambda *a, **k: self.calls.append(
+                        a + tuple(k.values())) or FakeJudge())})
+                self.assertEqual(done["status"], "done", done.get("last_error"))
+                self.assertEqual(self.calls[-1], call)
+
+    def test_b4_an_ollama_server_on_a_private_address_is_refused(self):
+        from evalservice import jobs, judging, scoped, vault
+        vault.put(self.connect(), scoped.cli("local"), self.settings, "model",
+                  {"provider": "ollama", "model": "llama3.1:8b", "api_key": None,
+                   "base_url": "http://ollama:11434"})
+        judging.queue(self.connect(), self.ctx, self.settings, self.eid)
+        with self.assertLogs("evalservice.jobs", "WARNING"):
+            dead = jobs.run_one(self.connect(), self.handler())
+        self.assertEqual(dead["status"], "dead")
+        self.assertIn("EVALS_OLLAMA_HOSTS", dead["last_error"])
+        self.assertEqual(self.calls, [])
+
+    def test_b4_a_job_queued_for_another_provider_is_refused(self):
+        from evalservice import jobs, judging, scoped, vault
+        self.integrate()
+        judging.queue(self.connect(), self.ctx, self.settings, self.eid)
+        vault.put(self.connect(), scoped.cli("local"), self.settings, "model",
+                  {"provider": "openai", "model": "gpt-5.4", "api_key": KEY})
+        with self.assertLogs("evalservice.jobs", "WARNING"):
+            dead = jobs.run_one(self.connect(), self.handler())
+        self.assertEqual(dead["status"], "dead")
+        self.assertIn("queue the judge again", dead["last_error"])
+        self.assertEqual(self.calls, [])
 
     def test_pl5_r3_a_judge_job_run_twice_calls_the_judge_once(self):
         from evalservice import jobs, judging

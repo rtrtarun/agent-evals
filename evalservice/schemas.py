@@ -826,14 +826,30 @@ class DraftReject(BaseModel):
 # -- M3.4 synthetic drafts (PL17) ----------------------------------------------------------
 
 class ModelSecret(BaseModel):
-    """The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
-    Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."""
+    """The tenant's model: synthetic drafts (synth.py) and the judge job (judging.py).
+    Anthropic, OpenAI or a tenant's Ollama server (backlog B4). An Anthropic judge uses
+    EVALS_JUDGE_MODEL; OpenAI and Ollama use `model` for both."""
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["anthropic"]
-    model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$", description=(
-        "a Claude model id, such as claude-opus-5-6; null means the service default "
-        "(EVALS_SYNTH_MODEL, claude-sonnet-5-6)"))
-    api_key: str = Field(min_length=20, max_length=300)
+    provider: Literal["anthropic", "openai", "ollama"]
+    model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9._:/-]{0,99}$", description=(
+        "a model id, such as claude-opus-5-6, gpt-5.4 or llama3.1:8b. For anthropic, null "
+        "means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6); openai and "
+        "ollama must name one"))
+    api_key: Optional[str] = Field(None, min_length=20, max_length=300, description=(
+        "needed for anthropic and openai; an Ollama server takes none"))
+    base_url: Optional[str] = Field(None, max_length=300, pattern=r"^https?://[^\s/?#@]+(/[^\s?#@]*)?$",
+                                    description="the Ollama server, such as "
+                                    "https://ollama.example.com; for ollama only")
+
+    @model_validator(mode="after")
+    def _fits_the_provider(self):
+        if self.provider in ("anthropic", "openai") and not self.api_key:
+            raise ValueError(f"{self.provider} needs an api_key")
+        if self.provider != "anthropic" and not self.model:
+            raise ValueError(f"{self.provider} needs a model")
+        if (self.provider == "ollama") != (self.base_url is not None):
+            raise ValueError("base_url is needed for ollama, and only for ollama")
+        return self
 
 
 class SynthRequest(BaseModel):

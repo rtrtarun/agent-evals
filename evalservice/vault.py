@@ -23,7 +23,7 @@ KINDS = {
     "github": {"summary": ("app_id", "installation_id", "repository", "base_branch",
                            "cases_path"),
                "secret": ("private_key", "webhook_secret")},
-    "model": {"summary": ("provider", "model"), "secret": ("api_key",)},
+    "model": {"summary": ("provider", "model"), "secret": ("api_key", "base_url")},
 }
 
 

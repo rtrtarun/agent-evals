@@ -27,7 +27,7 @@ from evalsuite.judge import base as judge_base
 
 from . import audit, jobs, scoped, spend, tracing, vault
 
-PROVIDER = "anthropic"   # the only model integration so far (ModelSecret)
+PROVIDERS = ("anthropic", "openai", "ollama")   # ModelSecret's providers (backlog B4)
 _RUN = ("tenant_id = %s AND evaluation_id = %s AND case_id = %s AND version = %s "
         "AND run_id = %s")
 
@@ -64,7 +64,7 @@ def queue(conn, ctx, settings, eid):
             raise NotJudgeable(f"evaluation {eid} was stored without judge inputs (before "
                                "M4.1); store it again to add them")
         found = {"queued": 0, "existing": 0, "provider": config["provider"],
-                 "model": settings.judge_model, "jobs": []}
+                 "model": judge_model(config, settings), "jobs": []}
         for run in (r for r in runs if not r["judged"]):
             payload = {"evaluation_id": eid, "case_id": run["case_id"],
                        "version": run["version"], "run_id": run["run_id"],
@@ -86,17 +86,23 @@ def _model(conn, ctx, settings):
                            f"({type(error).__name__})") from error
     if config is None:
         raise NotJudgeable("no model integration is set for this tenant (Settings)")
-    if config.get("provider") != PROVIDER:
-        raise NotJudgeable(f"the judge job supports the {PROVIDER} provider only")
+    if config.get("provider") not in PROVIDERS:
+        raise NotJudgeable(f"the judge job supports {', '.join(PROVIDERS)} only")
     return config
 
 
+def judge_model(config, settings):
+    """The judge's model: EVALS_JUDGE_MODEL for Anthropic, the integration's model for
+    OpenAI and Ollama (their tenants must name one, and the service has no default)."""
+    return settings.judge_model if config["provider"] == "anthropic" else config["model"]
+
+
 def install(settings, make=None):
-    """Register the judge handler. make(provider, model, api_key) builds the judge; tests
-    pass one that returns evalsuite's FakeJudge. The default judge is priced from the
-    settings' price table, so its calls count against a daily limit (PL15.R3)."""
-    build = make or (lambda provider, model, key: api.make_judge(
-        provider, model, key, settings.price(model)))
+    """Register the judge handler. make(provider, model, api_key, base_url=None) builds the
+    judge; tests pass one that returns evalsuite's FakeJudge. The default judge is priced
+    from the settings' price table, so its calls count against a daily limit (PL15.R3)."""
+    build = make or (lambda provider, model, key, base_url=None: api.make_judge(
+        provider, model, key, settings.price(model), base_url))
 
     @jobs.handler("judge")
     def judge(conn, ctx, payload):
@@ -120,9 +126,21 @@ def install(settings, make=None):
             config = _model(conn, ctx, settings)
         except NotJudgeable as error:
             raise jobs.JobError(str(error), retry=False) from error
+        if config["provider"] != payload["provider"]:
+            raise jobs.JobError(f"the model integration is now {config['provider']}, not "
+                                f"{payload['provider']}; queue the judge again", retry=False)
+        extra = {}
+        if payload["provider"] == "ollama":   # SR-7 for the tenant's Ollama server (B4)
+            from .synth import ModelError, check_ollama
+            try:
+                check_ollama(config["base_url"], settings.ollama_hosts)
+            except ModelError as error:
+                raise jobs.JobError(str(error), retry="does not resolve" in str(error)) \
+                    from error
+            extra = {"base_url": config["base_url"]}
         spend.check(conn, ctx, payload["model"], settings.price(payload["model"]))
         try:
-            judge = build(payload["provider"], payload["model"], config["api_key"])
+            judge = build(payload["provider"], payload["model"], config.get("api_key"), **extra)
             with tracing.span("judge", {"evaluation.id": payload["evaluation_id"],
                                         "case.id": payload["case_id"],
                                         "version": payload["version"],

@@ -11,9 +11,10 @@ from .criteria import GENERAL as STEPS
 # openai: DeepEval 4.3.7's own default. ollama: no sensible default, so it must be named.
 DEFAULT_MODELS = {"anthropic": "claude-opus-5-6", "openai": "gpt-5.4", "ollama": None}
 
-def make_model(provider, name, api_key=None, price=None):
+def make_model(provider, name, api_key=None, price=None, base_url=None):
     """price, if given, is {"input": USD, "output": USD} per million tokens. DeepEval knows
-    no price for newer Claude models; without one it reports tokens but no cost."""
+    no price for newer Claude models; without one it reports tokens but no cost. base_url
+    is an Ollama server's address (the service's tenant integration); None is the local one."""
     os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "1")  # nothing leaves but the judge call
     try:
         from deepeval import models
@@ -29,13 +30,13 @@ def make_model(provider, name, api_key=None, price=None):
             return models.AnthropicModel(model=name, **key)
         if provider == "openai":
             return models.OpenAIModel(model=name, **key)
-        return models.OllamaModel(model=name)
+        return models.OllamaModel(model=name, **({"base_url": base_url} if base_url else {}))
     except Exception as error:  # DeepEval raises several types for bad settings
         raise JudgeError(f"cannot set up the {provider} judge: {error}") from error
 
 
 class DeepEvalJudge:
-    def __init__(self, provider, model=None, llm=None, api_key=None, price=None):
+    def __init__(self, provider, model=None, llm=None, api_key=None, price=None, base_url=None):
         if provider not in DEFAULT_MODELS:
             raise JudgeError(f"unknown judge provider {provider!r}")
         self.provider = provider
@@ -43,6 +44,7 @@ class DeepEvalJudge:
         if not self.model:
             raise JudgeError(f"--judge {provider} needs --judge-model, for example llama3.1")
         self._llm, self._metrics, self._api_key, self._price = llm, {}, api_key, price
+        self._base_url = base_url
         self.usage = None   # after each score: cost_usd (None if unpriced) and tokens (PL15)
 
     def _metric(self, steps):
@@ -50,7 +52,7 @@ class DeepEvalJudge:
         key = tuple(steps)
         if key not in self._metrics:
             self._llm = self._llm or make_model(self.provider, self.model, self._api_key,
-                                                self._price)
+                                                self._price, self._base_url)
             from deepeval.metrics import GEval
             from deepeval.test_case import SingleTurnParams as P
             self._metrics[key] = GEval(name=NAME, evaluation_steps=list(steps), model=self._llm,

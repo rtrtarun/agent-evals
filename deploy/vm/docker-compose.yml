@@ -86,6 +86,7 @@ services:
       EVALS_DATABASE_URL: postgresql://evals_service:${EVALS_SERVICE_PASSWORD}@postgres:5432/${POSTGRES_DB:-evals}
       EVALS_SECRET_KEY: ${EVALS_SECRET_KEY}
       EVALS_PRIVATE_SOURCE_HOSTS: ${EVALS_PRIVATE_SOURCE_HOSTS:-}   # SR-7; see vm.env.example
+      EVALS_OLLAMA_HOSTS: ${EVALS_OLLAMA_HOSTS:-}   # B4 SR-7: Ollama servers only; see vm.env.example
       EVALS_SYNTH_MODEL: ${EVALS_SYNTH_MODEL:-claude-sonnet-5-6}     # PL17; see vm.env.example
       EVALS_MODEL_PRICES: ${EVALS_MODEL_PRICES:-}   # M4.5: judge spend and trace costs
       EVALS_PUBLIC_URL: https://${EVALS_DOMAIN:?set EVALS_DOMAIN in vm.env}   # M4.4 alert links

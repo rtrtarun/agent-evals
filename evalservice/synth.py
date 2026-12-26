@@ -250,16 +250,140 @@ class AnthropicModel:
         return data, usage
 
 
-PROVIDERS = {"anthropic": AnthropicModel}
+def _parsed(text):
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError) as error:
+        raise ModelError("the model's answer is not JSON") from error
+    if not isinstance(data, dict):
+        raise ModelError("the model's answer is not a JSON object")
+    return data
 
 
-def build_model(config, default=DEFAULT_MODEL):
-    """The model client for a tenant's "model" integration values. A tenant that names no
-    model gets `default`, the service's EVALS_SYNTH_MODEL."""
-    provider = PROVIDERS.get(config.get("provider"))
-    if provider is None:
-        raise ModelError(f"no provider {config.get('provider')!r}")
-    return provider(config["api_key"], config.get("model") or default)
+class OpenAIModel:
+    """An OpenAI model, through the official SDK (backlog B4, owner approval 2026-12-26;
+    requirements-service.txt pins it). The reply must be JSON that fits SCHEMA."""
+
+    def __init__(self, api_key, model, client=None):
+        self.model, self._client, self._key = model, client, api_key
+
+    def generate(self, system, user, schema):
+        try:
+            import openai
+            errors = (openai.APIStatusError, openai.APIConnectionError)
+        except ImportError as error:
+            if self._client is None:
+                raise ModelError("the openai package is not installed; "
+                                 "pip install -r requirements-service.txt") from error
+            errors = ()
+        client = self._client or openai.OpenAI(api_key=self._key, timeout=600.0)
+        try:
+            response = client.chat.completions.create(
+                model=self.model, max_completion_tokens=MAX_TOKENS,
+                messages=[{"role": "system", "content": system},
+                          {"role": "user", "content": user}],
+                response_format={"type": "json_schema",
+                                 "json_schema": {"name": "drafts", "schema": schema}})
+        except errors as error:
+            status = getattr(error, "status_code", None)
+            raise ModelError(f"the model provider answered {status}" if status else
+                             "the model provider could not be reached") from error
+        choice = response.choices[0]
+        if choice.finish_reason != "stop":
+            raise ModelError({"length": STOPS["max_tokens"],
+                              "content_filter": "the model declined this brief; change the "
+                                                "brief or the attack and queue it again"}.get(
+                choice.finish_reason,
+                f"the model stopped without a usable answer ({choice.finish_reason})"))
+        usage = getattr(response, "usage", None)
+        return _parsed(choice.message.content), {
+            "input_tokens": getattr(usage, "prompt_tokens", None),
+            "output_tokens": getattr(usage, "completion_tokens", None)}
+
+
+def check_ollama(url, allowed=(), resolve=None):
+    """SR-7 for a tenant's Ollama server: https to public addresses, or a host the operator
+    listed in EVALS_OLLAMA_HOSTS (then plain http is allowed too, as a local Ollama has no
+    TLS). That list is Ollama's own, so a tenant cannot reach other private hosts."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or not host:
+        raise ModelError("the Ollama address must be an http or https URL")
+    if host in allowed:
+        return
+    if parts.scheme != "https":
+        raise ModelError("an Ollama address over plain http must be listed by an operator in "
+                         "EVALS_OLLAMA_HOSTS")
+    try:
+        infos = (resolve or socket.getaddrinfo)(host, parts.port or 443, 0, socket.SOCK_STREAM)
+    except OSError as error:
+        raise ModelError("the Ollama host does not resolve") from error
+    for info in infos:
+        address = ipaddress.ip_address(info[4][0].split("%")[0])
+        if address.version == 6 and address.ipv4_mapped:
+            address = address.ipv4_mapped
+        if not address.is_global:
+            raise ModelError("the Ollama host resolves to a private address; an operator can "
+                             "allow it in EVALS_OLLAMA_HOSTS")
+
+
+class OllamaModel:
+    """A model on the tenant's Ollama server, called over its HTTP API with httpx (backlog
+    B4: no Ollama package in the service). `format` holds the reply to SCHEMA."""
+
+    def __init__(self, base_url, model, http=None, allowed=(), resolve=None):
+        self.model, self._url, self._http = model, base_url.rstrip("/"), http
+        self._allowed, self._resolve = allowed, resolve
+
+    def generate(self, system, user, schema):
+        check_ollama(self._url, self._allowed, self._resolve)
+        body = {"model": self.model, "stream": False, "format": schema,
+                "messages": [{"role": "system", "content": system},
+                             {"role": "user", "content": user}],
+                "options": {"num_predict": MAX_TOKENS}}
+        try:
+            if self._http is not None:
+                answer = self._http.post(f"{self._url}/api/chat", json=body)
+            else:
+                import httpx
+                with httpx.Client(timeout=600, follow_redirects=False) as http:
+                    answer = http.post(f"{self._url}/api/chat", json=body)
+        except Exception as error:   # httpx errors; the URL could hold a credential
+            raise ModelError(f"the Ollama server could not be reached "
+                             f"({type(error).__name__})") from error
+        if answer.status_code != 200:
+            raise ModelError(f"the model provider answered {answer.status_code}")
+        try:
+            reply = answer.json()
+        except ValueError as error:
+            raise ModelError("the Ollama server's answer is not JSON") from error
+        if reply.get("done_reason") not in (None, "stop"):
+            raise ModelError(STOPS["max_tokens"] if reply.get("done_reason") == "length" else
+                             f"the model stopped without a usable answer ({reply['done_reason']})")
+        return _parsed((reply.get("message") or {}).get("content")), {
+            "input_tokens": reply.get("prompt_eval_count"),
+            "output_tokens": reply.get("eval_count")}
+
+
+PROVIDERS = ("anthropic", "openai", "ollama")
+
+
+def build_model(config, default=DEFAULT_MODEL, settings=None, http=None):
+    """The model client for a tenant's "model" integration values. An Anthropic tenant that
+    names no model gets `default`, the service's EVALS_SYNTH_MODEL; OpenAI and Ollama
+    tenants must name one (the schema checks it)."""
+    provider = config.get("provider")
+    if provider == "anthropic":
+        return AnthropicModel(config["api_key"], config.get("model") or default)
+    if provider == "openai":
+        return OpenAIModel(config["api_key"], config["model"])
+    if provider == "ollama":
+        return OllamaModel(config["base_url"], config["model"], http,
+                           getattr(settings, "ollama_hosts", ()))
+    raise ModelError(f"no provider {provider!r}")
 
 
 def store(conn, ctx, provider, items, job_id, load_model=ner.load, attack=None):
@@ -322,7 +446,8 @@ def generate(conn, ctx, settings, brief, http, model=None, load_model=ner.load):
     examples = pick_examples(raw, prefer_tag=attack)
     system, user = prompt(brief, examples)
     try:
-        llm = model or build_model(config, getattr(settings, "synth_model", DEFAULT_MODEL))
+        llm = model or build_model(config, getattr(settings, "synth_model", DEFAULT_MODEL),
+                                   settings)
         data, usage = llm.generate(system, user, SCHEMA)
     except ModelError as error:
         raise jobs.JobError(str(error)) from error

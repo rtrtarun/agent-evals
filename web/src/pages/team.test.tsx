@@ -247,6 +247,14 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
     await waitFor(() =>
       expect(sent.model).toEqual({ provider: "anthropic", model: null, api_key: "sk-test-0123456789abcdef" }),
     );
+    await userEvent.selectOptions(within(model).getByLabelText("Provider"), "ollama");
+    expect(within(model).queryByLabelText("API key")).toBeNull();
+    await userEvent.type(within(model).getByRole("textbox", { name: "Model" }), "llama3.1:8b");
+    await userEvent.type(within(model).getByLabelText("Server address"), "https://ollama.example.com");
+    await userEvent.click(within(model).getByRole("button", { name: "Save model" }));
+    await waitFor(() =>
+      expect(sent.model).toEqual({ provider: "ollama", model: "llama3.1:8b", base_url: "https://ollama.example.com" }),
+    );
     const github = screen.getByRole("form", { name: "Set up the GitHub App" });
     const fields: [string, string][] = [["App id", "11"], ["Installation id", "22"], ["Repository (owner/name)", "o/cases"]];
     for (const [name, value] of fields) {
