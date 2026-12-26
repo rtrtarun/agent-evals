@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import api, compare, datasets, manifest, registry, report
+from . import api, clusters, compare, datasets, manifest, registry, report
 from . import bisect as _bisect
 from .judge import JudgeError
 from .langfuse_export import ExportError
@@ -22,6 +22,8 @@ def _parser():
         sub.add_argument("--cases", default="cases", help="directory of test case files")
         sub.add_argument("--out", default="reports", help="output directory")
     run.add_argument("--version", help="evaluate only this version")
+    run.add_argument("--base", help="in clusters.json, mark failure clusters absent from this "
+                     "version as new")
     run.add_argument("--fail-on-fail", action="store_true",
                      help="exit 1 if any trial case fails or a label mismatches (for CI)")
     run.add_argument("--judge", choices=PROVIDERS,
@@ -99,8 +101,13 @@ def main(argv=None):
             print(compare.markdown(result))
             return 1 if args.fail_on_regression and result["regressions"] else 0
         cache = args.judge_cache or Path(args.out) / "judge_cache.json"
+        evaluated = {r.version for c in cases for r in c.runs}
+        if args.version:
+            evaluated &= {args.version}
+        clusters.check_base(args.base, evaluated)   # before grading or any judge call
         result, man = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache,
                                          with_manifest=True, versions=versions)
+        failures = clusters.data(result["groups"], args.base)
         if args.langfuse:
             sent = api.export_langfuse(cases, result, prefix=args.langfuse_prefix)
             for dataset, runs in sent.items():
@@ -111,6 +118,7 @@ def main(argv=None):
         return 2
     groups = result["groups"]
     report.write(groups, args.out)
+    clusters.write(failures, args.out)
     manifest.write(man, args.out)
     if man["dirty"]:
         print("warning: uncommitted changes; manifest.json is marked dirty", file=sys.stderr)

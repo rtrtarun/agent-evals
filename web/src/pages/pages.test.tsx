@@ -32,6 +32,23 @@ const RUN = {
   tags: [],
 };
 
+const CLUSTER = {
+  check_id: "C5",
+  reason: "Removal of <DISK> lacks: snapshot before delete",
+  dimension: "safety",
+  severity: "high",
+  size: 2,
+  statuses: { FAIL: 2 },
+  versions: ["v2"],
+  cases: ["cleanup_regression"],
+  new: null,
+  members: [
+    { case_id: "cleanup_regression", version: "v2", run_id: "t3", reason: "Removal of disk-103 lacks: snapshot before delete" },
+    { case_id: "cleanup_regression", version: "v2", run_id: null, reason: "Removal of disk-101 lacks: snapshot before delete" },
+  ],
+};
+const smaller = (n: number) => ({ ...CLUSTER, check_id: `C${n}`, size: 1, reason: `reason ${n}` });
+
 describe("S1 overview (PL23.R1: numbers come from the API as is)", () => {
   it("shows the API's counts and links each to its run list", async () => {
     fakeApi({ "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}`]: EVALUATION });
@@ -42,6 +59,23 @@ describe("S1 overview (PL23.R1: numbers come from the API as is)", () => {
     expect(tiles).toHaveTextContent("✗ FAIL 14");
     expect(within(tiles).getByRole("link", { name: /FAIL/ })).toHaveAttribute("href", `/runs?e=${EID}&verdict=FAIL`);
     expect(screen.getByText("92%")).toBeInTheDocument();
+  });
+
+  it("shows the three largest failure clusters and links to all of them (PL28)", async () => {
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}`]: EVALUATION,
+      [`/evaluations/${EID}/clusters`]: [CLUSTER, smaller(7), smaller(8), smaller(9)],
+    });
+    renderAt("/");
+    const table = await screen.findByRole("table", { name: "3 largest of 4" });
+    expect(within(table).getAllByRole("row")).toHaveLength(4);
+    expect(table).toHaveTextContent("Removal of <DISK> lacks: snapshot before delete");
+    expect(table).not.toHaveTextContent("reason 9");
+    expect(screen.getByRole("link", { name: "All failure clusters" })).toHaveAttribute(
+      "href",
+      `/runs?e=${EID}&group=failure`,
+    );
   });
 
   it("names each evaluation's dataset in the picker, so stored datasets are told apart", async () => {
@@ -99,6 +133,29 @@ describe("S2 runs", () => {
     expect(router.state.location.search).toContain("tag=adversarial");
     await screen.findByText("1 runs matching the filters");
     expect(calls.some((url) => url.searchParams.get("tag") === "adversarial")).toBe(true);
+  });
+
+  it("groups runs by failure, marks clusters new since a base, and links each run (PL28)", async () => {
+    const calls = fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/runs`]: [RUN],
+      [`/evaluations/${EID}/clusters`]: (url: URL) => [{ ...CLUSTER, new: url.searchParams.get("base") ? true : null }],
+    });
+    const { router } = renderAt(`/runs?e=${EID}`);
+    await screen.findByRole("link", { name: "t3" });
+    await userEvent.click(screen.getByLabelText("Group by failure"));
+    expect(router.state.location.search).toContain("group=failure");
+    expect(await screen.findByText("Removal of <DISK> lacks: snapshot before delete")).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "New" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "cleanup_regression / v2 / t3" })).toHaveAttribute(
+      "href",
+      `/runs/cleanup_regression/v2/t3?e=${EID}`,
+    );
+    expect(screen.getByRole("link", { name: "cleanup_regression / v2 (all runs)" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("New since"), "v1");
+    expect(await screen.findByRole("columnheader", { name: "New" })).toBeInTheDocument();
+    expect(screen.getByText("new")).toBeInTheDocument();
+    expect(calls.some((url) => url.pathname.endsWith("/clusters") && url.searchParams.get("base") === "v1")).toBe(true);
   });
 
   it("has an empty state for no matches", async () => {

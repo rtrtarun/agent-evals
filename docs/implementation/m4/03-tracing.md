@@ -7,7 +7,7 @@
 | Code | [tracing.py](../../../evalservice/tracing.py); the hook in [engine.py](../../../evalsuite/engine.py), [judge/base.py](../../../evalsuite/judge/base.py) and [api.py](../../../evalsuite/api.py); spans in [app.py](../../../evalservice/app.py), [jobs.py](../../../evalservice/jobs.py) and [judging.py](../../../evalservice/judging.py) |
 | Deploy | `OTEL_EXPORTER_OTLP_ENDPOINT` and `OTEL_EXPORTER_OTLP_HEADERS` on `service` and `worker` in [docker-compose.yml](../../../deploy/vm/docker-compose.yml), and in `vm.env.example` |
 | Dependencies | `opentelemetry-sdk==1.46.2` and `opentelemetry-exporter-otlp-proto-http==1.46.2` in `requirements-service.txt` (owner approval, 2026-12-26). The core suite needs neither |
-| Tests | [test_tracing.py](../../../tests/test_tracing.py) (10: 6 run on the standard library, 4 need the SDK and the test database) |
+| Tests | [test_tracing.py](../../../tests/test_tracing.py) (11: 7 run on the standard library, 4 need the SDK and the test database) |
 
 ## Why
 
@@ -76,6 +76,7 @@ The exporter adds `/v1/traces` to the endpoint.
 | PL7.R1: `test_each_check_group_has_a_start_and_an_end_with_its_verdict` | One start and one end per group, in order. Start info is the case id and version; end adds the verdict |
 | PL7.R1: `test_a_judge_call_is_heard_and_a_cache_hit_is_not` | An event per model call, none for a cached score |
 | `test_the_end_of_a_failed_judge_call_is_still_heard` | A failed call still ends its event, so no span stays open |
+| `test_a_check_group_that_raises_still_ends_its_event` | Added in M4.7 after the safety-guard review: a check that raises still ends its group's event, without a verdict |
 | PL7.R4: `test_only_listed_ids_and_plain_values_are_kept` | `clean` drops response text, inventory, nested values and `None` |
 | PL7.R2: `test_tracing_is_off_without_an_endpoint` | No endpoint, or `OTEL_SDK_DISABLED=true`: no tracer, no hook, no traceparent |
 | PL7.T1: `test_an_evaluation_and_its_judging_are_traces_with_a_span_per_judge_call` | An in-memory exporter sees one `evaluation` trace with its `check_group` children. After queueing the judge and running the worker, every `job judge` and `judge` span is in the `judge.queue` trace, with one `judge` span per job |

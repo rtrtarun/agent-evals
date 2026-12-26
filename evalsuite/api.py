@@ -26,6 +26,7 @@ Errors in the input raise evalsuite.models.InputError (a ValueError).
 """
 from . import bisect as _bisect
 from . import compare as _compare
+from . import clusters as _clusters
 from . import datasets, engine, manifest, registry, report
 from . import judge as _judge
 from .checks import all_checks
@@ -206,6 +207,18 @@ def export_langfuse(cases, result, prefix="agent-evals", client=None):
     from . import langfuse_export
     return langfuse_export.export(cases, result["groups"], client or langfuse_export.make_client(),
                                   prefix)
+
+
+def clusters(result, base=None, versions=None):
+    """Failure clusters of a result (PL28): failing and partial checks grouped by check id
+    and normalised reason, largest first. With base, each says whether it is new since that
+    version. versions, if given, keeps only those versions' groups (base is always kept).
+    Raises ValueError if base was not evaluated."""
+    groups = result["groups"]
+    if versions:
+        keep = set(versions) | ({base} if base else set())
+        groups = [g for g in groups if g["version"] in keep]
+    return _clusters.cluster(groups, base)
 
 
 def write_report(result, out_dir):

@@ -194,7 +194,7 @@
       "id": "PL28",
       "name": "Failure clustering",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl28-failure-clustering-f8"
     },
     {

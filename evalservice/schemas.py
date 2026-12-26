@@ -124,6 +124,27 @@ class CheckResult(BaseModel):
     reason: str
 
 
+class ClusterMember(BaseModel):
+    case_id: str
+    version: str
+    run_id: Optional[str] = Field(description="null for a group check (C9)")
+    reason: str = Field(description="the check's reason as stored, before normalising")
+
+
+class Cluster(BaseModel):
+    """PL28: failing and partial results with the same check id and normalised reason."""
+    check_id: str
+    reason: str = Field(description="disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>")
+    dimension: str
+    severity: str
+    size: int
+    statuses: dict[str, int]
+    versions: list[str]
+    cases: list[str]
+    new: Optional[bool] = Field(description="absent from the base version; null without base")
+    members: list[ClusterMember]
+
+
 class RunDetail(BaseModel):
     model_config = ConfigDict(extra="allow")
     case_id: str

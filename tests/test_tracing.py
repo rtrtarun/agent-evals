@@ -89,6 +89,16 @@ class CoreHook(unittest.TestCase):
         self.assertEqual([p for e, p, _ in heard.events if e == "judge"], ["start", "end"])
 
 
+    def test_a_check_group_that_raises_still_ends_its_event(self):
+        from unittest import mock
+        heard = Recorder()
+        with mock.patch("evalsuite.engine._evaluate_group", side_effect=RuntimeError("bug")):
+            with self.assertRaises(RuntimeError):
+                api.evaluate_cases(self.cases, on_event=heard)
+        self.assertEqual([p for _, p, _ in heard.events], ["start", "end"])
+        self.assertNotIn("verdict", heard.events[1][2])
+
+
 class Attributes(unittest.TestCase):
 
     def test_only_listed_ids_and_plain_values_are_kept(self):   # PL7.R4

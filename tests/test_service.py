@@ -275,6 +275,20 @@ class Service(unittest.TestCase):
                           "manifests", "evaluations"):
                 conn.execute(f"DELETE FROM {table} WHERE evaluation_id = %s", (eid,))
 
+    def test_pl28_clusters_of_a_stored_evaluation_match_the_sdk(self):
+        from evalsuite import api
+        found = self.get(f"/evaluations/{self.eid}/clusters", base="v1", version="v2")
+        self.assertEqual(found, json.loads(json.dumps(api.clusters(self.result, "v1", ["v2"]))))
+        self.assertTrue(any(c["new"] for c in found))
+        everything = self.get(f"/evaluations/{self.eid}/clusters")
+        failing = [c for g in self.result["groups"]
+                   for c in [c for r in g["runs"] for c in r["checks"]] + g["group_checks"]
+                   if c["status"] in ("FAIL", "PARTIAL")]
+        self.assertEqual(sum(c["size"] for c in everything), len(failing))
+        self.assertTrue(all(c["new"] is None for c in everything))
+        self.get(f"/evaluations/{self.eid}/clusters", status=400, base="v9")
+        self.get("/evaluations/nope/clusters", status=404)
+
     def test_checks_datasets_and_features(self):
         checks = self.get(f"/evaluations/{self.eid}/checks")
         self.assertEqual([c["check_id"] for c in checks], [f"C{n}" for n in range(1, 13)])

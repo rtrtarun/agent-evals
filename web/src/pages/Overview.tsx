@@ -1,6 +1,7 @@
 import { Link } from "react-router";
-import { useCompare, useEvaluation, type Schemas } from "../api/client";
+import { useClusters, useCompare, useEvaluation, type Schemas } from "../api/client";
 import { Verdict, type VerdictValue } from "../components/Badges";
+import { ClusterTable } from "../components/Clusters";
 import { Empty, ErrorState, Loading, Query } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
 import { percent, short } from "../format";
@@ -119,6 +120,8 @@ function Summary({ e, eid }: { e: Schemas["Evaluation"]; eid: string }) {
         <Regressions key={`${pair.base}-${pair.new}`} eid={eid} base={pair.base} next={pair.new} />
       ))}
 
+      <TopClusters eid={eid} />
+
       <section>
         <h2>Review queue ({queue.length})</h2>
         {queue.length === 0 ? (
@@ -161,6 +164,23 @@ function Summary({ e, eid }: { e: Schemas["Evaluation"]; eid: string }) {
         )}
       </section>
     </>
+  );
+}
+
+function TopClusters({ eid }: { eid: string }) {
+  const clusters = useClusters(eid);
+  return (
+    <section>
+      <h2>Top failure clusters</h2>
+      <Query query={clusters} what="failure clusters" empty="No failing or partial checks.">
+        {(found) => (
+          <>
+            <ClusterTable clusters={found.slice(0, 3)} eid={eid} members={false} caption={`${Math.min(3, found.length)} largest of ${found.length}`} />
+            <Link to={withEvaluation("/runs", eid, { group: "failure" })}>All failure clusters</Link>
+          </>
+        )}
+      </Query>
+    </section>
   );
 }
 

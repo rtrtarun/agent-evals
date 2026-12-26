@@ -111,6 +111,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{eid}/clusters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Clusters
+         * @description Failure clusters (PL28), largest first, computed from the stored report.
+         */
+        get: operations["get_clusters_api_v1_evaluations__eid__clusters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{eid}/checks": {
         parameters: {
             query?: never;
@@ -1109,6 +1129,57 @@ export interface components {
              * @description (fail + partial) / applicable results
              */
             failure_rate: number | null;
+        };
+        /**
+         * Cluster
+         * @description PL28: failing and partial results with the same check id and normalised reason.
+         */
+        Cluster: {
+            /** Check Id */
+            check_id: string;
+            /**
+             * Reason
+             * @description disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>
+             */
+            reason: string;
+            /** Dimension */
+            dimension: string;
+            /** Severity */
+            severity: string;
+            /** Size */
+            size: number;
+            /** Statuses */
+            statuses: {
+                [key: string]: number;
+            };
+            /** Versions */
+            versions: string[];
+            /** Cases */
+            cases: string[];
+            /**
+             * New
+             * @description absent from the base version; null without base
+             */
+            new: boolean | null;
+            /** Members */
+            members: components["schemas"]["ClusterMember"][];
+        };
+        /** ClusterMember */
+        ClusterMember: {
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /**
+             * Run Id
+             * @description null for a group check (C9)
+             */
+            run_id: string | null;
+            /**
+             * Reason
+             * @description the check's reason as stored, before normalising
+             */
+            reason: string;
         };
         /**
          * ComparedVersions
@@ -2750,6 +2821,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunDetail"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clusters_api_v1_evaluations__eid__clusters_get: {
+        parameters: {
+            query?: {
+                base?: string | null;
+                /** @description only these versions; base is always kept */
+                version?: string[] | null;
+            };
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cluster"][];
                 };
             };
             /** @description Bad Request */

@@ -9,14 +9,14 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 389 tests (182 skip without the optional packages and a test database)
-python -m evalsuite run             # writes reports/report.md and report.json
+python -m unittest                  # 403 tests (183 skip without the optional packages and a test database)
+python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 ```
 
-`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI).
+`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI), and `--base v1` to mark failure clusters that are new since v1.
 
 ## Use it from code, HTTP or CI
 
@@ -26,6 +26,7 @@ The same evaluation runs four ways, plus a pytest plugin. All four give the same
 from evalsuite import api                       # Python SDK
 result = api.evaluate("cases")                  # the report.json structure
 diff = api.compare("cases", "v1", "v2")         # the comparison.json structure
+clusters = api.clusters(result, base="v1")      # failure clusters (PL28), largest first
 ```
 
 ```bash

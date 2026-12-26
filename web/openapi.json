@@ -694,6 +694,129 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/evaluations/{eid}/clusters": {
+      "get": {
+        "summary": "Get Clusters",
+        "description": "Failure clusters (PL28), largest first, computed from the stored report.",
+        "operationId": "get_clusters_api_v1_evaluations__eid__clusters_get",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          },
+          {
+            "name": "base",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Base"
+            }
+          },
+          {
+            "name": "version",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "only these versions; base is always kept",
+              "title": "Version"
+            },
+            "description": "only these versions; base is always kept"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Cluster"
+                  },
+                  "title": "Response Get Clusters Api V1 Evaluations  Eid  Clusters Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/evaluations/{eid}/checks": {
       "get": {
         "summary": "Get Checks",
@@ -5334,6 +5457,123 @@
           "failure_rate"
         ],
         "title": "CheckStat"
+      },
+      "Cluster": {
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "title": "Check Id"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>"
+          },
+          "dimension": {
+            "type": "string",
+            "title": "Dimension"
+          },
+          "severity": {
+            "type": "string",
+            "title": "Severity"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "statuses": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Statuses"
+          },
+          "versions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Versions"
+          },
+          "cases": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Cases"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New",
+            "description": "absent from the base version; null without base"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterMember"
+            },
+            "type": "array",
+            "title": "Members"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "reason",
+          "dimension",
+          "severity",
+          "size",
+          "statuses",
+          "versions",
+          "cases",
+          "new",
+          "members"
+        ],
+        "title": "Cluster",
+        "description": "PL28: failing and partial results with the same check id and normalised reason."
+      },
+      "ClusterMember": {
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "null for a group check (C9)"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "the check's reason as stored, before normalising"
+          }
+        },
+        "type": "object",
+        "required": [
+          "case_id",
+          "version",
+          "run_id",
+          "reason"
+        ],
+        "title": "ClusterMember"
       },
       "ComparedVersions": {
         "properties": {

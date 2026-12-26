@@ -91,10 +91,13 @@ def evaluate(cases, version=None, on_event=None):
                 runs = tuple(r for r in case.runs if r.version == name)
                 info = {"case.id": case.case_id, "version": name}
                 emit("check_group", "start", info)
-                group = _evaluate_group(case, name, runs)
-                worst = group["verdict"] or max((r["verdict"] for r in group["runs"]),
-                                                key=RANK.get)
-                emit("check_group", "end", {**info, "verdict": worst})
+                end = info   # a check that raises still ends the event, with no verdict
+                try:
+                    group = _evaluate_group(case, name, runs)
+                    end = {**info, "verdict": group["verdict"] or max(
+                        (r["verdict"] for r in group["runs"]), key=RANK.get)}
+                finally:
+                    emit("check_group", "end", end)
                 groups.append(group)
     return groups
 

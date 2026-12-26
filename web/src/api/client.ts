@@ -130,6 +130,18 @@ export const useChecks = (eid?: string) =>
     queryFn: () => unwrap(client.GET("/api/v1/evaluations/{eid}/checks", { params: { path: { eid: eid! } } })),
   });
 
+export type Cluster = Schemas["Cluster"];
+export type ClusterQuery = NonNullable<paths["/api/v1/evaluations/{eid}/clusters"]["get"]["parameters"]["query"]>;
+
+/** PL28: failure clusters, largest first; base marks those absent from it as new. */
+export const useClusters = (eid: string | undefined, query: ClusterQuery = {}) =>
+  useQuery({
+    queryKey: ["clusters", eid, query],
+    enabled: !!eid,
+    queryFn: () =>
+      unwrap(client.GET("/api/v1/evaluations/{eid}/clusters", { params: { path: { eid: eid! }, query } })),
+  });
+
 export interface CompareQuery {
   base: string;
   new: string;

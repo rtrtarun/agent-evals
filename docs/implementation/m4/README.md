@@ -12,7 +12,7 @@ The goal of M4: slow or networked work is retried, visible when it fails, and me
 | M4.4 Alerts (PL18) | | Not started |
 | M4.5 Cost and latency (PL15) | | Not started |
 | M4.6 Judge calibration and alignment (PL14) | | Not started |
-| M4.7 Failure clustering (PL28) | | Not started |
+| M4.7 Failure clustering (PL28) | [07-clustering.md](07-clustering.md) | Built: `evalsuite/clusters.py`, `reports/clusters.json`, `GET /evaluations/{id}/clusters`, S2 "Group by failure" and the S1 top three |
 | M4.8 Online evaluation (PL22) | | Not started |
 
 ## Owner decisions at the start of M4 (2026-12-26)

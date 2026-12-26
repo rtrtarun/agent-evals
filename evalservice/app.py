@@ -166,6 +166,19 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         found = store.run(c, ctx, eid, case_id, version, run_id)
         return found if found is not None else _missing(f"run {case_id}/{version}/{run_id}")
 
+    @app.get("/api/v1/evaluations/{eid}/clusters", response_model=list[schemas.Cluster],
+             **action("read"))
+    def get_clusters(eid: str, base: Optional[str] = None,
+                     version: Optional[list[str]] = Query(None, description="only these "
+                                                          "versions; base is always kept"),
+                     c=Depends(conn), ctx=Depends(auth.require("read"))):
+        """Failure clusters (PL28), largest first, computed from the stored report."""
+        report = evaluation_or_404(c, ctx, eid)["report"]
+        try:
+            return api.clusters(report, base, version)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
+
     @app.get("/api/v1/evaluations/{eid}/checks", response_model=list[schemas.CheckStat],
              **action("read"))
     def get_checks(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
