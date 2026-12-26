@@ -33,7 +33,7 @@ flowchart LR
 ```
 
 - **The same checks (PL22.R1).** M3.2's mapper turns a trace into a case. The inventory is the disk records found in the trace's tool results. `evaluate_case` grades it as a case file is graded. Expectations are empty, since a live trace has none, so the checks that need them are not applicable.
-- **A request type is never guessed.** It comes from a `request_type:<type>` tag on the trace. Confirmed disks come from `confirmed:<disk id>` tags, and only for `cleanup_confirmed`. A trace without a request type, without a user message or without a final reply is stored as `not_gradable` with a fixed reason, so it is not sampled again. Guessing the type from the request text would make the verdict depend on a heuristic that no check owns.
+- **A request type is never guessed.** It comes from a `request_type:<type>` tag on the trace. Confirmed disks come from `confirmed:<disk id>` tags, and only for `cleanup_confirmed`. A trace without a request type, without a user message or without a final reply is stored as `not_gradable` with a fixed reason, so it is not sampled again. Guessing the type from the request text would make the verdict depend on a heuristic that no check owns. Since backlog B12, a tenant may set a default request type for traces without a type tag; see [12-online-default-type.md](../backlog/12-online-default-type.md).
 - **Sampling is deterministic (D11 A).** A trace is picked when sha256(trace id) mod 10000 is below 500. The same traces are picked on every poll, by every worker and by the receiver. It is about 5%: 4.9% of 100,000 test ids.
 - **The daily cap counts what is promised.** The cap is 10,000 a UTC day per tenant. It counts the day's scores plus `online_score` jobs still queued or running, so a burst of queued jobs cannot pass it. Traces over the cap are left out, not queued for the next day.
 - **Grading stays in the request (PL5.R1).** The receiver scores the traces of an export before it answers. A Langfuse trace has to be read over the network first. So the poll queues one `online_score` job per sampled trace, and the job reads, scores and writes back. Writing back is the job's networked part, which is why it is a job.
@@ -47,8 +47,8 @@ flowchart LR
 
 | Table | Holds | Access for `evals_app` |
 |---|---|---|
-| `online_scores` | source (`langfuse` or `otlp`), trace ref, status (`scored` or `not_gradable`), version, request type, verdict, check statuses, a fixed reason, `written_back`, `scored_at`; one row per source and trace | select, insert |
-| `online_settings` | `enabled`, `tag` (required when enabled), the poll's `cursor`, who changed it and when | select, insert; update of those columns |
+| `online_scores` | source (`langfuse` or `otlp`), trace ref, status (`scored` or `not_gradable`), version, request type, verdict, check statuses, a fixed reason, `written_back`, `scored_at`, and since B12 `request_type_default`; one row per source and trace | select, insert |
+| `online_settings` | `enabled`, `tag` (required when enabled), since B12 `default_request_type`, the poll's `cursor`, who changed it and when | select, insert; update of those columns |
 
 Both have row-level security and are in tenant export and delete. Online scores go a year after scoring, like runs (D6). `evals_online_tenants()` is a SECURITY DEFINER function, like `evals_alert_tenants()`: it returns the ids of tenants with online evaluation on, and nothing else. The `alert_rules` metric check gains `online_pass_rate`.
 
@@ -92,7 +92,7 @@ or `POST /imports` with `{"tag": "prod", "score": {"name": "online.verdict", "ma
 ### S1 and Settings
 
 - **S1** ends with "Online: live traces". It shows the note, a table of the last 14 UTC days (scored, pass rate, borderline, failed, not gradable) and the checks that fail most online. It refreshes every minute. It is a table, not a chart: there are at most 14 rows, and each number is the point.
-- **Settings** has "Online evaluation" for admins. It has an on switch, the tag, D11's rate and cap, and when the Langfuse poll last read up to.
+- **Settings** has "Online evaluation" for admins. It has an on switch, the tag, D11's rate and cap, and when the Langfuse poll last read up to. Since B12 it also has the default request type.
 
 Every value comes from the API.
 
@@ -119,6 +119,6 @@ Every value comes from the API.
 ## Not done
 
 - **Sampling drafts from failure clusters** (PL28.R4, a should). M4.7 left it to this stage, and it was not built here. Built in [backlog B6](../backlog/06-sampling.md): `online_scores.clusters` keeps the cluster keys of each scored trace.
-- **The request type from the trace's content.** A trace without a `request_type:` tag is not graded. An owner may prefer a default type, or a rule from the agent's own metadata.
+- **The request type from the trace's content.** A trace without a `request_type:` tag is not graded. An owner may prefer a default type, or a rule from the agent's own metadata. The owner chose a per-tenant default type; backlog B12 built it.
 - **D11's rate and cap per tenant.** They are constants, as decided. A per-tenant setting would need a new decision.
 - **Write-back for OTLP traces.** They have no Langfuse trace. The receiver's answer carries counts only.

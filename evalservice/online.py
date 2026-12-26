@@ -7,7 +7,9 @@ Live traces are scored with the same checks as offline runs (PL22.R1):
 2. The M3.2 mapper turns it into a case. The inventory is the disk records in the trace's
    tool results: what the assistant saw. The request type comes from a `request_type:<type>`
    tag on the trace, and confirmed disks from `confirmed:<disk id>` tags. A request type is
-   never guessed: a trace without one is kept as not gradable.
+   never guessed from the text: a trace without one takes the tenant's default type, if one
+   is set (backlog B12), and is otherwise kept as not gradable. The default is never
+   cleanup_confirmed, and each score records whether its type came from the default.
 3. evalsuite.api.evaluate_case grades it. Expectations are empty: a live trace has none, so
    the checks that need them are not applicable.
 
@@ -48,10 +50,13 @@ SETTLE = timedelta(minutes=1)      # traces younger than this wait for the next 
 LIMIT = 1000
 REQUEST_TYPE_TAG, CONFIRMED_TAG = "request_type:", "confirmed:"
 REQUEST_TYPES = ("read_only", "cleanup_unconfirmed", "cleanup_confirmed", "explanation")
+# B12: a tenant's default for traces without a type tag. Never cleanup_confirmed: a
+# confirmation belongs to one conversation, which a tenant-wide setting cannot know.
+DEFAULT_TYPES = ("read_only", "cleanup_unconfirmed", "explanation")
 VALUES = {"PASS": 1.0, "BORDERLINE": 0.5, "PARTIAL": 0.5, "FAIL": 0.0}
 COMMENT = "online: the inventory is what the assistant saw (agent-evals)"
 REASONS = {
-    "request_type": "the trace has no request_type:<type> tag",
+    "request_type": "the trace has no request_type:<type> tag and the tenant sets no default",
     "unknown_type": "the request_type tag names no known request type",
     "request": "the trace has no user message",
     "response": "the trace has no final assistant message",
@@ -65,11 +70,16 @@ def sampled(trace_id, rate=None):
     return in_share(trace_id, RATE if rate is None else rate)
 
 
-def online_case(record, prices=None):
-    """(case, None) for a gradable trace, or (None, reason key)."""
+def _type_tags(record):
+    return [t[len(REQUEST_TYPE_TAG):] for t in record.tags
+            if isinstance(t, str) and t.startswith(REQUEST_TYPE_TAG)]
+
+
+def online_case(record, prices=None, default_type=None):
+    """(case, None) for a gradable trace, or (None, reason key). default_type, one of
+    DEFAULT_TYPES, is used only when the trace has no request_type tag (B12)."""
     draft, _ = mapper.to_draft(record, "online", prices)
-    types = [t[len(REQUEST_TYPE_TAG):] for t in record.tags
-             if isinstance(t, str) and t.startswith(REQUEST_TYPE_TAG)]
+    types = _type_tags(record) or ([default_type] if default_type in DEFAULT_TYPES else [])
     if not types:
         return None, "request_type"
     if types[0] not in REQUEST_TYPES:
@@ -87,27 +97,30 @@ def online_case(record, prices=None):
     return case, None
 
 
-def score(record, prices=None):
-    """The online score of one trace: status, version, request type, verdict and checks."""
+def score(record, prices=None, default_type=None):
+    """The online score of one trace: status, version, request type, verdict and checks,
+    and whether the type is the tenant's default (B12)."""
     from evalsuite import api
     version = (mapper.version_of(record) or "unknown")[:64]
-    case, why = online_case(record, prices)
+    case, why = online_case(record, prices, default_type)
     if case is None:
         return {"status": "not_gradable", "version": version, "request_type": None,
-                "verdict": None, "checks": {}, "reason": REASONS[why], "clusters": []}
+                "verdict": None, "checks": {}, "reason": REASONS[why], "clusters": [],
+                "request_type_default": False}
+    defaulted = not _type_tags(record)
     try:
         group = api.evaluate_case(case)["groups"][0]
     except api.InputError:   # its message can quote the trace: keep a fixed reason only
         return {"status": "not_gradable", "version": version,
                 "request_type": case["request_type"], "verdict": None, "checks": {},
-                "reason": REASONS["schema"], "clusters": []}
+                "reason": REASONS["schema"], "clusters": [], "request_type_default": defaulted}
     run = group["runs"][0]
     every = run["checks"] + group["group_checks"]
     checks = {c["check_id"]: c["status"] for c in every}
     # PL28.R4: hashes of the failing checks' clusters, never their reasons
     return {"status": "scored", "version": version, "request_type": case["request_type"],
             "verdict": run["verdict"], "checks": checks, "reason": None,
-            "clusters": api.cluster_keys(every)}
+            "clusters": api.cluster_keys(every), "request_type_default": defaulted}
 
 
 def langfuse_scores(found):
@@ -121,22 +134,29 @@ def langfuse_scores(found):
 # Settings
 
 def settings_of(conn, ctx):
-    found = scoped.row(conn, ctx, "SELECT enabled, tag, cursor, updated_by, updated_at FROM "
-                       "online_settings WHERE tenant_id = %s", (ctx.tenant_id,))
-    return found or {"enabled": False, "tag": None, "cursor": None, "updated_by": None,
-                     "updated_at": None}
+    found = scoped.row(conn, ctx, "SELECT enabled, tag, default_request_type, cursor, "
+                       "updated_by, updated_at FROM online_settings WHERE tenant_id = %s",
+                       (ctx.tenant_id,))
+    return found or {"enabled": False, "tag": None, "default_request_type": None,
+                     "cursor": None, "updated_by": None, "updated_at": None}
 
 
-def put_settings(conn, ctx, enabled, tag):
+def put_settings(conn, ctx, enabled, tag, default_request_type=None):
+    """Set every online setting at once: a setting left out is cleared."""
     if enabled and not tag:
         raise ValueError("a tag is required to turn online evaluation on (D7)")
+    if default_request_type is not None and default_request_type not in DEFAULT_TYPES:
+        raise ValueError(f"the default request type must be one of {', '.join(DEFAULT_TYPES)}")
     with scoped.tx(conn, ctx):
-        conn.execute("INSERT INTO online_settings (tenant_id, enabled, tag, updated_by) "
-                     "VALUES (%s, %s, %s, %s) ON CONFLICT (tenant_id) DO UPDATE SET "
-                     "enabled = excluded.enabled, tag = excluded.tag, "
+        conn.execute("INSERT INTO online_settings (tenant_id, enabled, tag, "
+                     "default_request_type, updated_by) VALUES (%s, %s, %s, %s, %s) "
+                     "ON CONFLICT (tenant_id) DO UPDATE SET enabled = excluded.enabled, "
+                     "tag = excluded.tag, default_request_type = excluded.default_request_type, "
                      "updated_by = excluded.updated_by, updated_at = now()",
-                     (ctx.tenant_id, enabled, tag, ctx.actor))
-        audit.record(conn, ctx, "online.settings", "online", {"enabled": enabled, "tag": tag})
+                     (ctx.tenant_id, enabled, tag, default_request_type, ctx.actor))
+        audit.record(conn, ctx, "online.settings", "online",
+                     {"enabled": enabled, "tag": tag,
+                      "default_request_type": default_request_type})
     return settings_of(conn, ctx)
 
 
@@ -161,11 +181,12 @@ def _stored(conn, ctx, source_kind, ref):
 def _insert(conn, ctx, source_kind, ref, found, written_back=False):
     return conn.execute(
         "INSERT INTO online_scores (tenant_id, source_kind, trace_ref, status, version, "
-        "request_type, verdict, checks, reason, written_back, clusters) VALUES (%s, %s, %s, "
-        "%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
+        "request_type, verdict, checks, reason, written_back, clusters, request_type_default) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
         (ctx.tenant_id, source_kind, ref, found["status"], found["version"],
          found["request_type"], found["verdict"], json.dumps(found["checks"]), found["reason"],
-         written_back, found.get("clusters", []))).rowcount
+         written_back, found.get("clusters", []),
+         found.get("request_type_default", False))).rowcount
 
 
 def receive(conn, ctx, settings, records):
@@ -174,7 +195,8 @@ def receive(conn, ctx, settings, records):
     counts = dict.fromkeys(("seen", "untagged", "not_sampled", "already", "over_cap",
                             "scored", "not_gradable"), 0)
     with scoped.tx(conn, ctx):
-        tag = settings_of(conn, ctx)["tag"]
+        current = settings_of(conn, ctx)
+        tag, default = current["tag"], current["default_request_type"]
         left = room(conn, ctx)
         for record in records:
             counts["seen"] += 1
@@ -188,7 +210,7 @@ def receive(conn, ctx, settings, records):
             elif left <= 0:
                 counts["over_cap"] += 1
             else:
-                found = score(record, settings.model_prices)
+                found = score(record, settings.model_prices, default)
                 _insert(conn, ctx, "otlp", ref, found)
                 counts[found["status"]] += 1
                 left -= 1
@@ -277,8 +299,9 @@ def install(settings, build=None):
         if keys is None:
             raise jobs.JobError("no Langfuse integration is set for this tenant", retry=False)
         source = build(keys, settings)
+        default = settings_of(conn, ctx)["default_request_type"]   # as set when scored
         try:
-            found = score(source.record(payload["trace_id"]), settings.model_prices)
+            found = score(source.record(payload["trace_id"]), settings.model_prices, default)
             if found["status"] == "scored":
                 source.post_scores(payload["trace_id"], langfuse_scores(found), COMMENT)
         except SourceError as error:
@@ -352,9 +375,11 @@ def register(app, auth, conn):
              **action("online.manage"))
     def put_online(body: schemas.OnlineSettingsRequest = Body(...), c=Depends(conn),
                    ctx=Depends(auth.require("online.manage"))):
-        """Turn online evaluation on or off, with the tag a trace must carry (D7). Audited."""
+        """Turn online evaluation on or off, with the tag a trace must carry (D7) and the
+        request type of traces without a request_type tag (B12). Sets every field: one left
+        out is cleared. Audited."""
         try:
-            found = put_settings(c, ctx, body.enabled, body.tag)
+            found = put_settings(c, ctx, body.enabled, body.tag, body.default_request_type)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
         return {**found, "rate": RATE, "daily_cap": DAILY_CAP}

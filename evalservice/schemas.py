@@ -1043,11 +1043,16 @@ class OnlineSettingsRequest(BaseModel):
     tag: Optional[str] = Field(None, min_length=1, max_length=100,
                                description="a trace must carry this tag to be sampled; "
                                            "required when enabled (D7)")
+    default_request_type: Optional[Literal["read_only", "cleanup_unconfirmed", "explanation"]] = \
+        Field(None, description="the request type of a trace without a request_type:<type> "
+                                "tag; none leaves such traces not gradable (backlog B12)")
 
 
 class OnlineSettings(BaseModel):
     enabled: bool
     tag: Optional[str]
+    default_request_type: Optional[str] = Field(
+        description="the request type of a trace without a request_type tag (backlog B12)")
     cursor: Optional[datetime] = Field(description="where the Langfuse poll got to")
     updated_by: Optional[str]
     updated_at: Optional[datetime]

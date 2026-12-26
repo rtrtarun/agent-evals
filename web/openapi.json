@@ -6289,7 +6289,7 @@
       },
       "put": {
         "summary": "Put Online",
-        "description": "Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.",
+        "description": "Turn online evaluation on or off, with the tag a trace must carry (D7) and the\nrequest type of traces without a request_type tag (B12). Sets every field: one left\nout is cleared. Audited.",
         "operationId": "put_online_api_v1_online_settings_put",
         "requestBody": {
           "content": {
@@ -11305,6 +11305,18 @@
             ],
             "title": "Tag"
           },
+          "default_request_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Request Type",
+            "description": "the request type of a trace without a request_type tag (backlog B12)"
+          },
           "cursor": {
             "anyOf": [
               {
@@ -11356,6 +11368,7 @@
         "required": [
           "enabled",
           "tag",
+          "default_request_type",
           "cursor",
           "updated_by",
           "updated_at",
@@ -11383,6 +11396,23 @@
             ],
             "title": "Tag",
             "description": "a trace must carry this tag to be sampled; required when enabled (D7)"
+          },
+          "default_request_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "read_only",
+                  "cleanup_unconfirmed",
+                  "explanation"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Request Type",
+            "description": "the request type of a trace without a request_type:<type> tag; none leaves such traces not gradable (backlog B12)"
           }
         },
         "additionalProperties": false,

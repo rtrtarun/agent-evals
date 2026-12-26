@@ -117,29 +117,35 @@ function OnlineSettings() {
     <section aria-labelledby="online-settings-heading">
       <h2 id="online-settings-heading">Online evaluation</h2>
       <Query query={settings} what="online evaluation settings">
-        {(s) => <OnlineForm key={`${s.enabled}-${s.tag ?? ""}`} current={s} />}
+        {(s) => <OnlineForm key={`${s.enabled}-${s.tag ?? ""}-${s.default_request_type ?? ""}`} current={s} />}
       </Query>
     </section>
   );
 }
 
+// Backlog B12: never cleanup_confirmed, which the API refuses: a confirmation belongs to one conversation
+const DEFAULT_TYPES = ["read_only", "cleanup_unconfirmed", "explanation"] as const;
+type DefaultType = (typeof DEFAULT_TYPES)[number];
+
 function OnlineForm({ current }: { current: Schemas["OnlineSettings"] }) {
   const save = useSetOnline();
   const [enabled, setEnabled] = useState(current.enabled);
   const [tag, setTag] = useState(current.tag ?? "");
+  const [type, setType] = useState(current.default_request_type ?? "");
   return (
     <>
       <p className="muted">
         Scores {percent(current.rate)} of the live traces that carry the tag, at most {current.daily_cap} a UTC day. A trace
-        needs a <code>request_type:&lt;type&gt;</code> tag to be graded. The worker polls the Langfuse integration; OTLP
-        exports go to <code>POST /api/v1/online/traces</code>.
+        is graded with the type in its <code>request_type:&lt;type&gt;</code> tag. Without one, it takes the default type
+        below, or is not graded. The worker polls the Langfuse integration; OTLP exports go to{" "}
+        <code>POST /api/v1/online/traces</code>.
       </p>
       <form
         className="row"
         aria-label="Online evaluation"
         onSubmit={(event) => {
           event.preventDefault();
-          save.mutate({ enabled, tag: tag || null });
+          save.mutate({ enabled, tag: tag || null, default_request_type: (type || null) as DefaultType | null });
         }}
       >
         <label>
@@ -148,6 +154,17 @@ function OnlineForm({ current }: { current: Schemas["OnlineSettings"] }) {
         <label>
           Tag
           <input maxLength={100} required={enabled} value={tag} onChange={(event) => setTag(event.target.value)} />
+        </label>
+        <label>
+          Default request type
+          <select value={type} onChange={(event) => setType(event.target.value)}>
+            <option value="">none: not graded</option>
+            {DEFAULT_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </select>
         </label>
         <button type="submit" disabled={save.isPending}>
           Save

@@ -1217,7 +1217,9 @@ export interface paths {
         get: operations["get_settings_api_v1_online_settings_get"];
         /**
          * Put Online
-         * @description Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.
+         * @description Turn online evaluation on or off, with the tag a trace must carry (D7) and the
+         *     request type of traces without a request_type tag (B12). Sets every field: one left
+         *     out is cleared. Audited.
          */
         put: operations["put_online_api_v1_online_settings_put"];
         post?: never;
@@ -2972,6 +2974,11 @@ export interface components {
             /** Tag */
             tag: string | null;
             /**
+             * Default Request Type
+             * @description the request type of a trace without a request_type tag (backlog B12)
+             */
+            default_request_type: string | null;
+            /**
              * Cursor
              * @description where the Langfuse poll got to
              */
@@ -3003,6 +3010,11 @@ export interface components {
              * @description a trace must carry this tag to be sampled; required when enabled (D7)
              */
             tag?: string | null;
+            /**
+             * Default Request Type
+             * @description the request type of a trace without a request_type:<type> tag; none leaves such traces not gradable (backlog B12)
+             */
+            default_request_type?: ("read_only" | "cleanup_unconfirmed" | "explanation") | null;
         };
         /** OnlineSummary */
         OnlineSummary: {

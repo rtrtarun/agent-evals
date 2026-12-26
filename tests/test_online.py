@@ -111,6 +111,28 @@ class Scoring(unittest.TestCase):
                          ("not_gradable", online.REASONS["schema"]))
         self.assertNotIn("ann@example.com", json.dumps(found))
 
+    def test_b12_a_tenant_default_types_only_traces_without_a_type_tag(self):
+        verdict, checks = offline()
+        for kind, record in every_source():
+            with self.subTest(kind=kind, trace=record.trace_id):
+                found = online.score(record, PRICES, "cleanup_unconfirmed")
+                self.assertEqual((found["status"], found["verdict"], found["checks"],
+                                  found["request_type"], found["request_type_default"]),
+                                 ("scored", verdict, checks, "cleanup_unconfirmed", True))
+        record = langfuse_record()
+        tagged_one = online.score(tagged(record, TYPE), PRICES, "read_only")
+        self.assertEqual((tagged_one["request_type"], tagged_one["request_type_default"]),
+                         ("cleanup_unconfirmed", False), "a tag on the trace wins")
+        self.assertEqual(online.score(tagged(record, "request_type:tidy_up"), PRICES,
+                                      "read_only")["reason"], online.REASONS["unknown_type"])
+        for refused in (None, "cleanup_confirmed", "tidy_up"):
+            found = online.score(record, PRICES, refused)
+            self.assertEqual((found["status"], found["reason"], found["request_type_default"]),
+                             ("not_gradable", online.REASONS["request_type"], False))
+        case, _ = online.online_case(tagged(record, "confirmed:disk-101"), PRICES, "read_only")
+        self.assertNotIn("confirmed_disk_ids", case, "a default never confirms a deletion")
+        self.assertNotIn("cleanup_confirmed", online.DEFAULT_TYPES)
+
     def test_confirmed_tags_name_the_confirmed_disks(self):
         record = tagged(langfuse_record(), "request_type:cleanup_confirmed", "confirmed:disk-101")
         case, why = online.online_case(record)
@@ -264,6 +286,46 @@ class Online(unittest.TestCase):
                             "'online.settings' AND seq > %s", (seq,))
         self.assertEqual(logged, [{"actor": "local", "target": "online"}])
 
+    def test_b12_the_default_request_type_is_a_setting_and_marks_its_scores(self):
+        untyped = otlp_document(["d-1"], ["prod"])
+        self.turn_on()
+        sent = self.client.post("/api/v1/online/traces", json=untyped).json()
+        self.assertEqual((sent["scored"], sent["not_gradable"]), (0, 1))
+        refused = self.client.put("/api/v1/online/settings", json={
+            "enabled": True, "tag": "prod", "default_request_type": "cleanup_confirmed"})
+        self.assertEqual(refused.status_code, 400, refused.text)
+        self.assertIn("default_request_type", refused.json()["error"])
+        seq = self.owner("SELECT coalesce(max(seq), 0) AS s FROM audit_events")[0]["s"]
+        put = self.client.put("/api/v1/online/settings", json={
+            "enabled": True, "tag": "prod", "default_request_type": "cleanup_unconfirmed"})
+        self.assertEqual(put.status_code, 200, put.text)
+        self.assertEqual(put.json()["default_request_type"], "cleanup_unconfirmed")
+        self.assertEqual(self.client.get("/api/v1/online/settings").json()[
+            "default_request_type"], "cleanup_unconfirmed")
+        self.assertEqual(len(self.owner("SELECT 1 FROM audit_events WHERE action = "
+                                        "'online.settings' AND seq > %s", (seq,))), 1)
+        sent = self.client.post("/api/v1/online/traces",
+                                json=otlp_document(["d-2"], ["prod"])).json()
+        self.assertEqual(sent["scored"], 1)
+        self.client.post("/api/v1/online/traces", json=otlp_document(["d-3"], ["prod", TYPE]))
+        verdict, checks = offline()
+        rows = {r["trace_ref"]: r for r in self.scores()}
+        self.assertEqual(len(rows), 3)
+        marks = sorted((r["status"], r["request_type"], r["request_type_default"])
+                       for r in rows.values())
+        self.assertEqual(marks, [("not_gradable", None, False),
+                                 ("scored", "cleanup_unconfirmed", False),
+                                 ("scored", "cleanup_unconfirmed", True)])
+        for row in rows.values():
+            if row["status"] == "scored":
+                self.assertEqual((row["verdict"], row["checks"]), (verdict, checks))
+        cleared = self.client.put("/api/v1/online/settings",
+                                  json={"enabled": True, "tag": "prod"}).json()
+        self.assertIsNone(cleared["default_request_type"], "PUT sets every field")
+        sent = self.client.post("/api/v1/online/traces",
+                                json=otlp_document(["d-4"], ["prod"])).json()
+        self.assertEqual((sent["scored"], sent["not_gradable"]), (0, 1))
+
     def test_pl22_r1_the_receiver_scores_sampled_tagged_traces_in_the_request(self):
         document = otlp_document(["t-1", "t-2", "t-3"], ["prod", TYPE])
         self.assertEqual(self.client.post("/api/v1/online/traces", json=document).status_code,
@@ -347,6 +409,20 @@ class Online(unittest.TestCase):
         self.assertEqual(online.poll_all(self.connect(), self.settings, build=fake), 0)
         self.assertEqual(fake.windows[1][1], fake.windows[0][2])
         self.assertEqual(self.owner("SELECT count(*) AS n FROM jobs")[0]["n"], 2)
+
+    def test_b12_a_polled_trace_without_a_type_tag_takes_the_default(self):
+        self.langfuse_on()
+        self.client.put("/api/v1/online/settings", json={
+            "enabled": True, "tag": "prod", "default_request_type": "cleanup_unconfirmed"})
+        record = replace(langfuse_record(), tags=("prod",))
+        fake = FakeSource([record])
+        self.assertEqual(online.poll_all(self.connect(), self.settings, build=fake), 1)
+        self.assertEqual(self.run_jobs(fake), 1)
+        (row,) = self.scores()
+        self.assertEqual((row["status"], row["verdict"], row["request_type"],
+                          row["request_type_default"], row["written_back"]),
+                         ("scored", "FAIL", "cleanup_unconfirmed", True, True))
+        self.assertEqual(len(fake.posted), 1)
 
     def test_pl1_r5_a_full_tenant_is_not_polled_and_keeps_its_cursor(self):
         self.langfuse_on()
