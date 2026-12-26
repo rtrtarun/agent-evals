@@ -256,6 +256,24 @@ class Jobs(unittest.TestCase):
         self.assertEqual({held["job_id"], other["job_id"]}, {first["job_id"], second["job_id"]})
         self.assertIsNone(none)
 
+    def test_pl5_r7_one_claim_takes_one_job_whatever_the_plan(self):
+        """Regression (0019): the claim's LIMIT 1 ... SKIP LOCKED subquery was scanned again
+        for each row of a nested loop, and each scan skipped the rows already locked, so one
+        claim took several jobs. The worker read one; the rest stayed running until their
+        leases ran out. Seen with 55 judge jobs on a queue whose statistics said empty."""
+        from evalservice import jobs
+        conn = self.connect()
+        self.owner("ANALYZE jobs")   # the statistics of an empty queue
+        for n in range(10):
+            jobs.enqueue(conn, self.acme, "trace_import", {"n": 60 + n})
+        with conn.transaction():
+            for setting in ("enable_hashjoin", "enable_mergejoin", "enable_material"):
+                conn.execute(f"SET LOCAL {setting} = off")   # the plan that scans it again
+            claimed = conn.execute("SELECT * FROM evals_claim_job(%s, '{}')",
+                                   (["trace_import"],)).fetchall()
+        self.assertEqual(len(claimed), 1)
+        self.assertEqual(len(self.owner("SELECT 1 FROM jobs WHERE status = 'running'")), 1)
+
     def test_only_kinds_with_a_handler_are_taken(self):
         from evalservice import jobs
         conn = self.connect()

@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Code | [jobs.py](../../../evalservice/jobs.py) (the queue and the `/jobs` routes), [judging.py](../../../evalservice/judging.py) (the judge job), [ingest.py](../../../evalservice/ingest.py) (judge inputs), [store.py](../../../evalservice/store.py) (`judge_status`), [evalsuite/api.py](../../../evalsuite/api.py) (`judge_items`, `make_judge`, `judge_item`) |
-| Migration | [0016_job_queue.sql](../../../evalservice/migrations/0016_job_queue.sql) |
+| Migration | [0016_job_queue.sql](../../../evalservice/migrations/0016_job_queue.sql); the claim fix in [0019_claim_once.sql](../../../evalservice/migrations/0019_claim_once.sql) |
 | UI | [Jobs.tsx](../../../web/src/pages/Jobs.tsx) (S12), [RunDetail.tsx](../../../web/src/pages/RunDetail.tsx) (judge pending or missing) |
 | Deploy | [deploy/vm/Dockerfile](../../../deploy/vm/Dockerfile) installs `requirements-judge.txt`; `EVALS_JUDGE_MODEL` |
-| Tests | [test_jobs.py](../../../tests/test_jobs.py) (20), [test_judge_job.py](../../../tests/test_judge_job.py) (9), two in [test_judge.py](../../../tests/test_judge.py) and [test_judge_deepeval.py](../../../tests/test_judge_deepeval.py), the PL3.T1 audit test in [test_team.py](../../../tests/test_team.py), 4 web tests |
+| Tests | [test_jobs.py](../../../tests/test_jobs.py) (21), [test_judge_job.py](../../../tests/test_judge_job.py) (9), two in [test_judge.py](../../../tests/test_judge.py) and [test_judge_deepeval.py](../../../tests/test_judge_deepeval.py), the PL3.T1 audit test in [test_team.py](../../../tests/test_team.py), 4 web tests |
 | Plan | [m4-operations.md M4.1](../../milestones/m4-operations.md#m41-job-queue-retry-and-dead-letters-pl5) |
 
 ## Why
@@ -121,6 +121,7 @@ The owner chose to run the CLI's own judge in the worker (2026-12-26): DeepEval 
 | `test_pl5_t2_a_job_that_always_fails_is_dead_after_6_attempts_with_6_errors` | Waits of 4, 8, 16, 32 and 64 s (jitter fixed at 1.0, the clock moved by SQL), then `dead` with 6 errors, listed under `status=dead` |
 | `test_pl5_t3_a_dead_judge_job_shows_missing_and_changes_no_verdict` | `pending`, then `missing` after the judge cannot run. Verdict, checks and the evaluation response are unchanged, and the stored report is byte-identical |
 | `test_pl5_r7_…` (2) | A lease that ran out is a failed attempt: queued again, or dead on the last attempt |
+| `test_pl5_r7_one_claim_takes_one_job_whatever_the_plan` | With an empty queue's statistics and the nested-loop plan forced, one claim of 10 ready jobs takes 1. Before 0019 it took all 10 |
 | `test_pl5_r5_…` (2) | Retry and discard, each audited, the 409 cases, and tenant isolation |
 | `test_pl19_r8_…` (2) | Work done in part keeps its writes and is retried; `failed` after the last attempt; held drafts complete on the retry |
 | `test_pl5_r3_a_judge_job_run_twice_calls_the_judge_once` | Idempotency of the judge job |
@@ -129,6 +130,17 @@ The owner chose to run the CLI's own judge in the worker (2026-12-26): DeepEval 
 | `test_pl3_t1_each_write_route_adds_exactly_one_row` | The three new write routes each add one audit row |
 
 **Not verified here:** a real DeepEval call to Anthropic. The tests use `FakeJudge` and DeepEval's own code with a fake model, as the CLI's judge tests do.
+
+## Fix: one claim takes one job (migration 0019)
+
+Found while running M4.5's tests: `test_judge_job` failed about one run in six. One call to `evals_claim_job` had set two jobs to `running` with the same lease.
+
+- **Cause.** The claim joined a `LIMIT 1 … FOR UPDATE SKIP LOCKED` subquery in `UPDATE … FROM`. When the statistics say the queue is empty, the planner can put that subquery on the inner side of a nested loop and scan it again for each row. Each scan skips the rows already locked and returns the next job, so one claim can take several. With the plan forced, one claim took 10 of 10 ready jobs.
+- **Effect.** The worker reads the first row only. The other jobs stayed `running` until their leases ran out (5 minutes for a judge job), then counted a lost attempt with a `job_errors` row. No work ran twice, because each finish needs its own lease token.
+- **Fix.** `0019_claim_once.sql` replaces the function. The ready job is chosen in a `MATERIALIZED` common table expression, which Postgres evaluates once whatever the plan. Migrations are never edited, so 0010 and 0016 keep the old text.
+- **Regression test.** `test_pl5_r7_one_claim_takes_one_job_whatever_the_plan` analyzes the empty table, queues 10 jobs, turns off hash join, merge join and materialize for the transaction, and claims once.
+
+The same function has been in `main` since M3.0 (0010), so deployed services can show it too.
 
 ## Changes to M3 behaviour
 
