@@ -3545,6 +3545,93 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/review-inbox": {
+      "get": {
+        "summary": "Review Inbox",
+        "description": "Backlog B10: the review items of each dataset's newest evaluation. open: those\nyou have not reviewed that still want a reviewer, or whose reviewers disagree.",
+        "operationId": "review_inbox_api_v1_review_inbox_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "all"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewInbox"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/reviews": {
       "post": {
         "summary": "Record Review",
@@ -10346,6 +10433,93 @@
         "title": "ImportScore",
         "description": "Only traces with this numeric score in range; user feedback is a score too."
       },
+      "InboxItem": {
+        "properties": {
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "ingested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ingested At"
+          },
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "null: the whole trial group"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "BORDERLINE",
+              "FAIL"
+            ],
+            "title": "Verdict"
+          },
+          "review_reason": {
+            "type": "string",
+            "title": "Review Reason"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "borderline",
+              "non_deterministic",
+              "judge_flags"
+            ],
+            "title": "Kind"
+          },
+          "reviewers": {
+            "type": "integer",
+            "title": "Reviewers"
+          },
+          "disagreement": {
+            "type": "boolean",
+            "title": "Disagreement"
+          },
+          "reviewed_by_me": {
+            "type": "boolean",
+            "title": "Reviewed By Me"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation_id",
+          "dataset_id",
+          "ingested_at",
+          "case_id",
+          "version",
+          "run_id",
+          "verdict",
+          "review_reason",
+          "kind",
+          "reviewers",
+          "disagreement",
+          "reviewed_by_me"
+        ],
+        "title": "InboxItem"
+      },
       "Integration": {
         "properties": {
           "name": {
@@ -10839,6 +11013,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At",
+            "description": "the member's last request in this tenant, to the minute; null: not since this was recorded (backlog B10)"
           }
         },
         "type": "object",
@@ -11458,6 +11645,46 @@
           "items"
         ],
         "title": "ReviewGroup"
+      },
+      "ReviewInbox": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "items that match, before the limit"
+          },
+          "evaluations": {
+            "type": "integer",
+            "title": "Evaluations",
+            "description": "evaluations read: the newest of each dataset"
+          },
+          "wanted": {
+            "type": "integer",
+            "title": "Wanted",
+            "description": "reviewers each item should have (PL11.R5)"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "evaluations",
+          "wanted",
+          "truncated",
+          "items"
+        ],
+        "title": "ReviewInbox",
+        "description": "Backlog B10: review items across the tenant's evaluations, newest first."
       },
       "ReviewItem": {
         "properties": {

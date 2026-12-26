@@ -329,6 +329,9 @@ class Member(BaseModel):
     name: str
     role: Role
     created_at: datetime
+    last_seen_at: Optional[datetime] = Field(
+        None, description="the member's last request in this tenant, to the minute; null: "
+                          "not since this was recorded (backlog B10)")
 
 
 class MemberRequest(BaseModel):
@@ -541,6 +544,30 @@ class ReviewQueue(BaseModel):
     total: int
     counts: dict[QueueKind, int]
     groups: list[ReviewGroup]
+
+
+class InboxItem(BaseModel):
+    evaluation_id: str
+    dataset_id: str
+    ingested_at: datetime
+    case_id: str
+    version: str
+    run_id: Optional[str] = Field(description="null: the whole trial group")
+    verdict: Verdict
+    review_reason: str
+    kind: QueueKind
+    reviewers: int
+    disagreement: bool
+    reviewed_by_me: bool
+
+
+class ReviewInbox(BaseModel):
+    """Backlog B10: review items across the tenant's evaluations, newest first."""
+    total: int = Field(description="items that match, before the limit")
+    evaluations: int = Field(description="evaluations read: the newest of each dataset")
+    wanted: int = Field(description="reviewers each item should have (PL11.R5)")
+    truncated: bool
+    items: list[InboxItem]
 
 
 # -- M3.1 redaction settings (PL19) ---------------------------------------------------------

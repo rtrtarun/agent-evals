@@ -660,6 +660,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Inbox
+         * @description Backlog B10: the review items of each dataset's newest evaluation. open: those
+         *     you have not reviewed that still want a reviewer, or whose reviewers disagree.
+         */
+        get: operations["review_inbox_api_v1_review_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews": {
         parameters: {
             query?: never;
@@ -2578,6 +2599,45 @@ export interface components {
             /** Max */
             max?: number | null;
         };
+        /** InboxItem */
+        InboxItem: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /**
+             * Ingested At
+             * Format: date-time
+             */
+            ingested_at: string;
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /**
+             * Run Id
+             * @description null: the whole trial group
+             */
+            run_id: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Review Reason */
+            review_reason: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "borderline" | "non_deterministic" | "judge_flags";
+            /** Reviewers */
+            reviewers: number;
+            /** Disagreement */
+            disagreement: boolean;
+            /** Reviewed By Me */
+            reviewed_by_me: boolean;
+        };
         /** Integration */
         Integration: {
             /**
@@ -2786,6 +2846,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Last Seen At
+             * @description the member's last request in this tenant, to the minute; null: not since this was recorded (backlog B10)
+             */
+            last_seen_at?: string | null;
         };
         /** MemberRequest */
         MemberRequest: {
@@ -3035,6 +3100,31 @@ export interface components {
             title: string;
             /** Items */
             items: components["schemas"]["ReviewItem"][];
+        };
+        /**
+         * ReviewInbox
+         * @description Backlog B10: review items across the tenant's evaluations, newest first.
+         */
+        ReviewInbox: {
+            /**
+             * Total
+             * @description items that match, before the limit
+             */
+            total: number;
+            /**
+             * Evaluations
+             * @description evaluations read: the newest of each dataset
+             */
+            evaluations: number;
+            /**
+             * Wanted
+             * @description reviewers each item should have (PL11.R5)
+             */
+            wanted: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Items */
+            items: components["schemas"]["InboxItem"][];
         };
         /** ReviewItem */
         ReviewItem: {
@@ -6176,6 +6266,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReviewQueue"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_inbox_api_v1_review_inbox_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewInbox"];
                 };
             };
             /** @description Bad Request */

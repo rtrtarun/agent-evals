@@ -51,6 +51,7 @@ Both tables have row-level security, the `platform` policy for tenant export and
 | Route | Least role | Does |
 |---|---|---|
 | `GET /evaluations/{id}/review-queue` | viewer | The report's queue in three groups (`borderline`, `non_deterministic`, `judge_flags`), with counts. Each item carries its reviews (oldest first), the number of reviewers, and `disagreement` |
+| `GET /review-inbox?status=open\|all` | viewer | Added in backlog B10: the queues of each dataset's newest evaluation in one list. Open means not reviewed by you, with fewer than two reviewers or a disagreement ([10-last-seen-inbox.md](../backlog/10-last-seen-inbox.md)) |
 | `POST /reviews` | author | Stores a review and one `review.record` audit row, in one transaction. 201 with the review and its draft change, if any |
 | `GET /reviews/{review_id}` | viewer | One review with its draft change's status |
 

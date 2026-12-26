@@ -20,7 +20,7 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 | B7 Storage limit per tenant (PL1.R5) | [07-storage-limit.md](07-storage-limit.md) | Built: `storage_mb` with the other limits; the worker measures each tenant's rows hourly; new writes get `507 storage_full` at the limit |
 | B8 SIEM stream, annotation-queue mirror, SCIM (PL3.R5, PL11.R6, PL2.R5) | [08-integrations.md](08-integrations.md) | Built: B8.1 SIEM stream built (audit rows as HEC events, at least once, off until `EVALS_SIEM_URL` is set); B8.2 annotation-queue mirror built (a `langfuse_annotation` job adds the review queue's exported traces to a Langfuse queue); B8.3 SCIM built (SCIM 2.0 `Users` with an admin API key; a pushed user waits for their first sign-in) |
 | B9 ClickHouse datasource, spend metric, cost and latency summary (PL6.R4, PL15) | [09-spend-costs-clickhouse.md](09-spend-costs-clickhouse.md) | Built: judge spend, today's spend and the limit in `/metrics`; `GET /evaluations/{id}/costs` and a table on S2; Langfuse's ClickHouse in Grafana through a read-only user, with a score-trend dashboard checked in CI against ClickHouse |
-| B10 Members "last seen" and a review inbox | | Planned |
+| B10 Members "last seen" and a review inbox | [10-last-seen-inbox.md](10-last-seen-inbox.md) | Built: `memberships.last_seen_at` through a narrow definer function, shown on S15; `GET /review-inbox` and an inbox screen over each dataset's newest evaluation |
 | B11 Judge criteria from the CLI, criteria versions in the job, a suggested rubric | | Planned |
 | B12 Default request type for online traces (PL22) | | Planned |
 | B13 Records, runbooks for real-system checks, counts | | Planned |

@@ -168,6 +168,48 @@ describe("S8 review queue (PL11)", () => {
   });
 });
 
+describe("review inbox (PL11, backlog B10)", () => {
+  const inboxItem = (over: Record<string, unknown>) => ({
+    evaluation_id: EID, dataset_id: "examples", ingested_at: "2026-12-26T09:00:00Z", case_id: "savings",
+    version: "examples", run_id: "no-next-step", verdict: "BORDERLINE", review_reason: "C8 Decision support",
+    kind: "borderline", reviewers: 1, disagreement: false, reviewed_by_me: false, ...over,
+  });
+
+  it("lists the API's open items across evaluations and links each to its run and queue", async () => {
+    const asked: string[] = [];
+    fakeApi({
+      "/me": ME,
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/review-inbox": (url: URL) => {
+        asked.push(url.searchParams.get("status") ?? "");
+        const items = [inboxItem({}), inboxItem({ evaluation_id: "other1234567", case_id: "underused_flaky",
+          version: "v1", run_id: null, reviewers: 2, disagreement: true })];
+        return json({ total: 2, evaluations: 2, wanted: 2, truncated: false, items });
+      },
+    });
+    renderAt("/inbox");
+    expect(await screen.findByText(/2 items from 2 evaluations; each wants 2 reviewers/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "savings / no-next-step (examples)" })).toHaveAttribute(
+      "href", `/runs/savings/examples/no-next-step?e=${EID}`);
+    expect(screen.getByRole("link", { name: "underused_flaky (v1), all trials" })).toHaveAttribute(
+      "href", "/runs?e=other1234567&case_id=underused_flaky&version=v1");
+    expect(screen.getAllByRole("link", { name: "Review" })[1]).toHaveAttribute("href", "/review?e=other1234567");
+    expect(screen.getByText("· reviewers disagree", { exact: false, selector: "span" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Show"), "all");
+    await waitFor(() => expect(asked).toEqual(["open", "all"]));
+  });
+
+  it("says when nothing waits", async () => {
+    fakeApi({
+      "/me": ME,
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/review-inbox": { total: 0, evaluations: 1, wanted: 2, truncated: false, items: [] },
+    });
+    renderAt("/inbox");
+    expect(await screen.findByText("Nothing waits for your review.")).toBeInTheDocument();
+  });
+});
+
 describe("S14 audit log (PL3)", () => {
   it("lists rows and verifies the chain", async () => {
     fakeApi({
@@ -216,7 +258,12 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
     fakeApi({
       "/me": ADMIN,
       "/evaluations": [],
-      "GET /members": [{ user_id: "u_ada", email: "ada@example.com", name: "Ada", role: "admin", created_at: "2026-12-25T10:00:00Z" }],
+      "GET /members": [
+        { user_id: "u_ada", email: "ada@example.com", name: "Ada", role: "admin", created_at: "2026-12-25T10:00:00Z",
+          last_seen_at: "2026-12-26T08:30:00Z" },
+        { user_id: "u_cy", email: "cy@example.com", name: "Cy", role: "viewer", created_at: "2026-12-25T10:00:00Z",
+          last_seen_at: null },
+      ],
       "POST /members": async (_url: URL, request: Request) => {
         sent = await request.json();
         return json({ user_id: "u_bo", email: "bo@example.com", name: "Bo", role: "author", created_at: "2026-12-25T10:00:00Z" }, 201);
@@ -224,6 +271,9 @@ describe("S15 members and S16 settings (PL1, PL2)", () => {
     });
     renderAt("/members");
     expect(await screen.findByText("you")).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Last seen" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "ada@example.com" }).closest("tr")).toHaveTextContent("2026-12-26 08:30 UTC");
+    expect(screen.getByRole("cell", { name: "cy@example.com" }).closest("tr")).toHaveTextContent("not recorded");
     const form = screen.getByRole("form", { name: "Add a member" });
     await userEvent.type(within(form).getByRole("textbox", { name: "Email" }), "bo@example.com");
     await userEvent.selectOptions(within(form).getByRole("combobox"), "author");

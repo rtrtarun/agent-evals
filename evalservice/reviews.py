@@ -3,6 +3,7 @@
     GET  /api/v1/evaluations/{id}/review-queue   viewer: the report's queue, grouped, with reviews
     POST /api/v1/reviews                         author: agree, disagree or needs_case_change
     GET  /api/v1/reviews/{review_id}             viewer: one review and its draft pull request
+    GET  /api/v1/review-inbox?status=open        viewer: open items across evaluations (B10)
 
 The queue is the one evalsuite wrote into the report (human_review_queue); the service
 computes no item of its own. A review is stored beside the results and never changes them:
@@ -14,15 +15,23 @@ GitHub App (vault.py), github_app.py opens a draft pull request after the review
 so a slow or failing GitHub never loses a review; the draft's status says what happened.
 Several people may review one item (PL11.R5): the queue shows how many did, and whether
 their latest decisions differ.
+
+The inbox (backlog B10) gathers the queues of each dataset's newest evaluation, so a
+reviewer need not open every evaluation. An item is open for the caller when they have not
+reviewed it, and it has fewer than WANTED reviewers or their latest decisions differ. Older
+evaluations of a dataset are left out: their items come back in the newer one.
 """
 import json
 import secrets
+from typing import Literal
 
 from . import audit, github_app, scoped, vault
 
 KINDS = {"borderline": "Borderline verdicts", "non_deterministic": "Non-deterministic trials",
          "judge_flags": "Judge flags on a pass"}
 DRAFTS = ("disagree", "needs_case_change")
+WANTED = 2   # reviewers per item (PL11.R5)
+INBOX_LIMIT = 500
 
 
 def kind(reason):
@@ -62,6 +71,33 @@ def queue(conn, ctx, eid):
             "counts": {k: len(items) for k, items in groups.items()},
             "groups": [{"kind": k, "title": title, "items": groups[k]}
                        for k, title in KINDS.items()]}
+
+
+def inbox(conn, ctx, open_only=True):
+    """Review items of each dataset's newest evaluation, newest evaluation first, for the
+    caller (ctx.actor). open_only keeps those still waiting for them."""
+    with scoped.tx(conn, ctx):
+        newest = conn.execute(
+            "SELECT DISTINCT ON (dataset_id) evaluation_id, dataset_id, ingested_at "
+            "FROM evaluations WHERE tenant_id = %s "
+            "ORDER BY dataset_id, ingested_at DESC, evaluation_id", (ctx.tenant_id,)).fetchall()
+    newest.sort(key=lambda e: (e["ingested_at"], e["evaluation_id"]), reverse=True)
+    items = []
+    for evaluation in newest:
+        for group in queue(conn, ctx, evaluation["evaluation_id"])["groups"]:
+            for item in group["items"]:
+                mine = any(r["reviewer"] == ctx.actor for r in item["reviews"])
+                waiting = item["reviewers"] < WANTED or item["disagreement"]
+                if open_only and (mine or not waiting):
+                    continue
+                items.append({**{k: evaluation[k] for k in ("evaluation_id", "dataset_id",
+                                                            "ingested_at")},
+                              **{k: item[k] for k in ("case_id", "version", "run_id",
+                                                      "verdict", "review_reason", "kind",
+                                                      "reviewers", "disagreement")},
+                              "reviewed_by_me": mine})
+    return {"total": len(items), "evaluations": len(newest), "wanted": WANTED,
+            "truncated": len(items) > INBOX_LIMIT, "items": items[:INBOX_LIMIT]}
 
 
 def _reviews(conn, tenant, where, params):
@@ -177,6 +213,13 @@ def register(app, auth, conn):
         if found is None:
             raise HTTPException(404, f"no evaluation {eid}")
         return found
+
+    @app.get("/api/v1/review-inbox", response_model=schemas.ReviewInbox, **action("read"))
+    def review_inbox(status: Literal["open", "all"] = "open", c=Depends(conn),
+                     ctx=Depends(auth.require("read"))):
+        """Backlog B10: the review items of each dataset's newest evaluation. open: those
+        you have not reviewed that still want a reviewer, or whose reviewers disagree."""
+        return inbox(c, ctx, open_only=status == "open")
 
     @app.post("/api/v1/reviews", response_model=schemas.Review, status_code=201,
               **action("review.record"))

@@ -276,7 +276,16 @@ export const useReviewQueue = (eid?: string) =>
 export type ReviewRequest = Schemas["ReviewRequest"];
 
 export const useRecordReview = () =>
-  useWrite((body: ReviewRequest) => unwrap(client.POST("/api/v1/reviews", { body })), ["review-queue"]);
+  useWrite((body: ReviewRequest) => unwrap(client.POST("/api/v1/reviews", { body })), ["review-queue", "review-inbox"]);
+
+export type InboxItem = Schemas["InboxItem"];
+
+/** Backlog B10: review items across evaluations; open ones still want you. */
+export const useReviewInbox = (status: "open" | "all") =>
+  useQuery({
+    queryKey: ["review-inbox", status],
+    queryFn: () => unwrap(client.GET("/api/v1/review-inbox", { params: { query: { status } } })),
+  });
 
 // S14 audit log (PL3)
 

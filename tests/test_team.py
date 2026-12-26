@@ -638,6 +638,29 @@ class Accounts(unittest.TestCase):
                      and re.search(r"import .*\bretention\b", p.read_text(encoding="utf-8"))]
         self.assertEqual(importers, ["__main__.py"], "retention is a command, not a route")
 
+    def test_b10_members_show_when_they_were_last_seen(self):
+        seen = self.team.member("seen", "acme", "viewer")
+        def last_seen():
+            return {m["user_id"]: m["last_seen_at"] for m in
+                    self.admin.get("/api/v1/members").json()}[seen.user_id]
+        self.assertIsNotNone(last_seen(), "the tenant switch counts")
+        self.team.owner("UPDATE memberships SET last_seen_at = NULL WHERE user_id = %s",
+                        (seen.user_id,))
+        seen.get("/api/v1/me")
+        self.assertIsNone(last_seen(), "written at most once a minute")
+        self.team.owner("UPDATE sessions SET last_seen = now() - interval '2 minutes' "
+                        "WHERE user_id = %s", (seen.user_id,))
+        seen.get("/api/v1/me")
+        first = last_seen()
+        self.assertIsNotNone(first)
+        self.team.owner("SELECT evals_member_seen(%s, 'acme', now() - interval '1 day')",
+                        (seen.user_id,))
+        self.assertEqual(last_seen(), first, "never moves back")
+        columns = {r["column_name"] for r in self.team.owner(
+            "SELECT column_name FROM information_schema.column_privileges WHERE grantee = "
+            "'evals_app' AND table_name = 'memberships' AND privilege_type = 'UPDATE'")}
+        self.assertEqual(columns, {"role"}, "a person cannot write their own membership")
+
     def test_members_are_added_by_email_and_one_admin_always_stays(self):
         newcomer = self.team.sign_in("ivan", "ivan@example.com")
         self.assertEqual(self.admin.post("/api/v1/members", json={
@@ -1094,7 +1117,7 @@ class Tenants(unittest.TestCase):
                      "/api/v1/members", "/api/v1/audit", "/api/v1/integrations",
                      "/api/v1/alert-rules", "/api/v1/alerts", "/api/v1/alert-mutes",
                      "/api/v1/online/settings", "/api/v1/online/summary",
-                     "/api/v1/scim/v2/Users"):
+                     "/api/v1/scim/v2/Users", "/api/v1/review-inbox?status=all"):
             with self.subTest(list=path):
                 body = ours.get(path)
                 self.assertEqual(body.status_code, 200)
@@ -1486,6 +1509,58 @@ class Reviews(unittest.TestCase):
                 self.assertEqual(self.audit_rows(), before)
         self.assertEqual(self.author.post("/api/v1/reviews", json={**self.item(), **note,
                                                                    "note": ""}).status_code, 400)
+
+    def test_b10_the_inbox_gathers_open_items_of_each_datasets_newest_evaluation(self):
+        self.team.owner("INSERT INTO tenants VALUES ('inbox', 'Inbox')")
+        ann, bo = (self.team.member(f"inbox-{n}", "inbox", "author") for n in ("ann", "bo"))
+        viewer = self.team.member("inbox-viewer", "inbox", "viewer")
+
+        def post(cases, dataset):
+            made = ann.post("/api/v1/evaluations", json={"cases": cases, "dataset_id": dataset})
+            self.assertEqual(made.status_code, 201, made.text)
+            return made.json()["evaluation_id"]
+        older = post(inline_cases(), "set-a")
+        newer_a = post(one_case(), "set-a")
+        newest = post(inline_cases()[1:], "set-b")   # ids hash the cases, not the dataset
+        sizes = {e: ann.get(f"/api/v1/evaluations/{e}/review-queue").json()["total"]
+                 for e in (newer_a, newest)}
+        n = sum(sizes.values())
+        self.assertGreater(sizes[newest], 2)
+
+        def inbox(client, status="open"):
+            found = client.get("/api/v1/review-inbox", params={"status": status})
+            self.assertEqual(found.status_code, 200, found.text)
+            return found.json()
+        first = inbox(ann)
+        self.assertEqual((first["evaluations"], first["wanted"], first["total"]), (2, 2, n))
+        self.assertEqual({i["evaluation_id"] for i in first["items"]}, {newer_a, newest},
+                         "an older evaluation of a dataset is left out")
+        self.assertEqual(first["items"][0]["evaluation_id"], newest, "newest first")
+
+        def review(client, item, decision):
+            keys = ("evaluation_id", "case_id", "version", "run_id")
+            made = client.post("/api/v1/reviews", json={**{k: item[k] for k in keys},
+                                                        "decision": decision, "note": "x"})
+            self.assertEqual(made.status_code, 201, made.text)
+        one, two = first["items"][0], first["items"][1]
+        review(ann, one, "agree")
+        self.assertEqual(inbox(ann)["total"], n - 1, "reviewed by me")
+        self.assertEqual(inbox(bo)["total"], n, "one reviewer of two")
+        review(bo, one, "agree")
+        review(ann, two, "agree")
+        review(bo, two, "disagree")
+        self.assertEqual(inbox(bo)["total"], n - 2)
+        def key(i):
+            return i["evaluation_id"], i["case_id"], i["version"], i["run_id"]
+        open_for_viewer = {key(i): i for i in inbox(viewer)["items"]}
+        self.assertNotIn(key(one), open_for_viewer, "two agree: done")
+        self.assertTrue(open_for_viewer[key(two)]["disagreement"], "two disagree: still open")
+        everything = inbox(ann, "all")
+        self.assertEqual(everything["total"], n)
+        self.assertEqual(sum(i["reviewed_by_me"] for i in everything["items"]), 2)
+        self.assertNotIn(older, {i["evaluation_id"] for i in everything["items"]})
+        self.assertEqual(ann.get("/api/v1/review-inbox", params={"status": "x"}).status_code,
+                         400)
 
     def test_the_service_cannot_change_or_delete_a_review(self):
         grants = {(r["table_name"], r["privilege_type"]) for r in self.team.owner(

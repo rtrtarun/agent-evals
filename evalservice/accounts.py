@@ -166,7 +166,8 @@ def register(app, auth, conn):
         return Response(status_code=204)
 
 
-_MEMBERS = ("SELECT m.user_id, u.email, u.name, m.role, m.created_at FROM memberships m "
+_MEMBERS = ("SELECT m.user_id, u.email, u.name, m.role, m.created_at, m.last_seen_at "
+            "FROM memberships m "
             "JOIN users u USING (user_id) WHERE m.tenant_id = %s ")
 
 
