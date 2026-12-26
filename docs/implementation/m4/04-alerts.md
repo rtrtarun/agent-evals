@@ -8,7 +8,7 @@
 
 | | |
 |---|---|
-| Service | [alerts.py](../../../evalservice/alerts.py) (rules, mutes, the evaluator, sending, routes); the evaluator tick in `jobs.work` and the `alert` job kind in [jobs.py](../../../evalservice/jobs.py); `--alerts-every` on `worker` in [\_\_main\_\_.py](../../../evalservice/__main__.py); SMTP and webhook settings in [config.py](../../../evalservice/config.py); `alerts.manage` in [permissions.py](../../../evalservice/auth/permissions.py) |
+| Service | [alerts.py](../../../evalservice/alerts.py) (rules, mutes, the evaluator, sending, routes); the evaluator tick in `jobs.work` and the `alert` job kind in [jobs.py](../../../evalservice/jobs.py); `--tick-every` on `worker` (named `--alerts-every` until M4.8) in [\_\_main\_\_.py](../../../evalservice/__main__.py); SMTP and webhook settings in [config.py](../../../evalservice/config.py); `alerts.manage` in [permissions.py](../../../evalservice/auth/permissions.py) |
 | Migration | [0021_alerts.sql](../../../evalservice/migrations/0021_alerts.sql) |
 | UI | [Alerts.tsx](../../../web/src/pages/Alerts.tsx) (S13, in the sidebar for every role); the `alert` kind on the Jobs screen |
 | Deploy | The worker gets `EVALS_PUBLIC_URL`, `EVALS_SMTP_*` and `EVALS_PRIVATE_WEBHOOK_HOSTS` in [docker-compose.yml](../../../deploy/vm/docker-compose.yml) and [vm.env.example](../../../deploy/vm/vm.env.example); an "Alerts" paragraph in the [VM README](../../../deploy/vm/README.md) |
@@ -33,7 +33,7 @@ flowchart LR
 
 - **The evaluator reads the store, not Prometheus.** Rules are per tenant, and the store keeps each tenant apart under row-level security. Only `evals_alert_tenants()` crosses tenants. Like the job claim, it is a SECURITY DEFINER function, and it returns tenant ids only. Each tenant is then evaluated in its own scope as the actor `alerts`.
 - **It runs in the worker, not in a new process.** The plan's "scheduler process" would be one more service to deploy and watch. The worker already runs everywhere the service does.
-  - `jobs.work` runs a tick first and then every 60 seconds between jobs (`worker --alerts-every`, 0 turns it off).
+  - `jobs.work` runs a tick first and then every 60 seconds between jobs (`worker --tick-every`, 0 turns it off; M4.8 renamed it from `--alerts-every`, as the tick also polls for online evaluation).
   - With several workers, a transaction-scoped advisory lock lets one evaluate a tenant at a time; the others skip it.
   - A tick that fails is logged by its error type and tried again next minute. Jobs keep running.
 - **An event fires once.** `alert_events` keys each event by rule and an event key (for example `regression:<evaluation>:v1:v2`). An event already there is skipped, so later cycles see nothing new.
@@ -61,8 +61,9 @@ flowchart LR
 | `judge_agreement` | a judged evaluation whose agreement with labels is lower than the previous one of the same provider, model and criteria version by more than the threshold (default 0). An evaluation with judge jobs still queued or running is not compared yet | judge series | S5 `/checks?tab=judge&e=…` |
 | `unknown_tool` | a tool name, in a draft imported from a trace, that the mock environment does not know (the first draft that calls it) | tools | S11 `/drafts/…` |
 | `dead_letter` | a job (not an alert job) that went dead | job kind | S12 `/jobs?status=dead&job=…` |
+| `online_pass_rate` (added in M4.8, [08-online.md](08-online.md)) | a UTC day with at least 20 online scores whose pass rate is below the threshold | online | S1 `/` |
 
-Thresholds are fractions from 0 to 1. A `pass_rate` rule must have one. A `judge_agreement` rule may have one. No other rule takes one.
+Thresholds are fractions from 0 to 1. A `pass_rate` or `online_pass_rate` rule must have one. A `judge_agreement` rule may have one. No other rule takes one.
 
 ### Migration 0021
 

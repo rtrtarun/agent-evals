@@ -3,7 +3,7 @@ sessions (SR-5, migration 0009), jobs finished over a year ago (M3.0, migration 
 draft cases unchanged for 90 days (M3.2, migration 0012). Job errors go with their job, and
 judge inputs with their evaluation (M4.1, migration 0016), and so do judge alignments and
 their results (M4.6, migration 0020). Alerts and their events go a year after their last
-event (M4.4, migration 0021).
+event (M4.4, migration 0021), and online scores a year after scoring (M4.8, migration 0022).
 
     python -m evalservice retention [--dry-run]
 
@@ -12,7 +12,7 @@ policies (migration 0005) match only rows past their limit. So the DELETEs below
 WHERE: Postgres decides which rows are old enough, and refuses any other.
 """
 
-TABLES = ("alert_events", "alerts", "draft_cases", "job_errors", "judge_spend", "jobs",
+TABLES = ("alert_events", "alerts", "online_scores", "draft_cases", "job_errors", "judge_spend", "jobs",
           "draft_changes", "reviews", "comparisons", "alignment_results", "judge_alignments",
           "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
           "evaluations", "audit_events", "sessions", "oidc_logins")

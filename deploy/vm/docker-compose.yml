@@ -73,9 +73,10 @@ services:
       migrate: {condition: service_completed_successfully}
     networks: [db, web, metrics]
 
-  # Queued jobs (M4.1): trace imports, synthetic drafts and the judge, leased and retried with
-  # backoff, as evals_service. It needs the web network for the sources it reads (Langfuse, a
-  # model provider).
+  # Queued jobs (M4.1): trace imports, synthetic drafts, the judge, alerts and online scores,
+  # leased and retried with backoff, as evals_service. Once a minute it also polls Langfuse for
+  # online evaluation (M4.8) and checks alert rules (M4.4). It needs the web network for the
+  # sources it reads (Langfuse, a model provider).
   worker:
     <<: [*service-image, *hardened]
     restart: unless-stopped

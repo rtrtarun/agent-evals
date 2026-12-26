@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: in progress.** M4.1 to M4.7 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: built.** M4.1 to M4.8 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -154,7 +154,7 @@
 
 ### M4.7 Failure clustering (PL28)
 
-**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling is left to M4.8.
+**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling from clusters was left to M4.8 and is not built.
 
 **Build**
 
@@ -174,7 +174,7 @@
 
 ### M4.8 Online evaluation (PL22)
 
-**Covers** PL22.R1–R4, PL22.T1–T2. **Size** 6 days. **Needs** M4.1 and M3.2. Moved here by D14 A.
+**Covers** PL22.R1–R4, PL22.T1–T2. **Size** 6 days. **Needs** M4.1 and M3.2. Moved here by D14 A. **Status: built** ([08-online.md](../implementation/m4/08-online.md)). The poll runs in the worker's tick, as M4.4's evaluator does, not in a scheduler process. The OTLP receiver scores in the request, so only Langfuse traces become `online_score` jobs. A trace needs a `request_type:<type>` tag to be graded.
 
 **Build**
 

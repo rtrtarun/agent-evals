@@ -1,6 +1,6 @@
 """Response models of /api/v1. FastAPI builds the OpenAPI file from them (PL27.R1), and the
 React app generates its TypeScript types from that file (PL27.R4, M1.9)."""
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -855,12 +855,13 @@ class SynthRequest(BaseModel):
 
 
 AlertMetric = Literal["regression", "pass_rate", "label_mismatch", "new_cluster",
-                      "judge_agreement", "unknown_tool", "dead_letter"]
+                      "judge_agreement", "unknown_tool", "dead_letter", "online_pass_rate"]
 
 
 class AlertRuleRequest(BaseModel):
-    """POST /alert-rules (PL18.R1). threshold: for pass_rate, alert below it; for
-    judge_agreement, alert on a drop larger than it (default 0); no other metric takes one."""
+    """POST /alert-rules (PL18.R1). threshold: for pass_rate and online_pass_rate, alert
+    below it; for judge_agreement, alert on a drop larger than it (default 0); no other metric
+    takes one."""
     model_config = ConfigDict(extra="forbid")
     name: str = Field(min_length=1, max_length=80)
     metric: AlertMetric
@@ -919,3 +920,60 @@ class AlertMute(BaseModel):
     reason: str
     created_by: str
     created_at: datetime
+
+
+class OnlineSettingsRequest(BaseModel):
+    """PUT /online/settings (PL22, D7)."""
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool
+    tag: Optional[str] = Field(None, min_length=1, max_length=100,
+                               description="a trace must carry this tag to be sampled; "
+                                           "required when enabled (D7)")
+
+
+class OnlineSettings(BaseModel):
+    enabled: bool
+    tag: Optional[str]
+    cursor: Optional[datetime] = Field(description="where the Langfuse poll got to")
+    updated_by: Optional[str]
+    updated_at: Optional[datetime]
+    rate: float = Field(description="the share of tagged traces scored (D11)")
+    daily_cap: int = Field(description="the most traces scored a UTC day (D11)")
+
+
+class OnlineReceived(BaseModel):
+    """What POST /online/traces did with each trace of the export."""
+    seen: int
+    untagged: int
+    not_sampled: int
+    already: int = Field(description="scored before")
+    over_cap: int = Field(description="left out: the day's cap was reached")
+    scored: int
+    not_gradable: int = Field(description="kept with a fixed reason, such as no "
+                                          "request_type tag")
+
+
+class OnlineDay(BaseModel):
+    day: date = Field(description="a UTC date")
+    scored: int
+    passed: int
+    borderline: int
+    failed: int
+    not_gradable: int
+    pass_rate: Optional[float]
+
+
+class OnlineWorstCheck(BaseModel):
+    check_id: str
+    failed: int
+    partial: int
+    applicable: int
+
+
+class OnlineSummary(BaseModel):
+    kind: Literal["online"]
+    note: str = Field(description="shown with the scores: the inventory is what the "
+                                  "assistant saw")
+    window_days: int
+    days: list[OnlineDay]
+    worst_checks: list[OnlineWorstCheck]

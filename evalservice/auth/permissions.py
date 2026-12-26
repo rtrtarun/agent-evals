@@ -22,6 +22,8 @@ ACTIONS = {
     "judge.start": "maintainer",      # queue the advisory judge for an evaluation (PL5.R6)
     "judge.align": "maintainer",      # judge criteria versions and alignments (PL14.R4)
     "alerts.manage": "maintainer",    # add, delete and mute alert rules (PL18)
+    "online.submit": "author",        # send live traces to be scored online (PL22)
+    "online.manage": "admin",         # turn online evaluation on or off, and its tag (PL22)
     "members.manage": "admin",        # members and roles
     "keys.manage": "admin",           # API keys
     "integrations.manage": "admin",   # Langfuse and GitHub credentials, limits

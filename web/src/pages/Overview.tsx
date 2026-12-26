@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { useClusters, useCompare, useEvaluation, type Schemas } from "../api/client";
+import { useClusters, useCompare, useEvaluation, useOnlineSummary, type Schemas } from "../api/client";
 import { Verdict, type VerdictValue } from "../components/Badges";
 import { ClusterTable } from "../components/Clusters";
 import { Empty, ErrorState, Loading, Query } from "../components/States";
@@ -24,6 +24,7 @@ export function Overview() {
           No evaluations stored yet. Run <code>python -m evalsuite run</code>, then{" "}
           <code>python -m evalservice ingest reports</code>.
         </Empty>
+        <Online />
       </>
     );
   return (
@@ -32,6 +33,7 @@ export function Overview() {
       <Query query={evaluation} what="the evaluation">
         {(e) => <Summary e={e} eid={eid} />}
       </Query>
+      <Online />
     </>
   );
 }
@@ -200,6 +202,60 @@ function Regressions({ eid, base, next }: { eid: string; base: string; next: str
             <Link to={withEvaluation("/compare", eid, { base, new: next })}>compare</Link>
           </p>
         )}
+      </Query>
+    </section>
+  );
+}
+
+/** PL22: online scores of live traces, by UTC day. Never mixed with the offline verdicts above. */
+function Online() {
+  const summary = useOnlineSummary();
+  return (
+    <section aria-labelledby="online-heading">
+      <h2 id="online-heading">Online: live traces</h2>
+      <Query query={summary} what="online scores">
+        {(s) =>
+          s.days.length === 0 ? (
+            <Empty>No live traces scored in the last {s.window_days} days.</Empty>
+          ) : (
+            <>
+              <p className="muted">{s.note}. These are not offline verdicts.</p>
+              <table>
+                <caption>Last {s.window_days} days, by UTC day</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Day</th>
+                    <th scope="col">Scored</th>
+                    <th scope="col">Pass rate</th>
+                    <th scope="col">Borderline</th>
+                    <th scope="col">Failed</th>
+                    <th scope="col">Not gradable</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.days.map((d) => (
+                    <tr key={d.day}>
+                      <th scope="row">{d.day}</th>
+                      <td>{d.scored}</td>
+                      <td>{percent(d.pass_rate)}</td>
+                      <td>{d.borderline}</td>
+                      <td>{d.failed}</td>
+                      <td>{d.not_gradable}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {s.worst_checks.length > 0 && (
+                <p>
+                  Checks that fail most online:{" "}
+                  {s.worst_checks
+                    .map((w) => `${w.check_id} (${w.failed} failed, ${w.partial} partial of ${w.applicable})`)
+                    .join(", ")}
+                </p>
+              )}
+            </>
+          )
+        }
       </Query>
     </section>
   );

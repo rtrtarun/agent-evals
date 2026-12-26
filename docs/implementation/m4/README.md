@@ -9,11 +9,11 @@ The goal of M4: slow or networked work is retried, visible when it fails, and me
 | M4.1 Job queue, retry and dead letters (PL5) | [01-job-queue.md](01-job-queue.md) | Built: leases, backoff, dead letters, retry and discard, S12, and the judge as a job |
 | M4.2 Metrics and Grafana (PL6) | [02-metrics.md](02-metrics.md) | Built: `/metrics` behind a scraper token, Prometheus and Grafana in the VM stack, three dashboards as code. ClickHouse (PL6.R4, a should) not done |
 | M4.3 OpenTelemetry tracing (PL7) | [03-tracing.md](03-tracing.md) | Built: an `on_event` hook in the core, spans for evaluations, check groups, jobs and judge calls, OTLP export off by default |
-| M4.4 Alerts (PL18) | [04-alerts.md](04-alerts.md) | Built: per-tenant rules on seven metrics (with PL28.R4's new cluster), an evaluator in the worker every minute, one alert per subject in a window, audited mutes, email and one webhook as retried jobs, and S13 |
+| M4.4 Alerts (PL18) | [04-alerts.md](04-alerts.md) | Built: per-tenant rules on seven metrics (with PL28.R4's new cluster; M4.8 added the online pass rate), an evaluator in the worker every minute, one alert per subject in a window, audited mutes, email and one webhook as retried jobs, and S13 |
 | M4.5 Cost and latency (PL15) | [05-cost-latency.md](05-cost-latency.md) | Built: verdict-free `cost_usd` and `latency_ms` from traces, shown in S2 and S3; judge spend against a daily limit that defers jobs to the tenant's midnight |
 | M4.6 Judge calibration and alignment (PL14) | [06-calibration.md](06-calibration.md) | Built: criteria versions named by their text, an optional rubric per request type, calibration per model and criteria version, alignments run as judge jobs, and the S5 Judge tab with an agreement chart and the Align view |
 | M4.7 Failure clustering (PL28) | [07-clustering.md](07-clustering.md) | Built: `evalsuite/clusters.py`, `reports/clusters.json`, `GET /evaluations/{id}/clusters`, S2 "Group by failure" and the S1 top three |
-| M4.8 Online evaluation (PL22) | | Not started |
+| M4.8 Online evaluation (PL22) | [08-online.md](08-online.md) | Built: 5% of tagged live traces scored with the same checks (D11 A), from a Langfuse poll in the worker or an OTLP receiver; scores written back to Langfuse, kept apart from offline verdicts, alerted on by day, shown in the S1 online panel |
 
 ## Owner decisions at the start of M4 (2026-12-26)
 

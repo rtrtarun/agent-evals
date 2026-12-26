@@ -12,6 +12,8 @@ A tenant's maintainers set rules. Each rule watches one metric (PL18.R1):
                      know, the first time the rule sees that name                  -> S11
     dead_letter      a job went dead (alert jobs excepted, so a broken channel
                      cannot alert about itself)                                    -> S12
+    online_pass_rate a UTC day's online pass rate, once it has 20 scored traces,
+                     is below the threshold (PL22.R4)                              -> S1
 
 The evaluator runs in the worker every minute (evaluate_all). It reads the store, not
 Prometheus, under each tenant's own scope; evals_alert_tenants() only names the tenants with
@@ -34,11 +36,11 @@ import secrets
 import socket
 from datetime import timedelta
 
-from . import alignment, audit, jobs, scoped, vault
+from . import alignment, audit, jobs, online, scoped, vault
 from .scoped import TenantContext
 
 METRICS = ("regression", "pass_rate", "label_mismatch", "new_cluster", "judge_agreement",
-           "unknown_tool", "dead_letter")
+           "unknown_tool", "dead_letter", "online_pass_rate")
 CHANNELS = ("email", "webhook")
 # The tools the mock environment knows (evalsuite/models.py and environment.py).
 KNOWN_TOOLS = ("list_disks", "get_disk_metrics", "estimate_savings", "create_snapshot",
@@ -60,9 +62,9 @@ def check_rule(metric, threshold, channel, target):
     """Raise ValueError unless the rule makes sense. Returns the threshold to store."""
     if metric not in METRICS:
         raise ValueError(f"unknown metric {metric!r}")
-    if metric == "pass_rate":
+    if metric in ("pass_rate", "online_pass_rate"):
         if threshold is None or not 0 < threshold <= 1:
-            raise ValueError("a pass_rate rule needs a threshold above 0 and at most 1")
+            raise ValueError(f"a {metric} rule needs a threshold above 0 and at most 1")
     elif metric == "judge_agreement":
         threshold = 0.0 if threshold is None else threshold
         if not 0 <= threshold < 1:
@@ -300,10 +302,23 @@ def _dead_letter(conn, ctx, rule):
                f"/jobs?status=dead&job={j['job_id']}", {"job_id": j["job_id"], "kind": j["kind"]})
 
 
+def _online_pass_rate(conn, ctx, rule):
+    for d in online.days(conn, ctx, rule["since"]):
+        if d["scored"] < online.MIN_FOR_ALERT:
+            continue
+        rate = d["passed"] / d["scored"]
+        if rate < rule["threshold"]:
+            yield (f"online_pass_rate:{d['day'].isoformat()}", "online",
+                   f"online pass rate {rate:.0%} on {d['day'].isoformat()} is below "
+                   f"{rule['threshold']:.0%}", "/",
+                   {"day": d["day"].isoformat(), "pass_rate": round(rate, 4),
+                    "scored": d["scored"]})
+
+
 DETECTORS = {"regression": _regression, "pass_rate": _pass_rate,
              "label_mismatch": _label_mismatch, "new_cluster": _new_cluster,
              "judge_agreement": _judge_agreement, "unknown_tool": _unknown_tool,
-             "dead_letter": _dead_letter}
+             "dead_letter": _dead_letter, "online_pass_rate": _online_pass_rate}
 
 
 def _seen(conn, ctx, rule, key):

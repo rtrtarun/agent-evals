@@ -241,21 +241,58 @@ class LangfuseSource:
                         return ids
         return ids
 
+    def _record(self, http, trace_id):
+        observations = list(self._pages(http, "api/public/v2/observations", {
+            "traceId": trace_id, "fields": "core,basic,io,trace_context", "limit": PAGE}))
+        return to_record(trace_id, observations)
+
+    def _session(self, work):
+        check_host(self.host, self.private_hosts, self.resolve)
+        http = self._client()
+        try:
+            return work(http)
+        finally:
+            if self._http is None:
+                http.close()
+
     def fetch(self, tag, since=None, until=None, score=None, limit=100):
         """TraceRecords for the traces with this tag (D7), in memory only."""
         if not isinstance(tag, str) or not tag:
             raise SourceError("a tag is required (D7)")
         limit = max(1, min(int(limit), MAX_LIMIT))
-        check_host(self.host, self.private_hosts, self.resolve)
-        http = self._client()
-        try:
-            records = []
-            for trace_id in self.trace_ids(http, tag, since, until, score, limit):
-                observations = list(self._pages(http, "api/public/v2/observations", {
-                    "traceId": trace_id, "fields": "core,basic,io,trace_context",
-                    "limit": PAGE}))
-                records.append(to_record(trace_id, observations))
-            return records
-        finally:
-            if self._http is None:
-                http.close()
+        return self._session(lambda http: [
+            self._record(http, trace_id)
+            for trace_id in self.trace_ids(http, tag, since, until, score, limit)])
+
+    def ids(self, tag, since=None, until=None, limit=MAX_LIMIT):
+        """The ids of the traces with this tag (D7), without reading them (M4.8)."""
+        if not isinstance(tag, str) or not tag:
+            raise SourceError("a tag is required (D7)")
+        limit = max(1, min(int(limit), MAX_LIMIT))
+        return self._session(lambda http: self.trace_ids(http, tag, since, until, None, limit))
+
+    def record(self, trace_id):
+        """One trace as a TraceRecord, in memory only (M4.8)."""
+        return self._session(lambda http: self._record(http, trace_id))
+
+    def post_scores(self, trace_id, scores, comment):
+        """Write numeric scores on a trace (PL22.R3). Each score's id is a hash of the trace
+        and the score name, so writing again replaces it rather than adding one."""
+        import hashlib
+
+        import httpx
+
+        def post(http):
+            for name, value in scores.items():
+                key = hashlib.sha256(f"{trace_id}:{name}".encode("utf-8")).hexdigest()[:32]
+                try:
+                    answer = http.post(f"{self.host}/api/public/scores", auth=self._auth, json={
+                        "id": key, "traceId": trace_id, "name": name, "value": value,
+                        "dataType": "NUMERIC", "comment": comment})
+                except httpx.HTTPError as error:
+                    raise SourceError(f"could not reach Langfuse ({type(error).__name__})") \
+                        from error
+                if not 200 <= answer.status_code < 300:
+                    raise SourceError(f"Langfuse answered {answer.status_code} on "
+                                      "api/public/scores")
+        return self._session(post)

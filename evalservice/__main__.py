@@ -12,8 +12,8 @@ cannot migrate or leave the service's roles (security review SR-1). worker runs 
 import argparse
 import sys
 
-from . import (alerts, audit, config, db, imports, ingest, jobs, judging, retention, scoped,
-               synth, tenants, vault)
+from . import (alerts, audit, config, db, imports, ingest, jobs, judging, online, retention,
+               scoped, synth, tenants, vault)
 from .auth.guard import LOOPBACK
 
 
@@ -48,8 +48,9 @@ def _parser():
     wrk = commands.add_parser("worker", help="run queued jobs, each once (M3.0)")
     wrk.add_argument("--once", action="store_true", help="run the ready jobs, then stop")
     wrk.add_argument("--poll", type=float, default=5.0, help="seconds between empty polls")
-    wrk.add_argument("--alerts-every", type=float, default=60.0,
-                     help="seconds between alert evaluator cycles (M4.4); 0 turns it off")
+    wrk.add_argument("--tick-every", type=float, default=60.0,
+                     help="seconds between the online poll (M4.8) and alert evaluator (M4.4) "
+                          "cycles; 0 turns both off")
     imp = commands.add_parser("import-traces", help="store traces as redacted drafts (PL21)")
     imp.add_argument("--tenant", default="local", help="tenant to store them in (default local)")
     where = imp.add_mutually_exclusive_group(required=True)
@@ -143,14 +144,20 @@ def main(argv=None):
             synth.install(settings)
             judging.install(settings)
             alerts.install(settings)
+            online.install(settings)
             from . import tracing
             tracing.setup("agent-evals-worker")   # only if an OTLP endpoint is set (PL7)
             if not jobs.HANDLERS:
                 print("worker: no job kinds are handled yet", file=sys.stderr)
+
+            def tick(conn):   # the online poll first, so its alerts see this cycle's scores
+                online.poll_all(conn, settings)
+                alerts.evaluate_all(conn)
+
             with db.connect() as conn:
                 ran = jobs.work(conn, once=args.once, poll=args.poll,
-                                tick=alerts.evaluate_all if args.alerts_every > 0 else None,
-                                every=args.alerts_every)
+                                tick=tick if args.tick_every > 0 else None,
+                                every=args.tick_every)
             print(f"ran {ran} jobs")
             return 0
         if args.command == "import-traces":

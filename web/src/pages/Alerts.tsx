@@ -29,6 +29,11 @@ const METRICS: [Metric, string, string][] = [
   ],
   ["unknown_tool", "Unknown tool in imported traces", "An imported trace calls a tool name not seen before. Links to the draft."],
   ["dead_letter", "Dead letters", "A job went dead. Links to Jobs."],
+  [
+    "online_pass_rate",
+    "Online pass rate below a threshold",
+    "A UTC day's pass rate over live traces, once 20 are scored, is below the threshold. Links to Overview.",
+  ],
 ];
 const NAMES = Object.fromEntries(METRICS.map(([m, name]) => [m, name])) as Record<Metric, string>;
 const MUTES: [number, string][] = [
@@ -42,7 +47,8 @@ const time = (value?: string | null) => (value ? value.replace("T", " ").slice(0
 const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 function condition(rule: AlertRule) {
-  if (rule.metric === "pass_rate" && rule.threshold != null) return `below ${percent(rule.threshold)}`;
+  if ((rule.metric === "pass_rate" || rule.metric === "online_pass_rate") && rule.threshold != null)
+    return `below ${percent(rule.threshold)}`;
   if (rule.metric === "judge_agreement")
     return rule.threshold ? `falls by more than ${percent(rule.threshold)}` : "falls at all";
   return "";
@@ -226,7 +232,8 @@ function NewRule() {
   const [channel, setChannel] = useState<"email" | "webhook">("email");
   const [target, setTarget] = useState("");
   const [minutes, setMinutes] = useState(60);
-  const needs = metric === "pass_rate" || metric === "judge_agreement";
+  const rate = metric === "pass_rate" || metric === "online_pass_rate";
+  const needs = rate || metric === "judge_agreement";
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     add.mutate(
@@ -254,11 +261,11 @@ function NewRule() {
       <p className="muted">{METRICS.find(([m]) => m === metric)?.[2]}</p>
       {needs && (
         <label>
-          {metric === "pass_rate" ? "Alert below (%)" : "Alert on a drop of more than (percentage points)"}
+          {rate ? "Alert below (%)" : "Alert on a drop of more than (percentage points)"}
           <input
             type="number"
-            min={metric === "pass_rate" ? 1 : 0}
-            max={metric === "pass_rate" ? 100 : 99}
+            min={rate ? 1 : 0}
+            max={rate ? 100 : 99}
             value={threshold}
             onChange={(e) => setThreshold(e.target.value)}
             required

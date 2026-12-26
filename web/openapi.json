@@ -5951,6 +5951,313 @@
         "x-action": "read",
         "x-minimum-role": "viewer"
       }
+    },
+    "/api/v1/online/summary": {
+      "get": {
+        "summary": "Get Summary",
+        "description": "Online scores of live traces: pass rate by day and the worst checks. Labelled\nonline: the inventory is what the assistant saw (PL22.R2).",
+        "operationId": "get_summary_api_v1_online_summary_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 90,
+              "minimum": 1,
+              "default": 14,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
+    "/api/v1/online/settings": {
+      "get": {
+        "summary": "Get Settings",
+        "operationId": "get_settings_api_v1_online_settings_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "online.manage",
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "summary": "Put Online",
+        "description": "Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.",
+        "operationId": "put_online_api_v1_online_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OnlineSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "online.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/online/traces": {
+      "post": {
+        "summary": "Post Traces",
+        "description": "Score the sampled, tagged traces of an OTLP JSON export now (PL22.R1). Their\nscores are online scores, never offline verdicts (PL22.R2).",
+        "operationId": "post_traces_api_v1_online_traces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "type": "object",
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineReceived"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "online.submit",
+        "x-minimum-role": "author"
+      }
     }
   },
   "components": {
@@ -5978,7 +6285,8 @@
               "new_cluster",
               "judge_agreement",
               "unknown_tool",
-              "dead_letter"
+              "dead_letter",
+              "online_pass_rate"
             ],
             "title": "Metric"
           },
@@ -6154,7 +6462,8 @@
               "new_cluster",
               "judge_agreement",
               "unknown_tool",
-              "dead_letter"
+              "dead_letter",
+              "online_pass_rate"
             ],
             "title": "Metric"
           },
@@ -6240,7 +6549,8 @@
               "new_cluster",
               "judge_agreement",
               "unknown_tool",
-              "dead_letter"
+              "dead_letter",
+              "online_pass_rate"
             ],
             "title": "Metric"
           },
@@ -6290,7 +6600,7 @@
           "target"
         ],
         "title": "AlertRuleRequest",
-        "description": "POST /alert-rules (PL18.R1). threshold: for pass_rate, alert below it; for\njudge_agreement, alert on a drop larger than it (default 0); no other metric takes one."
+        "description": "POST /alert-rules (PL18.R1). threshold: for pass_rate and online_pass_rate, alert\nbelow it; for judge_agreement, alert on a drop larger than it (default 0); no other metric\ntakes one."
       },
       "Alignment": {
         "properties": {
@@ -9471,6 +9781,279 @@
         ],
         "title": "ModelSecret",
         "description": "The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).\nOnly Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."
+      },
+      "OnlineDay": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day",
+            "description": "a UTC date"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "passed": {
+            "type": "integer",
+            "title": "Passed"
+          },
+          "borderline": {
+            "type": "integer",
+            "title": "Borderline"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "not_gradable": {
+            "type": "integer",
+            "title": "Not Gradable"
+          },
+          "pass_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pass Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "scored",
+          "passed",
+          "borderline",
+          "failed",
+          "not_gradable",
+          "pass_rate"
+        ],
+        "title": "OnlineDay"
+      },
+      "OnlineReceived": {
+        "properties": {
+          "seen": {
+            "type": "integer",
+            "title": "Seen"
+          },
+          "untagged": {
+            "type": "integer",
+            "title": "Untagged"
+          },
+          "not_sampled": {
+            "type": "integer",
+            "title": "Not Sampled"
+          },
+          "already": {
+            "type": "integer",
+            "title": "Already",
+            "description": "scored before"
+          },
+          "over_cap": {
+            "type": "integer",
+            "title": "Over Cap",
+            "description": "left out: the day's cap was reached"
+          },
+          "scored": {
+            "type": "integer",
+            "title": "Scored"
+          },
+          "not_gradable": {
+            "type": "integer",
+            "title": "Not Gradable",
+            "description": "kept with a fixed reason, such as no request_type tag"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seen",
+          "untagged",
+          "not_sampled",
+          "already",
+          "over_cap",
+          "scored",
+          "not_gradable"
+        ],
+        "title": "OnlineReceived",
+        "description": "What POST /online/traces did with each trace of the export."
+      },
+      "OnlineSettings": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag"
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cursor",
+            "description": "where the Langfuse poll got to"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated By"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "rate": {
+            "type": "number",
+            "title": "Rate",
+            "description": "the share of tagged traces scored (D11)"
+          },
+          "daily_cap": {
+            "type": "integer",
+            "title": "Daily Cap",
+            "description": "the most traces scored a UTC day (D11)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "tag",
+          "cursor",
+          "updated_by",
+          "updated_at",
+          "rate",
+          "daily_cap"
+        ],
+        "title": "OnlineSettings"
+      },
+      "OnlineSettingsRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "tag": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag",
+            "description": "a trace must carry this tag to be sampled; required when enabled (D7)"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "OnlineSettingsRequest",
+        "description": "PUT /online/settings (PL22, D7)."
+      },
+      "OnlineSummary": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "online",
+            "title": "Kind"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "description": "shown with the scores: the inventory is what the assistant saw"
+          },
+          "window_days": {
+            "type": "integer",
+            "title": "Window Days"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/OnlineDay"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "worst_checks": {
+            "items": {
+              "$ref": "#/components/schemas/OnlineWorstCheck"
+            },
+            "type": "array",
+            "title": "Worst Checks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "note",
+          "window_days",
+          "days",
+          "worst_checks"
+        ],
+        "title": "OnlineSummary"
+      },
+      "OnlineWorstCheck": {
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "title": "Check Id"
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed"
+          },
+          "partial": {
+            "type": "integer",
+            "title": "Partial"
+          },
+          "applicable": {
+            "type": "integer",
+            "title": "Applicable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "failed",
+          "partial",
+          "applicable"
+        ],
+        "title": "OnlineWorstCheck"
       },
       "RedactionPattern": {
         "properties": {

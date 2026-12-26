@@ -12,6 +12,7 @@ from evalsuite import api
 from evalsuite.models import case_files
 
 from .helpers import ROOT
+from .test_online import otlp_document
 from .test_service import NEEDS_DB, TempDatabase, local_client
 
 try:
@@ -743,6 +744,10 @@ class AuditLog(unittest.TestCase):
                 f"/api/v1/alert-rules/{key['rule']}/mute", json={"minutes": 5})),
             ("DELETE", "/api/v1/alert-rules/{rule_id}", "acme",
              lambda: admin.delete(f"/api/v1/alert-rules/{key['rule']}")),
+            ("PUT", "/api/v1/online/settings", "acme", lambda: admin.put(
+                "/api/v1/online/settings", json={"enabled": True, "tag": "prod"})),
+            ("POST", "/api/v1/online/traces", "acme", lambda: admin.post(
+                "/api/v1/online/traces", json=otlp_document(["audited-1"], ["prod"]))),
             ("POST", "/api/v1/jobs/{job_id}/discard", "acme",
              lambda: admin.post(f"/api/v1/jobs/{key['job']}/discard")),
             ("POST", "/api/v1/jobs/{job_id}/retry", "acme",
@@ -773,12 +778,13 @@ class AuditLog(unittest.TestCase):
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
         actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:20]
-        self.assertEqual(actions, ["job.retry", "job.discard", "alert.rule_delete", "alert.mute",
+        self.assertEqual(actions, ["job.retry", "job.discard", "online.receive",
+                                   "online.settings", "alert.rule_delete", "alert.mute",
                                    "alert.rule_create", "judge.align", "judge.criteria",
                                    "judge.queue", "import.queue", "redaction.set",
                                    "review.record", "integration.remove", "draft.reject",
                                    "draft.merge", "draft.approve", "draft.edit", "synth.queue",
-                                   "integration.set", "integration.set", "integration.set"])
+                                   "integration.set"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
@@ -991,6 +997,8 @@ class Tenants(unittest.TestCase):
             "name": "Theirs", "metric": "regression", "channel": "email",
             "target": "ops@theirs.test"})
         self.assertEqual(rule.status_code, 201, rule.text)
+        self.assertEqual(theirs.put("/api/v1/online/settings", json={
+            "enabled": True, "tag": "theirs-online-tag"}).status_code, 200)
         from .test_trace_import import seed_drafts
         draft = seed_drafts(self.team.database.url, "theirs")[0]["draft_id"]
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
@@ -1020,13 +1028,14 @@ class Tenants(unittest.TestCase):
             "run_id": run["run_id"], "decision": "agree", "note": "probe"}).status_code, 404)
         for path in ("/api/v1/evaluations", "/api/v1/datasets", "/api/v1/api-keys",
                      "/api/v1/members", "/api/v1/audit", "/api/v1/integrations",
-                     "/api/v1/alert-rules", "/api/v1/alerts", "/api/v1/alert-mutes"):
+                     "/api/v1/alert-rules", "/api/v1/alerts", "/api/v1/alert-mutes",
+                     "/api/v1/online/settings", "/api/v1/online/summary"):
             with self.subTest(list=path):
                 body = ours.get(path)
                 self.assertEqual(body.status_code, 200)
                 for theirs_id in (eid, "theirs-set", key["key_id"], member.user_id,
                                   '"tenant_id":"theirs"', "langfuse.theirs.test",
-                                  "ops@theirs.test"):
+                                  "ops@theirs.test", "theirs-online-tag"):
                     self.assertNotIn(theirs_id, body.text)
         self.assertEqual(theirs.get(f"/api/v1/evaluations/{eid}").status_code, 200)
 
@@ -1038,6 +1047,7 @@ class Tenants(unittest.TestCase):
         self.team.key(admin, "viewer", "doomed-key")
         admin.put("/api/v1/integrations/langfuse", json={
             "host": "https://lf.test", "public_key": "pk", "secret_key": "sk"})
+        admin.put("/api/v1/online/settings", json={"enabled": True, "tag": "doomed"})
         self.root.put("/api/v1/tenants/doomed/limits", json={"evaluations_per_hour": 50})
         self.assertEqual(self.root.delete("/api/v1/tenants/doomed").status_code, 400)
         deleted = self.root.delete("/api/v1/tenants/doomed", params={"confirm": "doomed"})

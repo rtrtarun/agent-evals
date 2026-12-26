@@ -152,7 +152,7 @@
       "id": "PL22",
       "name": "Online evaluation",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl22-online-evaluation"
     },
     {

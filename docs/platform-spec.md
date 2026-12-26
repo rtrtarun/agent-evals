@@ -1092,6 +1092,8 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `GET /evaluations/{id}/clusters` | PL28 | M4 | viewer |
 | `GET /metrics` (Prometheus, no `/api/v1`) | PL6 | M4 | scraper token |
 | `GET /online/summary` | PL22 | M4 | viewer |
+| `GET/PUT /online/settings` | PL22, D7 | M4 | admin (`online.manage`) |
+| `POST /online/traces` (OTLP JSON, scored in the request) | PL22.R1 | M4 | author (`online.submit`) |
 | `GET /packs`, `POST /packs/{name}/install`, `POST /packs/{name}/disable` | PL10 | M6 | maintainer |
 | `POST /packs/{name}/approve` | PL10.R6 | M6 | admin (own tenant); owner (listing) |
 

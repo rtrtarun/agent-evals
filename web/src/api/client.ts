@@ -552,6 +552,23 @@ export const useDeleteAlertRule = () =>
     ALERT_QUERIES,
   );
 
+/** PL22: online scores of live traces, kept apart from offline evaluations. */
+export const useOnlineSummary = (days = 14) =>
+  useQuery({
+    queryKey: ["online-summary", days],
+    refetchInterval: 60000,
+    queryFn: () => unwrap(client.GET("/api/v1/online/summary", { params: { query: { days } } })),
+  });
+
+export const useOnlineSettings = () =>
+  useQuery({ queryKey: ["online-settings"], queryFn: () => unwrap(client.GET("/api/v1/online/settings")) });
+
+export const useSetOnline = () =>
+  useWrite(
+    (body: Schemas["OnlineSettingsRequest"]) => unwrap(client.PUT("/api/v1/online/settings", { body })),
+    ["online-settings", "audit"],
+  );
+
 export const useMuteAlertRule = () =>
   useWrite(
     ({ rule_id, ...body }: Schemas["AlertMuteRequest"] & { rule_id: string }) =>

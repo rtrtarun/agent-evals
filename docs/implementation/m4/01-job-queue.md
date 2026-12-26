@@ -150,6 +150,6 @@ The same function has been in `main` since M3.0 (0010), so deployed services can
 
 ## Not done in M4.1
 
-- `langfuse_export` and `online_score` have no handler yet. The export still runs in the CLI (`--langfuse`), and online scoring is M4.8. Their kinds are accepted, and an older worker never takes a kind it cannot run.
+- `langfuse_export` and `online_score` have no handler yet. The export still runs in the CLI (`--langfuse`), and online scoring is M4.8 (since built: [08-online.md](08-online.md)). Their kinds are accepted, and an older worker never takes a kind it cannot run.
 - Judge providers other than Anthropic, like draft generation (owner decision at the M3 close-out).
 - The judge job did not check PL15's daily spend limit. M4.5 added it ([05-cost-latency.md](05-cost-latency.md)).

@@ -347,9 +347,11 @@ Rules for import:
 - Redact keys, tokens, account ids and personal data before anything is written to disk.
 - Sample the traces to import by low user feedback, a failing online score, new tool names, or at random.
 
-### 4.4 Online evaluation (later, design only)
+### 4.4 Online evaluation (built in M4.8)
 
-The same checks could score live traces as they arrive. Each trace's recorded tool results serve as its inventory. A Langfuse worker or a small poller would call `evalsuite.api.evaluate_case` and write the scores back. This is useful for drift alerts, but it is weaker than offline grading. The inventory there is whatever the assistant saw, which may itself be wrong. Online scores should be labelled as such.
+The same checks score live traces as they arrive. Each trace's recorded tool results serve as its inventory. A Langfuse worker or a small poller would call `evalsuite.api.evaluate_case` and write the scores back. This is useful for drift alerts, but it is weaker than offline grading. The inventory there is whatever the assistant saw, which may itself be wrong. Online scores should be labelled as such.
+
+M4.8 built it: the worker polls each tenant's Langfuse project, scores 5% of tagged traces and writes the scores back, and an OTLP receiver scores exported traces. See [implementation/m4/08-online.md](implementation/m4/08-online.md).
 
 ---
 
@@ -462,7 +464,7 @@ M1 Insight, built on 2026-12-25 and waiting for the owner's sign-off. Each stage
 | Service and Postgres (D2, D17) | `evalservice/`, `deploy/local/` | 21 tests against Postgres 17.6 locally and in CI; insert-only role | Load; any exposure beyond localhost |
 | React UI (PL23) | `web/` | 20 unit tests; 16 Playwright tests against the service, including exit criterion 1, hostile markup and axe WCAG 2.2 AA on every screen | Manual screen-reader walk-through; browsers other than Chromium |
 
-Still design only: trace import (4.3), online evaluation (4.4), every enterprise feature (section 5), the other platform features (section 6), packaging and the Marketplace listing.
+Still design only at the end of phase 1: trace import (4.3, since built in M3.2), online evaluation (4.4, since built in M4.8), every enterprise feature (section 5), the other platform features (section 6), packaging and the Marketplace listing.
 
 ---
 

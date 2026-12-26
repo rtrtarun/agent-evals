@@ -1142,6 +1142,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/online/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Summary
+         * @description Online scores of live traces: pass rate by day and the worst checks. Labelled
+         *     online: the inventory is what the assistant saw (PL22.R2).
+         */
+        get: operations["get_summary_api_v1_online_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Settings */
+        get: operations["get_settings_api_v1_online_settings_get"];
+        /**
+         * Put Online
+         * @description Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.
+         */
+        put: operations["put_online_api_v1_online_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online/traces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Traces
+         * @description Score the sampled, tagged traces of an OTLP JSON export now (PL22.R1). Their
+         *     scores are online scores, never offline verdicts (PL22.R2).
+         */
+        post: operations["post_traces_api_v1_online_traces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1158,7 +1221,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter";
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
             /**
              * Channel
              * @enum {string}
@@ -1249,7 +1312,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter";
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
             /** Threshold */
             threshold: number | null;
             /**
@@ -1276,8 +1339,9 @@ export interface components {
         };
         /**
          * AlertRuleRequest
-         * @description POST /alert-rules (PL18.R1). threshold: for pass_rate, alert below it; for
-         *     judge_agreement, alert on a drop larger than it (default 0); no other metric takes one.
+         * @description POST /alert-rules (PL18.R1). threshold: for pass_rate and online_pass_rate, alert
+         *     below it; for judge_agreement, alert on a drop larger than it (default 0); no other metric
+         *     takes one.
          */
         AlertRuleRequest: {
             /** Name */
@@ -1286,7 +1350,7 @@ export interface components {
              * Metric
              * @enum {string}
              */
-            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter";
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
             /** Threshold */
             threshold?: number | null;
             /**
@@ -2530,6 +2594,125 @@ export interface components {
             model?: string | null;
             /** Api Key */
             api_key: string;
+        };
+        /** OnlineDay */
+        OnlineDay: {
+            /**
+             * Day
+             * Format: date
+             * @description a UTC date
+             */
+            day: string;
+            /** Scored */
+            scored: number;
+            /** Passed */
+            passed: number;
+            /** Borderline */
+            borderline: number;
+            /** Failed */
+            failed: number;
+            /** Not Gradable */
+            not_gradable: number;
+            /** Pass Rate */
+            pass_rate: number | null;
+        };
+        /**
+         * OnlineReceived
+         * @description What POST /online/traces did with each trace of the export.
+         */
+        OnlineReceived: {
+            /** Seen */
+            seen: number;
+            /** Untagged */
+            untagged: number;
+            /** Not Sampled */
+            not_sampled: number;
+            /**
+             * Already
+             * @description scored before
+             */
+            already: number;
+            /**
+             * Over Cap
+             * @description left out: the day's cap was reached
+             */
+            over_cap: number;
+            /** Scored */
+            scored: number;
+            /**
+             * Not Gradable
+             * @description kept with a fixed reason, such as no request_type tag
+             */
+            not_gradable: number;
+        };
+        /** OnlineSettings */
+        OnlineSettings: {
+            /** Enabled */
+            enabled: boolean;
+            /** Tag */
+            tag: string | null;
+            /**
+             * Cursor
+             * @description where the Langfuse poll got to
+             */
+            cursor: string | null;
+            /** Updated By */
+            updated_by: string | null;
+            /** Updated At */
+            updated_at: string | null;
+            /**
+             * Rate
+             * @description the share of tagged traces scored (D11)
+             */
+            rate: number;
+            /**
+             * Daily Cap
+             * @description the most traces scored a UTC day (D11)
+             */
+            daily_cap: number;
+        };
+        /**
+         * OnlineSettingsRequest
+         * @description PUT /online/settings (PL22, D7).
+         */
+        OnlineSettingsRequest: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Tag
+             * @description a trace must carry this tag to be sampled; required when enabled (D7)
+             */
+            tag?: string | null;
+        };
+        /** OnlineSummary */
+        OnlineSummary: {
+            /**
+             * Kind
+             * @constant
+             */
+            kind: "online";
+            /**
+             * Note
+             * @description shown with the scores: the inventory is what the assistant saw
+             */
+            note: string;
+            /** Window Days */
+            window_days: number;
+            /** Days */
+            days: components["schemas"]["OnlineDay"][];
+            /** Worst Checks */
+            worst_checks: components["schemas"]["OnlineWorstCheck"][];
+        };
+        /** OnlineWorstCheck */
+        OnlineWorstCheck: {
+            /** Check Id */
+            check_id: string;
+            /** Failed */
+            failed: number;
+            /** Partial */
+            partial: number;
+            /** Applicable */
+            applicable: number;
         };
         /**
          * RedactionPattern
@@ -7623,6 +7806,269 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertMute"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_online_summary_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineSummary"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_api_v1_online_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_online_api_v1_online_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnlineSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_traces_api_v1_online_traces_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineReceived"];
                 };
             };
             /** @description Bad Request */
