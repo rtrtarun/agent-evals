@@ -15,6 +15,11 @@ The goal of M4: slow or networked work is retried, visible when it fails, and me
 | M4.7 Failure clustering (PL28) | [07-clustering.md](07-clustering.md) | Built: `evalsuite/clusters.py`, `reports/clusters.json`, `GET /evaluations/{id}/clusters`, S2 "Group by failure" and the S1 top three |
 | M4.8 Online evaluation (PL22) | [08-online.md](08-online.md) | Built: 5% of tagged live traces scored with the same checks (D11 A), from a Langfuse poll in the worker or an OTLP receiver; scores written back to Langfuse, kept apart from offline verdicts, alerted on by day, shown in the S1 online panel |
 
+**M4 close-out (2026-12-26).** All eight stages are built, on pull request #9. Still open:
+- `langfuse_export` has no job handler, so PL5 stays "in progress". The export runs from the CLI. A handler would need the Langfuse SDK in the service image, which is an owner decision.
+- Draft sampling from failure clusters (PL28.R4, a should) is not built.
+- Not verified on real systems: Langfuse and OTLP sources, the VM's Prometheus scrape, DeepEval calls to a provider, a mail server or chat webhook, and PL18.T1's five minutes on the VM. Each stage note lists what it did not verify.
+
 ## Owner decisions at the start of M4 (2026-12-26)
 
 - M3 is merged (pull request #8), which meets the entry gate's sign-off.

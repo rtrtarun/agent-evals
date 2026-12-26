@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: built.** M4.1 to M4.8 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: built, but for one job kind.** M4.1 to M4.8 are built. PL5 stays "in progress": `langfuse_export` still has no job handler, and the export runs from the CLI (`--langfuse`). Giving it one would put the Langfuse SDK in the service image, which is an owner decision. See [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
