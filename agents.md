@@ -48,7 +48,7 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 535 tests (246 skip without the optional packages and a test database)
+python -m unittest                  # 538 tests (249 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail   # PL29 attack templates

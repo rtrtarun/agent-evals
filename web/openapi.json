@@ -8873,7 +8873,8 @@
               "conflict",
               "too_large",
               "rate_limited",
-              "unavailable"
+              "unavailable",
+              "storage_full"
             ],
             "title": "Code"
           }
@@ -11262,6 +11263,17 @@
             "type": "string",
             "title": "Time Zone",
             "default": "UTC"
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb"
           }
         },
         "type": "object",
@@ -11308,6 +11320,20 @@
             "title": "Time Zone",
             "description": "IANA name; the judge limit's day starts at its midnight",
             "default": "UTC"
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb",
+            "description": "MiB the tenant may keep; writes stop with 507 at it; null: none"
           }
         },
         "additionalProperties": false,
@@ -11401,6 +11427,42 @@
             "title": "Judge Spent Today Usd",
             "description": "since the tenant's local midnight",
             "default": 0.0
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb",
+            "description": "the storage limit in MiB; null: none"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Bytes",
+            "description": "the last hourly measurement of the tenant's rows; null before the first"
+          },
+          "storage_measured_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Measured At"
           }
         },
         "type": "object",

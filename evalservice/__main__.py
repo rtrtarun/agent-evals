@@ -158,6 +158,7 @@ def main(argv=None):
                 print("worker: no job kinds are handled yet", file=sys.stderr)
 
             def tick(conn):   # the online poll first, so its alerts see this cycle's scores
+                tenants.measure_storage(conn)   # PL1.R5: once an hour
                 online.poll_all(conn, settings)
                 alerts.evaluate_all(conn)
 

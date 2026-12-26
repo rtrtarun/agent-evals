@@ -13,7 +13,7 @@ Label = Optional[Literal["good", "borderline", "bad"]]
 class Error(BaseModel):
     error: str
     code: Literal["not_found", "invalid", "unauthorized", "forbidden", "conflict",
-                  "too_large", "rate_limited", "unavailable"]
+                  "too_large", "rate_limited", "unavailable", "storage_full"]
 
 
 class Health(BaseModel):
@@ -384,6 +384,10 @@ class TenantRow(BaseModel):
     judge_usd_per_day: Optional[float] = None
     time_zone: str = "UTC"
     judge_spent_today_usd: float = Field(0.0, description="since the tenant's local midnight")
+    storage_mb: Optional[int] = Field(None, description="the storage limit in MiB; null: none")
+    storage_bytes: Optional[int] = Field(None, description="the last hourly measurement of "
+                                         "the tenant's rows; null before the first")
+    storage_measured_at: Optional[datetime] = None
 
 
 class TenantRequest(BaseModel):
@@ -408,6 +412,8 @@ class TenantLimitsRequest(BaseModel):
         None, ge=0.01, le=100_000, description="judge spend a day in USD (PL15.R3); null: none")
     time_zone: str = Field("UTC", min_length=1, max_length=64,
                            description="IANA name; the judge limit's day starts at its midnight")
+    storage_mb: Optional[int] = Field(None, ge=1, le=10_000_000, description="MiB the tenant "
+                                      "may keep; writes stop with 507 at it; null: none")
 
 
 class TenantLimits(BaseModel):
@@ -415,6 +421,7 @@ class TenantLimits(BaseModel):
     evaluations_per_hour: Optional[int]
     judge_usd_per_day: Optional[float] = None
     time_zone: str = "UTC"
+    storage_mb: Optional[int] = None
 
 
 IntegrationName = Literal["langfuse", "github", "model"]

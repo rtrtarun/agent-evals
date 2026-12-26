@@ -17,7 +17,7 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 | B4 OpenAI and Ollama providers | [04-model-providers.md](04-model-providers.md) | Built: the model integration takes anthropic, openai or ollama; synthetic drafts and the judge job use it; Ollama over httpx, behind the operator's `EVALS_OLLAMA_HOSTS` |
 | B5 Version map from Langfuse prompts (PL16) | [05-langfuse-prompts.md](05-langfuse-prompts.md) | Built: `python -m evalsuite versions --from-langfuse PROMPT` writes `versions.json` from prompt labels; runs still read only the file |
 | B6 Draft sampling (PL21.R7, PL28.R4) | [06-sampling.md](06-sampling.md) | Built: a random share and new tool names on any import; cluster keys stored with online scores, so an import can read the live traces of a failure cluster; an import form on S12 |
-| B7 Storage limit per tenant (PL1.R5) | | Planned |
+| B7 Storage limit per tenant (PL1.R5) | [07-storage-limit.md](07-storage-limit.md) | Built: `storage_mb` with the other limits; the worker measures each tenant's rows hourly; new writes get `507 storage_full` at the limit |
 | B8 SIEM stream, annotation-queue mirror, SCIM (PL3.R5, PL11.R6, PL2.R5) | | Planned |
 | B9 ClickHouse datasource, spend metric, cost and latency summary (PL6.R4, PL15) | | Planned |
 | B10 Members "last seen" and a review inbox | | Planned |

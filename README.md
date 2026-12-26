@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 535 tests (246 skip without the optional packages and a test database)
+python -m unittest                  # 538 tests (249 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse

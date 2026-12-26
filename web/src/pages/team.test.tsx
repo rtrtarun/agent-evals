@@ -290,7 +290,34 @@ describe("PL15.R3 judge spend limits", () => {
     await userEvent.type(within(form).getByLabelText("Time zone"), "Europe/Berlin");
     await userEvent.click(within(form).getByRole("button", { name: "Set" }));
     await waitFor(() =>
-      expect(sent).toEqual({ evaluations_per_hour: 5, judge_usd_per_day: 2.5, time_zone: "Europe/Berlin" }),
+      expect(sent).toEqual({ evaluations_per_hour: 5, judge_usd_per_day: 2.5, time_zone: "Europe/Berlin", storage_mb: null }),
+    );
+    expect(screen.getByText("Storage: not measured yet (the worker measures every hour).")).toBeInTheDocument();
+  });
+
+  it("sets a storage limit and shows the last measurement (PL1.R5, backlog B7)", async () => {
+    let sent: unknown;
+    const row = {
+      tenant_id: "acme", name: "Acme", created_at: "2026-12-25T10:00:00Z", members: 1, evaluations: 2,
+      evaluations_per_hour: null, judge_usd_per_day: null, time_zone: "UTC", judge_spent_today_usd: 0,
+      storage_mb: null, storage_bytes: 3 * 1024 * 1024 + 104858, storage_measured_at: "2026-12-26T09:00:12Z",
+    };
+    fakeApi({
+      "/me": { ...ADMIN, service_admin: true, actions: [...ADMIN.actions, "tenants.manage"] },
+      "/evaluations": [], "GET /api-keys": [], "/integrations": [],
+      "GET /tenants": [row],
+      "PUT /tenants/acme/limits": async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return { tenant_id: "acme", evaluations_per_hour: null, judge_usd_per_day: null, time_zone: "UTC", storage_mb: 500 };
+      },
+    });
+    renderAt("/settings");
+    const form = await screen.findByRole("form", { name: "Limit of acme" });
+    expect(screen.getByText("Storage: 3.1 MiB, measured 2026-12-26 09:00 UTC.")).toBeInTheDocument();
+    await userEvent.type(within(form).getByLabelText("Storage MiB"), "500");
+    await userEvent.click(within(form).getByRole("button", { name: "Set" }));
+    await waitFor(() =>
+      expect(sent).toEqual({ evaluations_per_hour: null, judge_usd_per_day: null, time_zone: "UTC", storage_mb: 500 }),
     );
   });
 });

@@ -35,7 +35,7 @@ import logging
 import re
 import secrets
 
-from . import audit, jobs, redaction, scoped, vault
+from . import audit, jobs, redaction, scoped, tenants, vault
 from .traces import model as ner
 from .traces.mapper import to_draft
 from .traces.record import SourceError
@@ -208,6 +208,7 @@ def register(app, auth, conn):
     def start_import(body: schemas.ImportRequest, response: Response, c=Depends(conn),
                      ctx=Depends(auth.require("imports.create"))):
         """Queue a trace_import job; a worker reads Langfuse and stores redacted drafts."""
+        tenants.check_storage(c, ctx)   # PL1.R5: 507 at the limit
         job, queued = queue(c, ctx, body.model_dump(mode="json"))
         response.headers["Location"] = f"/api/v1/jobs/{job['job_id']}"
         return {"job": job, "queued": queued}

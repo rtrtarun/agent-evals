@@ -2194,7 +2194,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_found" | "invalid" | "unauthorized" | "forbidden" | "conflict" | "too_large" | "rate_limited" | "unavailable";
+            code: "not_found" | "invalid" | "unauthorized" | "forbidden" | "conflict" | "too_large" | "rate_limited" | "unavailable" | "storage_full";
         };
         /** Evaluation */
         Evaluation: {
@@ -3177,6 +3177,8 @@ export interface components {
              * @default UTC
              */
             time_zone: string;
+            /** Storage Mb */
+            storage_mb?: number | null;
         };
         /** TenantLimitsRequest */
         TenantLimitsRequest: {
@@ -3196,6 +3198,11 @@ export interface components {
              * @default UTC
              */
             time_zone: string;
+            /**
+             * Storage Mb
+             * @description MiB the tenant may keep; writes stop with 507 at it; null: none
+             */
+            storage_mb?: number | null;
         };
         /** TenantRequest */
         TenantRequest: {
@@ -3242,6 +3249,18 @@ export interface components {
              * @default 0
              */
             judge_spent_today_usd: number;
+            /**
+             * Storage Mb
+             * @description the storage limit in MiB; null: none
+             */
+            storage_mb?: number | null;
+            /**
+             * Storage Bytes
+             * @description the last hourly measurement of the tenant's rows; null before the first
+             */
+            storage_bytes?: number | null;
+            /** Storage Measured At */
+            storage_measured_at?: string | null;
         };
         /** UserInfo */
         UserInfo: {

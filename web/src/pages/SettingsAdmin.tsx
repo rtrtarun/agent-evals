@@ -180,12 +180,16 @@ export function Integrations() {
   );
 }
 
+/** Bytes as MiB with one decimal, as the API measured them (PL1.R5). */
+const mib = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
+
 function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
   const limit = useSetLimit();
   const remove = useDeleteTenant();
   const [cap, setCap] = useState(tenant.evaluations_per_hour?.toString() ?? "");
   const [judgeCap, setJudgeCap] = useState(tenant.judge_usd_per_day?.toString() ?? "");
   const [zone, setZone] = useState(tenant.time_zone ?? "UTC");
+  const [storageCap, setStorageCap] = useState(tenant.storage_mb?.toString() ?? "");
   const [confirm, setConfirm] = useState("");
   return (
     <tr>
@@ -205,6 +209,7 @@ function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
               evaluations_per_hour: cap ? Number(cap) : null,
               judge_usd_per_day: judgeCap ? Number(judgeCap) : null,
               time_zone: zone || "UTC",
+              storage_mb: storageCap ? Number(storageCap) : null,
             });
           }}
         >
@@ -219,10 +224,23 @@ function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
             onChange={(e) => setJudgeCap(e.target.value)}
           />
           <input aria-label="Time zone" placeholder="UTC" value={zone} onChange={(e) => setZone(e.target.value)} />
+          <input
+            type="number"
+            min={1}
+            aria-label="Storage MiB"
+            placeholder="no storage limit"
+            value={storageCap}
+            onChange={(e) => setStorageCap(e.target.value)}
+          />
           <button type="submit">Set</button>
         </form>
         <p className="muted">
           Judge spend today: {usd(tenant.judge_spent_today_usd)} ({tenant.time_zone})
+        </p>
+        <p className="muted">
+          {tenant.storage_bytes === null || tenant.storage_bytes === undefined
+            ? "Storage: not measured yet (the worker measures every hour)."
+            : `Storage: ${mib(tenant.storage_bytes)} MiB, measured ${(tenant.storage_measured_at ?? "").replace("T", " ").slice(0, 16)} UTC.`}
         </p>
         <MutationError mutation={limit} />
       </td>
@@ -284,7 +302,7 @@ export function Tenants() {
                 <th scope="col">Tenant</th>
                 <th scope="col">Members</th>
                 <th scope="col">Evaluations</th>
-                <th scope="col">Limits: evaluations per hour, judge USD per day, time zone</th>
+                <th scope="col">Limits: evaluations per hour, judge USD per day, time zone, storage MiB</th>
                 <th scope="col">Delete (keeps the audit log)</th>
               </tr>
             </thead>

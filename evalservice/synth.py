@@ -29,7 +29,7 @@ import secrets
 
 from evalsuite import api
 
-from . import audit, github_app, jobs, redaction, scoped, vault
+from . import audit, github_app, jobs, redaction, scoped, tenants, vault
 from .traces import model as ner
 from .traces.redact import redact_draft
 
@@ -508,6 +508,7 @@ def register(app, auth, conn):
     def generate_drafts(body: schemas.SynthRequest, response: Response, c=Depends(conn),
                         ctx=Depends(auth.require("drafts.generate"))):
         """Queue a synthetic_drafts job; a worker asks the tenant's model for draft cases."""
+        tenants.check_storage(c, ctx)   # PL1.R5: 507 at the limit
         job, queued = queue(c, ctx, body.model_dump(mode="json"))
         response.headers["Location"] = f"/api/v1/jobs/{job['job_id']}"
         return {"job": job, "queued": queued}

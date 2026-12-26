@@ -1159,7 +1159,8 @@ class Tenants(unittest.TestCase):
             "evaluations_per_hour": 3, "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata"})
         self.assertEqual(set_.status_code, 200, set_.text)
         self.assertEqual(set_.json(), {"tenant_id": "spender", "evaluations_per_hour": 3,
-                                       "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata"})
+                                       "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata",
+                                       "storage_mb": None})
         [row] = [r for r in self.root.get("/api/v1/tenants").json()
                  if r["tenant_id"] == "spender"]
         self.assertEqual((row["judge_usd_per_day"], row["time_zone"],
@@ -1170,6 +1171,58 @@ class Tenants(unittest.TestCase):
         self.assertIn("unknown time zone", bad.json()["error"])
         self.assertEqual(self.acme.put("/api/v1/tenants/acme/limits",
                                        json={"judge_usd_per_day": 1000}).status_code, 403)
+
+    def measure(self, force=True):
+        from evalservice import db, tenants
+        with db.connect(self.team.database.url) as conn:
+            return tenants.measure_storage(conn, force=force)
+
+    def test_pl1_r5_storage_is_measured_per_tenant_once_an_hour(self):
+        self.team.owner("INSERT INTO tenants VALUES ('measured', 'Measured')")
+        admin = self.team.member("measured-admin", "measured", "admin")
+        before = self.measure()["measured"]
+        self.assertLess(admin.post("/api/v1/evaluations",
+                                   json={"cases": one_case()}).status_code, 300)
+        sizes = self.measure()
+        self.assertGreater(sizes["measured"], before, "an evaluation adds bytes")
+        self.assertEqual(set(sizes), {r["tenant_id"] for r in
+                                      self.team.owner("SELECT tenant_id FROM tenants")})
+        self.assertIsNone(self.measure(force=False), "measured less than an hour ago")
+        self.team.owner("INSERT INTO tenants VALUES ('newcomer', 'Newcomer')")
+        self.assertIn("newcomer", self.measure(force=False), "a new tenant is measured at once")
+        [row] = [r for r in self.root.get("/api/v1/tenants").json()
+                 if r["tenant_id"] == "measured"]
+        self.assertEqual(row["storage_bytes"], sizes["measured"])
+        self.assertIsNotNone(row["storage_measured_at"])
+        self.assertIsNone(row["storage_mb"])
+
+    def test_pl1_r5_a_storage_limit_stops_writes_at_the_last_measurement(self):
+        from evalservice import tenants
+        self.team.owner("INSERT INTO tenants VALUES ('stored', 'Stored')")
+        admin = self.team.member("stored-admin", "stored", "admin")
+        set_ = self.root.put("/api/v1/tenants/stored/limits", json={"storage_mb": 2})
+        self.assertEqual((set_.status_code, set_.json()["storage_mb"]), (200, 2))
+        self.assertLess(admin.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "not measured yet: the write goes through")
+        self.measure()
+        self.assertLess(admin.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "under the limit")
+        self.team.owner("UPDATE tenant_storage SET bytes = %s WHERE tenant_id = 'stored'",
+                        (2 * tenants.MIB,))
+        full = admin.post("/api/v1/evaluations", json={"cases": one_case()})
+        self.assertEqual((full.status_code, full.json()["code"]), (507, "storage_full"))
+        self.assertIn("limit of 2 MiB", full.json()["error"])
+        imports = admin.post("/api/v1/imports", json={"tag": "prod"})
+        self.assertEqual((imports.status_code, imports.json()["code"]), (507, "storage_full"))
+        self.assertEqual(self.team.owner("SELECT count(*) AS n FROM jobs WHERE tenant_id = "
+                                         "'stored'")[0]["n"], 0)
+        self.assertLess(self.acme.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "another tenant is not affected")
+        self.assertEqual(self.root.put("/api/v1/tenants/stored/limits",
+                                       json={"storage_mb": 0}).status_code, 400)
+        self.root.put("/api/v1/tenants/stored/limits", json={"storage_mb": None})
+        self.assertLess(admin.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "lifted")
 
     def test_sr3_a_default_limit_covers_tenants_without_their_own(self):
         from evalservice import app as service

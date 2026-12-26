@@ -32,7 +32,7 @@ import json
 import logging
 from datetime import timedelta
 
-from . import audit, jobs, scoped, vault
+from . import audit, jobs, scoped, tenants, vault
 from .imports import in_share, trace_ref
 from .scoped import TenantContext
 from .traces import mapper
@@ -215,6 +215,11 @@ def poll(conn, ctx, settings, build=None, now=None):
         keys = vault.read(conn, ctx, settings, "langfuse")
         if keys is None:
             return 0
+        try:
+            tenants.check_storage(conn, ctx)
+        except tenants.StorageFull:   # PL1.R5: the cursor stays, so nothing is skipped
+            LOG.warning(json.dumps({"event": "online.storage_full", "tenant": ctx.tenant_id}))
+            return 0
         now = now or conn.execute("SELECT now() AS n").fetchone()["n"]
     since, until = found["cursor"] or now - FIRST_LOOK, now - SETTLE
     if until <= since:
@@ -362,6 +367,7 @@ def register(app, auth, conn):
         scores are online scores, never offline verdicts (PL22.R2)."""
         if not settings_of(c, ctx)["enabled"]:
             raise HTTPException(409, "online evaluation is off for this tenant")
+        tenants.check_storage(c, ctx)   # PL1.R5: 507 at the limit
         try:
             records = otlp.parse(body)
         except SourceError as error:

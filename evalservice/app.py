@@ -31,7 +31,7 @@ from .auth.guard import Authenticator
 
 FEATURES = Path(__file__).with_name("features.json")
 _CODES = {401: "unauthorized", 403: "forbidden", 404: "not_found", 409: "conflict",
-          413: "too_large", 429: "rate_limited", 503: "unavailable"}
+          413: "too_large", 429: "rate_limited", 503: "unavailable", 507: "storage_full"}
 
 
 def _error(status, message, headers=None):
@@ -85,6 +85,10 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
     async def http_error(_request: Request, exc: HTTPException):
         return _error(exc.status_code, str(exc.detail), getattr(exc, "headers", None))
 
+    @app.exception_handler(tenants.StorageFull)
+    async def storage_full(_request: Request, exc: tenants.StorageFull):
+        return _error(507, str(exc))   # PL1.R5: the tenant's storage limit
+
     @app.exception_handler(RequestValidationError)
     async def invalid(_request: Request, exc: RequestValidationError):
         problems = "; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors())
@@ -115,6 +119,7 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
             tenants.check_limits(c, ctx, default=settings.default_evaluations_per_hour)
         except tenants.LimitReached as error:
             raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
+        tenants.check_storage(c, ctx)
         with tracing.span("evaluation", {"tenant": ctx.tenant_id}) as current:
             eid, outcome = _evaluate(body, c, ctx)
             if current is not None:

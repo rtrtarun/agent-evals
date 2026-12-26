@@ -348,6 +348,25 @@ class Online(unittest.TestCase):
         self.assertEqual(fake.windows[1][1], fake.windows[0][2])
         self.assertEqual(self.owner("SELECT count(*) AS n FROM jobs")[0]["n"], 2)
 
+    def test_pl1_r5_a_full_tenant_is_not_polled_and_keeps_its_cursor(self):
+        self.langfuse_on()
+        self.owner("INSERT INTO tenant_limits (tenant_id, storage_mb, updated_by) VALUES "
+                   "('local', 1, 'test')")
+        self.owner("INSERT INTO tenant_storage (tenant_id, bytes) VALUES ('local', 1048576)")
+        self.addCleanup(self.owner, "DELETE FROM tenant_storage")
+        self.addCleanup(self.owner, "DELETE FROM tenant_limits")
+        fake = FakeSource([tagged(langfuse_record(), "prod", TYPE)])
+        with self.assertLogs("evalservice.online", "WARNING") as logged:
+            self.assertEqual(online.poll_all(self.connect(), self.settings, build=fake), 0)
+        self.assertIn("online.storage_full", logged.output[0])
+        self.assertEqual((fake.windows, online.settings_of(self.connect(), self.ctx())["cursor"]),
+                         ([], None))
+        sent = self.client.post("/api/v1/online/traces", json=otlp_document(["t-1"], ["prod",
+                                                                                  TYPE]))
+        self.assertEqual((sent.status_code, sent.json()["code"]), (507, "storage_full"))
+        self.owner("UPDATE tenant_limits SET storage_mb = NULL")
+        self.assertEqual(online.poll_all(self.connect(), self.settings, build=fake), 1)
+
     def test_a_failed_write_back_retries_and_stores_nothing(self):
         self.langfuse_on()
         fake = FakeSource([tagged(langfuse_record(), "prod", TYPE)], fail_post=True)

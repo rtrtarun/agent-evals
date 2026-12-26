@@ -86,7 +86,7 @@ It never contains a secret or a credential hash: `api_keys` is exported without 
 
 ### Limits (PL1.R5)
 
-`POST /evaluations` checks the limit before grading. It counts the tenant's `evaluation.start` audit rows of the last hour. Repeats count, since they still cost a grading. At the limit the reply is `429 rate_limited` with `Retry-After: 3600`. The other two limits in the plan are left out: judge spend per day needs the judge in the service (M4), and storage needs object storage.
+`POST /evaluations` checks the limit before grading. It counts the tenant's `evaluation.start` audit rows of the last hour. Repeats count, since they still cost a grading. At the limit the reply is `429 rate_limited` with `Retry-After: 3600`. The other two limits in the plan are left out: judge spend per day needs the judge in the service (M4), and storage needs object storage. Judge spend came in [M4.5](../m4/05-cost-latency.md), and storage, measured in Postgres, in [backlog B7](../backlog/07-storage-limit.md).
 
 ## Alternatives
 
@@ -124,6 +124,6 @@ Totals: 204 tests. Without the optional packages and a database, 70 skip: 61 of 
 ## Differences from the plan, and limits
 
 - **The export is built in memory and sent in one piece,** not streamed. That suits M2 data sizes on one VM. With object storage (M4/M5) it becomes a job that writes the archive to storage and returns a link.
-- **Two of the three limits are left out** (PL1.R5 is a should): judge spend needs the judge in the service, and storage needs object storage.
+- **Two of the three limits are left out** (PL1.R5 is a should): judge spend needs the judge in the service, and storage needs object storage. Both are built now: judge spend in M4.5, and storage in [backlog B7](../backlog/07-storage-limit.md), which measures rows in Postgres instead.
 - **The service does not yet call Langfuse with the stored keys.** They are ready for when it does. The CLI export is unchanged.
 - **A tenant admin cannot rename the tenant.** Only the service admin manages tenants, and there is no rename route yet; none was asked for.
