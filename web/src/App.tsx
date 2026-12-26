@@ -22,6 +22,7 @@ import { Drafts } from "./pages/Drafts";
 import { Jobs } from "./pages/Jobs";
 import { Members } from "./pages/Members";
 import { Overview } from "./pages/Overview";
+import { ReviewInbox } from "./pages/ReviewInbox";
 import { ReviewQueue } from "./pages/ReviewQueue";
 import { RunDetail } from "./pages/RunDetail";
 import { Runs } from "./pages/Runs";
@@ -34,6 +35,7 @@ const NAV: [string, string, string | null][] = [
   ["/", "Overview", null],
   ["/runs", "Runs", null],
   ["/review", "Review queue", null],
+  ["/inbox", "Review inbox", null],
   ["/compare", "Compare", null],
   ["/checks", "Checks", null],
   ["/datasets", "Datasets", null],
@@ -209,6 +211,7 @@ export const routes: RouteObject[] = [
       { path: "/runs", element: <Runs /> },
       { path: "/runs/:caseId/:version/:runId", element: <RunDetail /> },
       { path: "/review", element: <ReviewQueue /> },
+      { path: "/inbox", element: <ReviewInbox /> },
       { path: "/compare", element: <Compare /> },
       { path: "/checks", element: <Checks /> },
       { path: "/datasets", element: <Datasets /> },

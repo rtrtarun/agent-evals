@@ -117,7 +117,7 @@ Totals: 33 Vitest tests and 22 Playwright tests. All pass, as do typecheck and l
 
 ## Limits
 
-- **The review queue is per evaluation.** There is no inbox across evaluations yet.
-- **Members show no "last seen".** The spec's S15 lists it; sessions hold it, but `/members` does not return it yet.
-- **No alert channels in S16.** Alerts are M5 (PL18).
+- **The review queue is per evaluation.** There was no inbox across evaluations; backlog B10 added one ([10-last-seen-inbox.md](../backlog/10-last-seen-inbox.md)).
+- **Members showed no "last seen".** The spec's S15 lists it. Backlog B10 added `memberships.last_seen_at` and the column ([10-last-seen-inbox.md](../backlog/10-last-seen-inbox.md)).
+- **No alert channels in S16.** Alerts came in M4.4 (PL18) with their own screen, S13 ([04-alerts.md](../m4/04-alerts.md)), not in S16.
 - **On Windows, run Vitest from a path with an upper-case drive letter** (`C:\…`). From `c:\…`, Vite loads vitest twice and every suite fails with "failed to find the current suite". CI on Linux is not affected.

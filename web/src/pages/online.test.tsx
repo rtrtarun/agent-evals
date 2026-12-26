@@ -12,6 +12,7 @@ const SUMMARY = {
 const SETTINGS = {
   enabled: false,
   tag: null,
+  default_request_type: null,
   cursor: null,
   updated_by: null,
   updated_at: null,
@@ -55,7 +56,27 @@ describe("online evaluation (PL22)", () => {
     await user.click(within(section).getByLabelText("On"));
     await user.type(within(section).getByLabelText("Tag"), "prod");
     await user.click(within(section).getByRole("button", { name: "Save" }));
-    expect(sent).toEqual([{ enabled: true, tag: "prod" }]);
+    expect(sent).toEqual([{ enabled: true, tag: "prod", default_request_type: null }]);
+  }, 20000);
+
+  it("an admin sets a default request type for traces without a type tag (backlog B12)", async () => {
+    const sent: unknown[] = [];
+    fakeApi({
+      "/me": { ...ME, role: "admin", actions: [...ME.actions, "online.manage"] },
+      "GET /online/settings": { ...SETTINGS, enabled: true, tag: "prod" },
+      "PUT /online/settings": async (_url: URL, request: Request) => {
+        sent.push(await request.json());
+        return { ...SETTINGS, enabled: true, tag: "prod", default_request_type: "read_only" };
+      },
+    });
+    renderAt("/settings");
+    const section = await screen.findByRole("region", { name: "Online evaluation" });
+    const select = await within(section).findByLabelText("Default request type");
+    expect(within(select).queryByRole("option", { name: "cleanup_confirmed" })).toBeNull();
+    const user = userEvent.setup();
+    await user.selectOptions(select, "read_only");
+    await user.click(within(section).getByRole("button", { name: "Save" }));
+    expect(sent).toEqual([{ enabled: true, tag: "prod", default_request_type: "read_only" }]);
   }, 20000);
 
   it("a viewer does not see the setting", async () => {

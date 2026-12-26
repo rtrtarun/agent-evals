@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: built, but for one job kind.** M4.1 to M4.8 are built. PL5 stays "in progress": `langfuse_export` still has no job handler, and the export runs from the CLI (`--langfuse`). Giving it one would put the Langfuse SDK in the service image, which is an owner decision. See [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: built.** M4.1 to M4.8 are built. The last job kind, `langfuse_export`, got its handler in [backlog B3](../implementation/backlog/03-langfuse-export-job.md) after the owner approved the Langfuse SDK in the service image, so PL5 is built. See [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -26,8 +26,8 @@
 
 **Carried over from M3** (owner decisions at the M3 close-out, 2026-12-25):
 
-- **OpenAI and Ollama for synthetic drafts (PL17).** Each needs its own structured-output call. Ollama must not get a general exception to the private-address check (SR-7): the worker may call only one endpoint the operator configures, such as an `OLLAMA_BASE_URL` pinned to `127.0.0.1` or a Compose service name, never a host a tenant supplies.
-- **Langfuse prompt management for the version map (PL16.R1).** `versions.json` meets PL16.R1 and works offline; reading the map from Langfuse is backlog.
+- **OpenAI and Ollama for synthetic drafts (PL17).** Built in [backlog B4](../implementation/backlog/04-model-providers.md). Each needs its own structured-output call. Ollama must not get a general exception to the private-address check (SR-7): the worker may call only one endpoint the operator configures, such as an `OLLAMA_BASE_URL` pinned to `127.0.0.1` or a Compose service name, never a host a tenant supplies.
+- **Langfuse prompt management for the version map (PL16.R1).** `versions.json` meets PL16.R1 and works offline. Built in [backlog B5](../implementation/backlog/05-langfuse-prompts.md): a command writes `versions.json` from Langfuse prompt labels.
 
 ---
 
@@ -45,7 +45,7 @@
 
 ### M4.1 Job queue, retry and dead letters (PL5)
 
-**Covers** PL5.R1–R7, PL5.T1–T3. **Size** 6 days. **Builds on** M3.0's job table. **Status: built** ([01-job-queue.md](../implementation/m4/01-job-queue.md)). The judge key also names the evaluation and provider; the export job waits for a `langfuse_export` handler.
+**Covers** PL5.R1–R7, PL5.T1–T3. **Size** 6 days. **Builds on** M3.0's job table. **Status: built** ([01-job-queue.md](../implementation/m4/01-job-queue.md)). The judge key also names the evaluation and provider. The `langfuse_export` handler came in backlog B3.
 
 **Build**
 
@@ -154,7 +154,7 @@
 
 ### M4.7 Failure clustering (PL28)
 
-**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling from clusters was left to M4.8 and is not built.
+**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling from clusters was left to M4.8 and built in [backlog B6](../implementation/backlog/06-sampling.md).
 
 **Build**
 

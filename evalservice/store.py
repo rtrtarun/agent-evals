@@ -136,6 +136,23 @@ def check_stats(conn, ctx, eid):
     return stats
 
 
+def cost_summary(conn, ctx, eid):
+    """PL15, backlog B9: recorded cost and latency per version of one evaluation. The
+    percentiles are recorded values (percentile_disc), so no figure is invented."""
+    return _rows(conn, ctx,
+        "SELECT version, count(*) AS runs, count(cost) AS cost_runs, "
+        "round(sum(cost)::numeric, 6)::float8 AS cost_usd_total, "
+        "round(avg(cost)::numeric, 6)::float8 AS cost_usd_mean, "
+        "count(latency) AS latency_runs, "
+        "percentile_disc(0.5) WITHIN GROUP (ORDER BY latency) AS latency_ms_p50, "
+        "percentile_disc(0.95) WITHIN GROUP (ORDER BY latency) AS latency_ms_p95, "
+        "max(latency) AS latency_ms_max "
+        "FROM (SELECT version, (detail->>'cost_usd')::float8 AS cost, "
+        "      (detail->>'latency_ms')::float8 AS latency FROM run_results "
+        "      WHERE tenant_id = %s AND evaluation_id = %s) r "
+        "GROUP BY version ORDER BY version", (ctx.tenant_id, eid))
+
+
 def datasets(conn, ctx):
     return _rows(conn, ctx, 
         "SELECT dataset_id, count(*) AS versions, "

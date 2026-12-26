@@ -133,6 +133,6 @@ Every value comes from the API.
 
 ## Not done
 
-- **Webhook signing.** The webhook is not signed. Its URL is the secret, as with Slack-style webhooks. An `X-Signature` header with a per-rule secret would let a custom receiver check the sender.
+- **Webhook signing.** Added in [backlog B2](../backlog/02-webhook-signing.md): each new webhook rule has a secret, and each post is signed in the Standard Webhooks form.
 - **Editing a rule.** Delete it and add a new one, so the audit log shows each change.
 - **Grafana alerting** on the same metrics (D9 C) is not set up. The dashboards show the numbers, and the platform's rules do the alerting.

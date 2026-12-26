@@ -1,0 +1,21 @@
+# Backlog B9 (PL6.R4): let the VM stack's Grafana read Langfuse's scores. Optional; add it to
+# the Langfuse command after the override:
+#
+#   docker compose -p agent-evals-langfuse --env-file langfuse.env -f docker-compose.yml \
+#     -f docker-compose.override.yml -f docker-compose.grafana.yml up -d
+#
+# Run it from this folder, as in README.md, with GRAFANA_CLICKHOUSE_PASSWORD in langfuse.env.
+# ClickHouse joins the network agent-evals-langfuse, which the VM stack creates, so start
+# the VM stack first. Nothing is published on the host. Grafana signs in as the read-only
+# user of clickhouse-grafana-user.xml, which may read the scores table only.
+services:
+  clickhouse:
+    environment:
+      GRAFANA_CLICKHOUSE_PASSWORD: ${GRAFANA_CLICKHOUSE_PASSWORD:?set GRAFANA_CLICKHOUSE_PASSWORD, the same as LANGFUSE_CLICKHOUSE_PASSWORD in vm.env}
+    volumes:
+      - ./clickhouse-grafana-user.xml:/etc/clickhouse-server/users.d/grafana.xml:ro
+    networks: [default, agent-evals-langfuse]
+
+networks:
+  agent-evals-langfuse:
+    external: true

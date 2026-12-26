@@ -6,7 +6,8 @@ test checks that no other module does.
     GET    /api/v1/tenants                     service admin
     POST   /api/v1/tenants                     service admin: tenant + its first admin
     DELETE /api/v1/tenants/{id}?confirm={id}   service admin: every row but the audit log
-    PUT    /api/v1/tenants/{id}/limits         service admin (PL1.R5)
+    PUT    /api/v1/tenants/{id}/limits         service admin (PL1.R5): evaluations an hour,
+                                               judge spend a day, storage
     GET    /api/v1/tenants/{id}/export         that tenant's admin, or a service admin
 
 Every one of these writes an audit row in the tenant's own chain, which outlives the tenant.
@@ -21,29 +22,33 @@ from .scoped import TenantContext
 
 # Every table that holds tenant rows. Export reads them all; delete removes all but the
 # audit tables, children before parents. A test compares both lists with the catalogue.
-KEPT_ON_DELETE = ("audit_events", "audit_heads")
+KEPT_ON_DELETE = ("audit_events", "audit_heads", "siem_cursors")
 DELETE_ORDER = ("alert_events", "alerts", "alert_mutes", "alert_rules", "online_scores",
                 "online_settings",
                 "draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
                 "comparisons", "alignment_results", "judge_alignments", "judge_criteria",
-                "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
-                "evaluations",
-                "dataset_versions", "datasets", "api_keys", "memberships", "tenant_secrets",
-                "tenant_limits", "tenant_redaction", "tenants")
+                "judge_results", "judge_inputs", "export_inputs", "check_results", "run_results",
+                "manifests", "evaluations",
+                "dataset_versions", "datasets", "api_keys", "scim_users", "memberships", "tenant_secrets",
+                "tenant_storage", "tenant_limits", "tenant_redaction", "tenants")
 EXPORT = {   # table: columns (secrets and hashes of credentials are never exported)
     "tenants": "*", "memberships": "*", "datasets": "*", "dataset_versions": "*",
     "evaluations": "*", "manifests": "*", "run_results": "*", "check_results": "*",
     "judge_results": "*", "comparisons": "*", "reviews": "*", "draft_changes": "*", "jobs": "*",
-    "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "judge_spend": "*",
+    "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "export_inputs": "*",
+    "judge_spend": "*",
     "judge_criteria": "*", "judge_alignments": "*", "alignment_results": "*",
     "alert_rules": "tenant_id, rule_id, name, metric, threshold, channel, target_summary, "
                    "window_minutes, created_by, created_at, deleted_at",
     "alert_mutes": "*", "alerts": "*", "alert_events": "*", "online_scores": "*",
-    "online_settings": "*",
+    "online_settings": "*", "scim_users": "*",
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "tenant_redaction": "*", "audit_events": "*", "audit_heads": "*",
+    "tenant_storage": "*", "siem_cursors": "*",
 }
+MIB = 1024 * 1024
+MEASURE_EVERY = timedelta(hours=1)
 ORDER = {"audit_events": "seq", "jobs": "created_at, job_id", "reviews": "created_at, review_id",
          "draft_changes": "draft_id", "draft_cases": "created_at, draft_id",
          "run_results": "evaluation_id, case_id, version, run_id",
@@ -52,6 +57,7 @@ ORDER = {"audit_events": "seq", "jobs": "created_at, job_id", "reviews": "create
          "judge_criteria": "created_at, version", "judge_alignments": "created_at, alignment_id",
          "alignment_results": "alignment_id, criteria_version, case_id, version, run_id",
          "judge_inputs": "evaluation_id, case_id, version, run_id",
+         "export_inputs": "evaluation_id, case_id",
          "alert_rules": "created_at, rule_id", "alert_mutes": "mute_id",
          "alerts": "opened_at, alert_id", "alert_events": "rule_id, event_key",
          "online_scores": "scored_at, source_kind, trace_ref"}
@@ -88,11 +94,13 @@ def listing(conn):
             "(SELECT count(*) FROM memberships m WHERE m.tenant_id = t.tenant_id) AS members, "
             "(SELECT count(*) FROM evaluations e WHERE e.tenant_id = t.tenant_id) AS evaluations, "
             "l.evaluations_per_hour, l.judge_usd_per_day::float8 AS judge_usd_per_day, "
-            "COALESCE(l.time_zone, 'UTC') AS time_zone, "
+            "COALESCE(l.time_zone, 'UTC') AS time_zone, l.storage_mb, "
+            "s.bytes AS storage_bytes, s.measured_at AS storage_measured_at, "
             "COALESCE((SELECT sum(s.cost_usd) FROM judge_spend s WHERE s.tenant_id = t.tenant_id "
             "  AND s.at >= date_trunc('day', now() AT TIME ZONE COALESCE(l.time_zone, 'UTC')) "
             "  AT TIME ZONE COALESCE(l.time_zone, 'UTC')), 0)::float8 AS judge_spent_today_usd "
             "FROM tenants t LEFT JOIN tenant_limits l USING (tenant_id) "
+            "LEFT JOIN tenant_storage s USING (tenant_id) "
             "ORDER BY t.tenant_id").fetchall()
 
 
@@ -113,11 +121,12 @@ def delete(conn, principal, tenant_id):
 
 
 def set_limits(conn, principal, tenant_id, evaluations_per_hour, judge_usd_per_day=None,
-               time_zone="UTC"):
+               time_zone="UTC", storage_mb=None):
     """Set all of a tenant's limits (PL1.R5): a null limit is none. Returns them, or None
     if there is no such tenant. Raises ValueError for a time zone Postgres does not know."""
     limits = {"evaluations_per_hour": evaluations_per_hour,
-              "judge_usd_per_day": judge_usd_per_day, "time_zone": time_zone}
+              "judge_usd_per_day": judge_usd_per_day, "time_zone": time_zone,
+              "storage_mb": storage_mb}
     with scoped.platform_tx(conn):
         if not conn.execute("SELECT 1 FROM tenants WHERE tenant_id = %s", (tenant_id,)).fetchone():
             return None
@@ -126,14 +135,14 @@ def set_limits(conn, principal, tenant_id, evaluations_per_hour, judge_usd_per_d
             raise ValueError(f"unknown time zone {time_zone!r}; use an IANA name such as "
                              "Europe/Berlin")
         conn.execute("INSERT INTO tenant_limits (tenant_id, evaluations_per_hour, "
-                     "judge_usd_per_day, time_zone, updated_by) VALUES (%s, %s, %s, %s, %s) "
-                     "ON CONFLICT (tenant_id) DO UPDATE SET "
+                     "judge_usd_per_day, time_zone, storage_mb, updated_by) VALUES "
+                     "(%s, %s, %s, %s, %s, %s) ON CONFLICT (tenant_id) DO UPDATE SET "
                      "evaluations_per_hour = excluded.evaluations_per_hour, "
                      "judge_usd_per_day = excluded.judge_usd_per_day, "
-                     "time_zone = excluded.time_zone, "
+                     "time_zone = excluded.time_zone, storage_mb = excluded.storage_mb, "
                      "updated_by = excluded.updated_by, updated_at = now()",
                      (tenant_id, evaluations_per_hour, judge_usd_per_day, time_zone,
-                      principal.actor))
+                      storage_mb, principal.actor))
         audit.record(conn, _as(principal, tenant_id), "tenant.limits", f"tenant:{tenant_id}",
                      limits)
     return {"tenant_id": tenant_id, **limits}
@@ -161,6 +170,48 @@ def check_limits(conn, ctx, now=None, default=None):
 
 class LimitReached(Exception):
     pass
+
+
+class StorageFull(Exception):
+    pass
+
+
+def check_storage(conn, ctx):
+    """Raise StorageFull if ctx's tenant keeps at least its storage limit (PL1.R5), by the
+    last measurement. No limit, or no measurement yet, lets the write through."""
+    found = scoped.row(conn, ctx, "SELECT l.storage_mb, s.bytes FROM tenant_limits l "
+                       "LEFT JOIN tenant_storage s USING (tenant_id) WHERE l.tenant_id = %s",
+                       (ctx.tenant_id,))
+    if found and found["storage_mb"] and found["bytes"] is not None \
+            and found["bytes"] >= found["storage_mb"] * MIB:
+        raise StorageFull(f"tenant {ctx.tenant_id} keeps {found['bytes'] // MIB} MiB, at its "
+                          f"limit of {found['storage_mb']} MiB; delete old data or ask a "
+                          "service admin to raise the limit")
+
+
+def measure_storage(conn, force=False):
+    """Measure every tenant's stored bytes (PL1.R5): pg_column_size of each row in every
+    tenant table, summed. At most once an hour unless force. Returns {tenant: bytes}, or
+    None when the last measurement is recent."""
+    tables = [t for t in DELETE_ORDER + KEPT_ON_DELETE if t != "tenant_storage"]
+    with scoped.platform_tx(conn):
+        last = conn.execute("SELECT min(measured_at) AS at FROM tenant_storage").fetchone()["at"]
+        now = conn.execute("SELECT now() AS n").fetchone()["n"]
+        fresh = conn.execute("SELECT count(*) = (SELECT count(*) FROM tenants) AS all_measured "
+                             "FROM tenant_storage").fetchone()["all_measured"]
+        if not force and fresh and last is not None and now - last < MEASURE_EVERY:
+            return None
+        sizes = {r["tenant_id"]: 0 for r in conn.execute("SELECT tenant_id FROM tenants")}
+        for table in tables:
+            for row in conn.execute(f"SELECT tenant_id, sum(pg_column_size(x.*))::bigint AS b "
+                                    f"FROM {table} x GROUP BY tenant_id"):
+                if row["tenant_id"] in sizes:
+                    sizes[row["tenant_id"]] += row["b"]
+        for tenant, size in sizes.items():
+            conn.execute("INSERT INTO tenant_storage (tenant_id, bytes) VALUES (%s, %s) "
+                         "ON CONFLICT (tenant_id) DO UPDATE SET bytes = excluded.bytes, "
+                         "measured_at = now()", (tenant, size))
+    return sizes
 
 
 def export(conn, principal, tenant_id):
@@ -258,7 +309,7 @@ def register(app, auth, conn):
                who=Depends(service_admin)):
         try:
             found = set_limits(c, who, tenant_id, body.evaluations_per_hour,
-                               body.judge_usd_per_day, body.time_zone)
+                               body.judge_usd_per_day, body.time_zone, body.storage_mb)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
         return found if found is not None else _none(tenant_id)

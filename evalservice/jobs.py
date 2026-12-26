@@ -45,7 +45,7 @@ from . import audit, scoped, tracing
 from .scoped import TenantContext
 
 KINDS = ("judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts",
-         "alert")
+         "alert", "langfuse_annotation")
 HANDLERS = {}   # kind -> handler(conn, ctx, payload) -> a small JSON-able result
 ERROR_LIMIT = 2000
 STATUSES = ("queued", "running", "done", "failed", "dead", "discarded")
@@ -65,7 +65,7 @@ class Policy:
 
 POLICIES = {"judge": Policy(), "langfuse_export": Policy(), "online_score": Policy(),
             "trace_import": Policy(lease=900), "synthetic_drafts": Policy(lease=900),
-            "alert": Policy(lease=60, cap=600.0)}
+            "alert": Policy(lease=60, cap=600.0), "langfuse_annotation": Policy()}
 
 
 def backoff(policy, attempts, rand=random.random):

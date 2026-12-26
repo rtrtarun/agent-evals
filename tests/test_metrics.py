@@ -123,6 +123,33 @@ class Metrics(unittest.TestCase):
         self.owner("DELETE FROM jobs")
         self.owner("DELETE FROM judge_results")
 
+    def test_b9_judge_spend_today_and_the_daily_limit(self):
+        from evalservice import db, jobs, scoped
+        with db.connect(self.database.url) as conn:
+            job, _ = jobs.enqueue(conn, scoped.cli("local"), "judge", {"spend": 1})
+        for usd, model, ago in ((0.25, "fixed", "0"), (0.5, "fixed", "2 days"),
+                                (None, "unpriced", "0")):
+            self.owner("INSERT INTO judge_spend (tenant_id, job_id, evaluation_id, model, "
+                       "cost_usd, at) VALUES ('local', %s, %s, %s, %s, now() - %s::interval)",
+                       (job["job_id"], self.eid, model, usd, ago))
+        self.owner("INSERT INTO tenant_limits (tenant_id, judge_usd_per_day, updated_by) "
+                   "VALUES ('local', 2, 'test')")
+        try:
+            text = self.scrape()
+            found = parse(text)
+            self.assertIn("# TYPE evals_judge_spend_usd_total counter", text)
+            spend = ("evals_judge_spend_usd_total", (("model", "fixed"), ("tenant", "local")))
+            self.assertEqual(found[spend], 0.75, "every stored call")
+            self.assertEqual(found[("evals_judge_spend_usd_total",
+                                    (("model", "unpriced"), ("tenant", "local")))], 0)
+            self.assertEqual(found[("evals_judge_spend_today_usd", (("tenant", "local"),))],
+                             0.25, "since local midnight only")
+            self.assertEqual(found[("evals_judge_limit_usd", (("tenant", "local"),))], 2)
+        finally:
+            self.owner("DELETE FROM tenant_limits")
+            self.owner("DELETE FROM judge_spend")
+            self.owner("DELETE FROM jobs")
+
     def test_pl6_r2_labels_are_bounded_and_name_no_case_or_run(self):
         from evalservice import metrics
         found = parse(self.scrape())

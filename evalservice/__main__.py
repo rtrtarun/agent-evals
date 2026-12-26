@@ -12,8 +12,8 @@ cannot migrate or leave the service's roles (security review SR-1). worker runs 
 import argparse
 import sys
 
-from . import (alerts, audit, config, db, imports, ingest, jobs, judging, online, retention,
-               scoped, synth, tenants, vault)
+from . import (alerts, audit, config, db, exports, imports, ingest, jobs, judging, retention,
+               online, scoped, siem, synth, tenants, vault)
 from .auth.guard import LOOPBACK
 
 
@@ -65,6 +65,12 @@ def _parser():
     imp.add_argument("--score-min", type=float, help="...at least this")
     imp.add_argument("--score-max", type=float, help="...at most this (low feedback)")
     imp.add_argument("--limit", type=int, default=100, help="most traces to import")
+    imp.add_argument("--cluster", metavar="KEY", help="Langfuse: only traces whose online "
+                     "score fell in this failure cluster (PL28.R4)")
+    imp.add_argument("--share", type=float, metavar="F", help="keep about this share of the "
+                     "traces read, the same ones every time, such as 0.05 (PL21.R7)")
+    imp.add_argument("--new-tools", action="store_true", help="keep traces that call a tool "
+                     "the checks do not know (PL21.R7); with --share, either keeps a trace")
     return parser
 
 
@@ -145,14 +151,17 @@ def main(argv=None):
             judging.install(settings)
             alerts.install(settings)
             online.install(settings)
+            exports.install(settings)
             from . import tracing
             tracing.setup("agent-evals-worker")   # only if an OTLP endpoint is set (PL7)
             if not jobs.HANDLERS:
                 print("worker: no job kinds are handled yet", file=sys.stderr)
 
             def tick(conn):   # the online poll first, so its alerts see this cycle's scores
+                tenants.measure_storage(conn)   # PL1.R5: once an hour
                 online.poll_all(conn, settings)
                 alerts.evaluate_all(conn)
+                siem.forward_all(conn, settings)   # PL3.R5: only when EVALS_SIEM_URL is set
 
             with db.connect() as conn:
                 ran = jobs.work(conn, once=args.once, poll=args.poll,

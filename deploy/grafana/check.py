@@ -9,9 +9,15 @@
 
 Standard library only. Exits 1 and says why if a dashboard is missing, or if a panel or a
 query names a data source Grafana does not have.
+
+With --queries project=ci-project (backlog B9), it also runs every ClickHouse panel and
+variable query through Grafana (/api/ds/query) with that variable value, and fails on an
+error or an empty result. CI runs it against a ClickHouse seeded with
+testdata/langfuse-scores.sql.
 """
 import base64
 import json
+import re
 import sys
 import time
 import urllib.error
@@ -19,13 +25,17 @@ import urllib.request
 from pathlib import Path
 
 DASHBOARDS = Path(__file__).parent / "dashboards"
+CLICKHOUSE = "grafana-clickhouse-datasource"
 
 
-def get(base, password, path):
-    request = urllib.request.Request(base + path)
+def get(base, password, path, body=None):
+    data = None if body is None else json.dumps(body).encode()
+    request = urllib.request.Request(base + path, data=data)
     token = base64.b64encode(f"admin:{password}".encode()).decode()
     request.add_header("Authorization", f"Basic {token}")
-    with urllib.request.urlopen(request, timeout=10) as response:
+    if data is not None:
+        request.add_header("Content-Type", "application/json")
+    with urllib.request.urlopen(request, timeout=30) as response:
         return json.load(response)
 
 
@@ -62,14 +72,61 @@ def problems(base, password, uids):
     return found
 
 
+def substitute(sql, values):
+    """What Grafana's front end does to ${name:sqlstring} and ${name} before a query."""
+    def quoted(match):
+        return "'" + values[match[1]].replace("'", "''") + "'"   # as Grafana's sqlstring
+    sql = re.sub(r"\$\{(\w+):sqlstring\}", quoted, sql)
+    return re.sub(r"\$\{(\w+)\}", lambda m: values[m[1]], sql)
+
+
+def query_problems(base, password, uids, values):
+    """Run every ClickHouse panel and variable query; report errors and empty results."""
+    found, ran = [], 0
+    for uid in sorted(uids):
+        board = get(base, password, f"/api/dashboards/uid/{uid}")["dashboard"]
+        items = [(f"{uid} / {p.get('title')}", t) for p in board.get("panels", [])
+                 for t in p.get("targets", [])]
+        items += [(f"{uid} / variable {v['name']}", v["query"])
+                  for v in board.get("templating", {}).get("list", [])
+                  if isinstance(v.get("query"), dict)]
+        for where, target in items:
+            if (target.get("datasource") or {}).get("type") != CLICKHOUSE:
+                continue
+            ran += 1
+            query = {**target, "refId": "A", "rawSql": substitute(target["rawSql"], values),
+                     "intervalMs": 3600000, "maxDataPoints": 500}
+            try:
+                result = get(base, password, "/api/ds/query", {
+                    "from": "now-30d", "to": "now", "queries": [query]})["results"]["A"]
+            except urllib.error.HTTPError as error:
+                found.append(f"{where}: HTTP {error.code} {error.read()[:300]!r}")
+                continue
+            rows = sum(len((f["data"].get("values") or [[]])[0]) for f in result.get("frames", []))
+            if result.get("error") or not rows:
+                found.append(f"{where}: {result.get('error') or 'no rows'}")
+    return found, ran
+
+
 def main(argv):
+    values = {}
+    if "--queries" in argv:
+        at = argv.index("--queries")
+        values = dict(pair.split("=", 1) for pair in argv[at + 1].split(","))
+        argv = argv[:at] + argv[at + 2:]
     base, password = (argv + ["http://127.0.0.1:3000", "admin"][len(argv):])[:2]
-    uids = wait(base.rstrip("/"), password)
-    found = problems(base.rstrip("/"), password, uids)
+    base = base.rstrip("/")
+    uids = wait(base, password)
+    found = problems(base, password, uids)
+    ran = 0
+    if values and not found:
+        more, ran = query_problems(base, password, uids, values)
+        found += more
     for line in found:
         print(f"error: {line}")
     if not found:
-        print(f"ok: {len(uids)} dashboards loaded, every data source present")
+        print(f"ok: {len(uids)} dashboards loaded, every data source present"
+              + (f"; {ran} ClickHouse queries returned rows" if values else ""))
     return 1 if found else 0
 
 

@@ -1,6 +1,7 @@
 """A6 model judge, offline: it is advisory, cached, and fails cleanly (P10)."""
 import copy
 import importlib.util
+import json
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -9,7 +10,7 @@ from pathlib import Path
 
 from evalsuite import compare, engine, judge, report
 from evalsuite.__main__ import main
-from evalsuite.judge import summary
+from evalsuite.judge import criteria, summary
 from evalsuite.models import load_cases
 
 from .helpers import ROOT
@@ -113,6 +114,112 @@ class Judge(unittest.TestCase):
         one, two = judge.FakeJudge(), judge.FakeJudge()
         two.model = "other"
         self.assertNotEqual(judge.Cache.key(one, item), judge.Cache.key(two, item))
+
+
+class Steps(judge.FakeJudge):
+    """A fake judge that records the steps it was given for each request."""
+
+    def __init__(self):
+        super().__init__()
+        self.seen = {}
+
+    def score(self, item, steps=None):
+        self.seen[item["request"]] = steps
+        return super().score(item)
+
+
+SUGGESTED = ROOT / "judge-criteria" / "suggested-lookup.json"
+
+
+class Criteria(unittest.TestCase):
+    """Backlog B11: a criteria version from a file, for the CLI judge (PL14.R3, R5)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = load_cases(ROOT / "cases")
+        cls.plain = engine.evaluate(cls.cases)
+
+    def test_b11_the_suggested_rubric_changes_only_the_next_step_for_questions(self):
+        found = criteria.load(SUGGESTED)
+        self.assertEqual(found["version"], "c20c06dd2bfad")
+        self.assertEqual(found["steps"], criteria.GENERAL)
+        self.assertEqual(set(found["by_request_type"]), {"read_only", "explanation"})
+        for steps in found["by_request_type"].values():
+            self.assertEqual(steps[:4], criteria.GENERAL[:4])
+            self.assertIn("needs no next step", steps[4])
+        self.assertNotIn(found["version"], criteria.BUILTIN)   # shipped, not switched on
+        self.assertEqual(judge.base.CRITERIA_VERSION, "1")
+
+    def test_b11_a_candidate_scores_each_run_with_the_steps_for_its_request_type(self):
+        rubric, scorer = criteria.load(SUGGESTED), Steps()
+        groups = copy.deepcopy(self.plain)
+        judge.apply(self.cases, groups, scorer, judge.Cache(), rubric=rubric)
+        for case in self.cases:
+            self.assertEqual(scorer.seen[case.request],
+                             criteria.steps_for(rubric, case.request_type))
+        self.assertTrue({c.request_type for c in self.cases} >= {"read_only", "cleanup_confirmed"})
+        for before, after in zip(self.plain, groups):   # advisory: no verdict moves (P10)
+            self.assertEqual([r["verdict"] for r in before["runs"]],
+                             [r["verdict"] for r in after["runs"]])
+
+    def test_b11_the_j1_rubric_keeps_its_cache_keys_and_a_candidate_gets_its_own(self):
+        item = {"request": "q", "inventory": [], "response": "a", "tool_calls": []}
+        fake = judge.FakeJudge()
+        self.assertEqual(judge.Cache.key(fake, item), judge.Cache.key(fake, item, "1"))
+        self.assertNotEqual(judge.Cache.key(fake, item),
+                            judge.Cache.key(fake, item, "c20c06dd2bfad"))
+        cache, first, scorer = judge.Cache(), judge.FakeJudge(), Steps()
+        judge.apply(self.cases, copy.deepcopy(self.plain), first, cache)
+        judge.apply(self.cases, copy.deepcopy(self.plain), scorer, cache,
+                    rubric=criteria.load(SUGGESTED))
+        self.assertGreater(first.calls, 0)
+        self.assertEqual(scorer.calls, first.calls)   # no J1 result answers for the candidate
+
+    def test_b11_a_file_must_state_the_version_of_its_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "c.json"
+            builtin = dict(criteria.BUILTIN["1"], builtin=True)
+            path.write_text(json.dumps(builtin), encoding="utf-8")
+            self.assertEqual(criteria.load(path)["version"], "1")
+            edited = dict(builtin, steps=criteria.GENERAL[:4])
+            path.write_text(json.dumps(edited), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "says version 1"):
+                criteria.load(path)
+            for bad in ("[]", "{", json.dumps({"name": "x", "steps": []})):
+                path.write_text(bad, encoding="utf-8")
+                with self.assertRaises(ValueError):
+                    criteria.load(path)
+            with self.assertRaises(ValueError):
+                criteria.load(Path(tmp) / "missing.json")
+
+    def test_b11_the_cli_judges_with_a_candidate_and_names_it_in_the_manifest(self):
+        from evalsuite import api
+        rubric = criteria.load(SUGGESTED)
+        stub = judge.FakeJudge()
+        stub.provider, stub.model = "ollama", "llama3.1"
+        cache = {judge.Cache.key(stub, i["item"], rubric["version"]): {"score": 0.75, "reason": "r"}
+                 for i in api.judge_items(self.cases)}
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()) as out:
+            path = Path(tmp) / "cache.json"
+            path.write_text(json.dumps(cache), encoding="utf-8")
+            code = main(["run", "--judge", "ollama", "--judge-model", "llama3.1",
+                         "--judge-criteria", str(SUGGESTED), "--judge-cache", str(path),
+                         "--out", tmp])   # every result is cached: no model call
+            written = json.loads((Path(tmp) / "manifest.json").read_text(encoding="utf-8"))
+            scores = {r["judge"]["score"] for g in json.loads(
+                (Path(tmp) / "report.json").read_text(encoding="utf-8"))["groups"]
+                for r in g["runs"]}
+        self.assertEqual(code, 0)
+        self.assertIn("Judge criteria c20c06dd2bfad", out.getvalue())
+        self.assertEqual(written["judge_criteria_version"], "c20c06dd2bfad")
+        self.assertEqual(scores, {0.75})
+
+    def test_b11_judge_criteria_needs_the_judge(self):
+        with tempfile.TemporaryDirectory() as tmp, redirect_stdout(StringIO()), \
+                redirect_stderr(StringIO()) as err:
+            code = main(["run", "--judge-criteria", str(SUGGESTED), "--out", tmp])
+        self.assertEqual(code, 2)
+        self.assertIn("--judge-criteria needs --judge", err.getvalue())
 
 
 if __name__ == "__main__":

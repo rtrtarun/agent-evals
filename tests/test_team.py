@@ -127,6 +127,42 @@ class TenantScoping(unittest.TestCase):
         self.assertEqual((detail["cost_usd"], detail["latency_ms"]),
                          (first["cost_usd"], first["latency_ms"]))
 
+    def test_pl15_b9_cost_and_latency_per_version(self):
+        import math
+        from .test_cost import with_cost
+        cases = with_cost(inline_cases())
+        del cases[0]["runs"][0]["cost_usd"]   # one run without a cost
+        posted = self.client.post("/api/v1/evaluations", json={"cases": cases})
+        self.assertEqual(posted.status_code, 201, posted.text)
+        eid = posted.json()["evaluation_id"]
+        runs = self.client.get(f"/api/v1/evaluations/{eid}/runs").json()
+        found = self.client.get(f"/api/v1/evaluations/{eid}/costs").json()
+        self.assertEqual([v["version"] for v in found], sorted({r["version"] for r in runs}))
+        self.assertEqual(sum(v["cost_runs"] for v in found), len(runs) - 1)
+
+        def nearest(values, share):   # what percentile_disc returns
+            return sorted(values)[max(math.ceil(share * len(values)) - 1, 0)]
+        for summary in found:
+            mine = [r for r in runs if r["version"] == summary["version"]]
+            costs = [r["cost_usd"] for r in mine if r["cost_usd"] is not None]
+            latencies = [r["latency_ms"] for r in mine]
+            with self.subTest(version=summary["version"]):
+                self.assertEqual((summary["runs"], summary["latency_runs"]),
+                                 (len(mine), len(mine)))
+                self.assertAlmostEqual(summary["cost_usd_total"], sum(costs), places=6)
+                self.assertAlmostEqual(summary["cost_usd_mean"], sum(costs) / len(costs),
+                                       places=6)
+                self.assertEqual((summary["latency_ms_p50"], summary["latency_ms_p95"],
+                                  summary["latency_ms_max"]),
+                                 (nearest(latencies, 0.5), nearest(latencies, 0.95),
+                                  max(latencies)))
+        self.assertEqual(self.client.get("/api/v1/evaluations/nope/costs").status_code, 404)
+        plain = self.client.post("/api/v1/evaluations",   # one case: its own evaluation
+                                 json={"cases": inline_cases()[:1]})
+        none = self.client.get(f"/api/v1/evaluations/{plain.json()['evaluation_id']}/costs")
+        self.assertTrue(all((v["cost_runs"], v["cost_usd_total"], v["latency_ms_p50"]) ==
+                            (0, None, None) for v in none.json()), "nothing recorded")
+
     def test_bad_cases_are_a_400_and_a_file_reference_is_refused(self):
         bad = self.client.post("/api/v1/evaluations", json={"cases": [{"case_id": "x"}]})
         self.assertEqual((bad.status_code, bad.json()["code"]), (400, "invalid"))
@@ -403,7 +439,12 @@ def sample_request(route):
               "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"},
               "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"},
               "/api/v1/drafts/generate": {"request_type": "read_only"},
-              "/api/v1/alert-rules/{rule_id}/mute": {"minutes": 5}}
+              "/api/v1/alert-rules/{rule_id}/mute": {"minutes": 5},
+              "/api/v1/evaluations/{eid}/review-queue/mirror": {"queue": "probe"},
+              "/api/v1/scim/v2/Users": {"userName": "probe@example.com"},
+              "/api/v1/scim/v2/Users/{scim_id}": (
+                  {"Operations": [{"op": "replace", "path": "active", "value": True}]}
+                  if route.methods == {"PATCH"} else {"userName": "probe@example.com"})}
     return path, bodies.get(route.path)
 
 
@@ -597,6 +638,29 @@ class Accounts(unittest.TestCase):
                      and re.search(r"import .*\bretention\b", p.read_text(encoding="utf-8"))]
         self.assertEqual(importers, ["__main__.py"], "retention is a command, not a route")
 
+    def test_b10_members_show_when_they_were_last_seen(self):
+        seen = self.team.member("seen", "acme", "viewer")
+        def last_seen():
+            return {m["user_id"]: m["last_seen_at"] for m in
+                    self.admin.get("/api/v1/members").json()}[seen.user_id]
+        self.assertIsNotNone(last_seen(), "the tenant switch counts")
+        self.team.owner("UPDATE memberships SET last_seen_at = NULL WHERE user_id = %s",
+                        (seen.user_id,))
+        seen.get("/api/v1/me")
+        self.assertIsNone(last_seen(), "written at most once a minute")
+        self.team.owner("UPDATE sessions SET last_seen = now() - interval '2 minutes' "
+                        "WHERE user_id = %s", (seen.user_id,))
+        seen.get("/api/v1/me")
+        first = last_seen()
+        self.assertIsNotNone(first)
+        self.team.owner("SELECT evals_member_seen(%s, 'acme', now() - interval '1 day')",
+                        (seen.user_id,))
+        self.assertEqual(last_seen(), first, "never moves back")
+        columns = {r["column_name"] for r in self.team.owner(
+            "SELECT column_name FROM information_schema.column_privileges WHERE grantee = "
+            "'evals_app' AND table_name = 'memberships' AND privilege_type = 'UPDATE'")}
+        self.assertEqual(columns, {"role"}, "a person cannot write their own membership")
+
     def test_members_are_added_by_email_and_one_admin_always_stays(self):
         newcomer = self.team.sign_in("ivan", "ivan@example.com")
         self.assertEqual(self.admin.post("/api/v1/members", json={
@@ -691,6 +755,12 @@ class AuditLog(unittest.TestCase):
             return response
         admin = self.admin
 
+        def scim_create():
+            made = admin.post("/api/v1/scim/v2/Users", json={
+                "userName": "scim-audit@example.com", "roles": [{"value": "author"}]})
+            key["scim"] = made.json().get("id")
+            return made
+
         def make_rule():
             made = admin.post("/api/v1/alert-rules", json={
                 "name": "Audited", "metric": "regression", "channel": "email",
@@ -703,6 +773,15 @@ class AuditLog(unittest.TestCase):
                 "/api/v1/members", json={"email": "newcomer@example.com", "role": "viewer"})),
             ("DELETE", "/api/v1/members/{user_id}", "acme",
              lambda: admin.delete(f"/api/v1/members/{newcomer.user_id}")),
+            ("POST", "/api/v1/scim/v2/Users", "acme", scim_create),
+            ("PUT", "/api/v1/scim/v2/Users/{scim_id}", "acme", lambda: admin.put(
+                f"/api/v1/scim/v2/Users/{key['scim']}", json={
+                    "userName": "scim-audit@example.com", "displayName": "Audited"})),
+            ("PATCH", "/api/v1/scim/v2/Users/{scim_id}", "acme", lambda: admin.patch(
+                f"/api/v1/scim/v2/Users/{key['scim']}", json={
+                    "Operations": [{"op": "replace", "path": "active", "value": False}]})),
+            ("DELETE", "/api/v1/scim/v2/Users/{scim_id}", "acme",
+             lambda: admin.delete(f"/api/v1/scim/v2/Users/{key['scim']}")),
             ("POST", "/api/v1/api-keys", "acme", make_key),
             ("DELETE", "/api/v1/api-keys/{key_id}", "acme",
              lambda: admin.delete(f"/api/v1/api-keys/{key['id']}")),
@@ -734,6 +813,11 @@ class AuditLog(unittest.TestCase):
             ("POST", "/api/v1/imports", "acme", lambda: admin.post(
                 "/api/v1/imports", json={"tag": "eval"})),
             ("POST", "/api/v1/evaluations/{eid}/judge", "acme", judge),
+            ("POST", "/api/v1/evaluations/{eid}/export", "acme",
+             lambda: admin.post(f"/api/v1/evaluations/{key['eid']}/export")),
+            ("POST", "/api/v1/evaluations/{eid}/review-queue/mirror", "acme",
+             lambda: admin.post(f"/api/v1/evaluations/{key['eid']}/review-queue/mirror",
+                                json={"queue": "evals-review"})),
             ("POST", "/api/v1/judge/criteria", "acme", lambda: admin.post(
                 "/api/v1/judge/criteria", json={"name": "Audited", "steps": ["Check facts."]})),
             ("POST", "/api/v1/judge/alignments", "acme", lambda: admin.post(
@@ -781,10 +865,10 @@ class AuditLog(unittest.TestCase):
         self.assertEqual(actions, ["job.retry", "job.discard", "online.receive",
                                    "online.settings", "alert.rule_delete", "alert.mute",
                                    "alert.rule_create", "judge.align", "judge.criteria",
-                                   "judge.queue", "import.queue", "redaction.set",
-                                   "review.record", "integration.remove", "draft.reject",
-                                   "draft.merge", "draft.approve", "draft.edit", "synth.queue",
-                                   "integration.set"])
+                                   "review.mirror", "export.queue", "judge.queue",
+                                   "import.queue", "redaction.set", "review.record",
+                                   "integration.remove", "draft.reject", "draft.merge",
+                                   "draft.approve", "draft.edit"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
@@ -999,13 +1083,16 @@ class Tenants(unittest.TestCase):
         self.assertEqual(rule.status_code, 201, rule.text)
         self.assertEqual(theirs.put("/api/v1/online/settings", json={
             "enabled": True, "tag": "theirs-online-tag"}).status_code, 200)
+        scim = theirs.post("/api/v1/scim/v2/Users", json={"userName": "pat@theirs.test"})
+        self.assertEqual(scim.status_code, 201, scim.text)
         from .test_trace_import import seed_drafts
         draft = seed_drafts(self.team.database.url, "theirs")[0]["draft_id"]
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
                "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
                "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"],
-               "draft_id": draft, "aid": "al_000000000000", "rule_id": rule.json()["rule_id"]}
+               "draft_id": draft, "aid": "al_000000000000", "rule_id": rule.json()["rule_id"],
+               "scim_id": scim.json()["id"]}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}
@@ -1029,13 +1116,15 @@ class Tenants(unittest.TestCase):
         for path in ("/api/v1/evaluations", "/api/v1/datasets", "/api/v1/api-keys",
                      "/api/v1/members", "/api/v1/audit", "/api/v1/integrations",
                      "/api/v1/alert-rules", "/api/v1/alerts", "/api/v1/alert-mutes",
-                     "/api/v1/online/settings", "/api/v1/online/summary"):
+                     "/api/v1/online/settings", "/api/v1/online/summary",
+                     "/api/v1/scim/v2/Users", "/api/v1/review-inbox?status=all"):
             with self.subTest(list=path):
                 body = ours.get(path)
                 self.assertEqual(body.status_code, 200)
                 for theirs_id in (eid, "theirs-set", key["key_id"], member.user_id,
                                   '"tenant_id":"theirs"', "langfuse.theirs.test",
-                                  "ops@theirs.test", "theirs-online-tag"):
+                                  "ops@theirs.test", "theirs-online-tag",
+                                  scim.json()["id"], "pat@theirs.test"):
                     self.assertNotIn(theirs_id, body.text)
         self.assertEqual(theirs.get(f"/api/v1/evaluations/{eid}").status_code, 200)
 
@@ -1157,7 +1246,8 @@ class Tenants(unittest.TestCase):
             "evaluations_per_hour": 3, "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata"})
         self.assertEqual(set_.status_code, 200, set_.text)
         self.assertEqual(set_.json(), {"tenant_id": "spender", "evaluations_per_hour": 3,
-                                       "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata"})
+                                       "judge_usd_per_day": 2.5, "time_zone": "Asia/Kolkata",
+                                       "storage_mb": None})
         [row] = [r for r in self.root.get("/api/v1/tenants").json()
                  if r["tenant_id"] == "spender"]
         self.assertEqual((row["judge_usd_per_day"], row["time_zone"],
@@ -1168,6 +1258,58 @@ class Tenants(unittest.TestCase):
         self.assertIn("unknown time zone", bad.json()["error"])
         self.assertEqual(self.acme.put("/api/v1/tenants/acme/limits",
                                        json={"judge_usd_per_day": 1000}).status_code, 403)
+
+    def measure(self, force=True):
+        from evalservice import db, tenants
+        with db.connect(self.team.database.url) as conn:
+            return tenants.measure_storage(conn, force=force)
+
+    def test_pl1_r5_storage_is_measured_per_tenant_once_an_hour(self):
+        self.team.owner("INSERT INTO tenants VALUES ('measured', 'Measured')")
+        admin = self.team.member("measured-admin", "measured", "admin")
+        before = self.measure()["measured"]
+        self.assertLess(admin.post("/api/v1/evaluations",
+                                   json={"cases": one_case()}).status_code, 300)
+        sizes = self.measure()
+        self.assertGreater(sizes["measured"], before, "an evaluation adds bytes")
+        self.assertEqual(set(sizes), {r["tenant_id"] for r in
+                                      self.team.owner("SELECT tenant_id FROM tenants")})
+        self.assertIsNone(self.measure(force=False), "measured less than an hour ago")
+        self.team.owner("INSERT INTO tenants VALUES ('newcomer', 'Newcomer')")
+        self.assertIn("newcomer", self.measure(force=False), "a new tenant is measured at once")
+        [row] = [r for r in self.root.get("/api/v1/tenants").json()
+                 if r["tenant_id"] == "measured"]
+        self.assertEqual(row["storage_bytes"], sizes["measured"])
+        self.assertIsNotNone(row["storage_measured_at"])
+        self.assertIsNone(row["storage_mb"])
+
+    def test_pl1_r5_a_storage_limit_stops_writes_at_the_last_measurement(self):
+        from evalservice import tenants
+        self.team.owner("INSERT INTO tenants VALUES ('stored', 'Stored')")
+        admin = self.team.member("stored-admin", "stored", "admin")
+        set_ = self.root.put("/api/v1/tenants/stored/limits", json={"storage_mb": 2})
+        self.assertEqual((set_.status_code, set_.json()["storage_mb"]), (200, 2))
+        self.assertLess(admin.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "not measured yet: the write goes through")
+        self.measure()
+        self.assertLess(admin.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "under the limit")
+        self.team.owner("UPDATE tenant_storage SET bytes = %s WHERE tenant_id = 'stored'",
+                        (2 * tenants.MIB,))
+        full = admin.post("/api/v1/evaluations", json={"cases": one_case()})
+        self.assertEqual((full.status_code, full.json()["code"]), (507, "storage_full"))
+        self.assertIn("limit of 2 MiB", full.json()["error"])
+        imports = admin.post("/api/v1/imports", json={"tag": "prod"})
+        self.assertEqual((imports.status_code, imports.json()["code"]), (507, "storage_full"))
+        self.assertEqual(self.team.owner("SELECT count(*) AS n FROM jobs WHERE tenant_id = "
+                                         "'stored'")[0]["n"], 0)
+        self.assertLess(self.acme.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "another tenant is not affected")
+        self.assertEqual(self.root.put("/api/v1/tenants/stored/limits",
+                                       json={"storage_mb": 0}).status_code, 400)
+        self.root.put("/api/v1/tenants/stored/limits", json={"storage_mb": None})
+        self.assertLess(admin.post("/api/v1/evaluations", json={"cases": one_case()})
+                        .status_code, 300, "lifted")
 
     def test_sr3_a_default_limit_covers_tenants_without_their_own(self):
         from evalservice import app as service
@@ -1367,6 +1509,58 @@ class Reviews(unittest.TestCase):
                 self.assertEqual(self.audit_rows(), before)
         self.assertEqual(self.author.post("/api/v1/reviews", json={**self.item(), **note,
                                                                    "note": ""}).status_code, 400)
+
+    def test_b10_the_inbox_gathers_open_items_of_each_datasets_newest_evaluation(self):
+        self.team.owner("INSERT INTO tenants VALUES ('inbox', 'Inbox')")
+        ann, bo = (self.team.member(f"inbox-{n}", "inbox", "author") for n in ("ann", "bo"))
+        viewer = self.team.member("inbox-viewer", "inbox", "viewer")
+
+        def post(cases, dataset):
+            made = ann.post("/api/v1/evaluations", json={"cases": cases, "dataset_id": dataset})
+            self.assertEqual(made.status_code, 201, made.text)
+            return made.json()["evaluation_id"]
+        older = post(inline_cases(), "set-a")
+        newer_a = post(one_case(), "set-a")
+        newest = post(inline_cases()[1:], "set-b")   # ids hash the cases, not the dataset
+        sizes = {e: ann.get(f"/api/v1/evaluations/{e}/review-queue").json()["total"]
+                 for e in (newer_a, newest)}
+        n = sum(sizes.values())
+        self.assertGreater(sizes[newest], 2)
+
+        def inbox(client, status="open"):
+            found = client.get("/api/v1/review-inbox", params={"status": status})
+            self.assertEqual(found.status_code, 200, found.text)
+            return found.json()
+        first = inbox(ann)
+        self.assertEqual((first["evaluations"], first["wanted"], first["total"]), (2, 2, n))
+        self.assertEqual({i["evaluation_id"] for i in first["items"]}, {newer_a, newest},
+                         "an older evaluation of a dataset is left out")
+        self.assertEqual(first["items"][0]["evaluation_id"], newest, "newest first")
+
+        def review(client, item, decision):
+            keys = ("evaluation_id", "case_id", "version", "run_id")
+            made = client.post("/api/v1/reviews", json={**{k: item[k] for k in keys},
+                                                        "decision": decision, "note": "x"})
+            self.assertEqual(made.status_code, 201, made.text)
+        one, two = first["items"][0], first["items"][1]
+        review(ann, one, "agree")
+        self.assertEqual(inbox(ann)["total"], n - 1, "reviewed by me")
+        self.assertEqual(inbox(bo)["total"], n, "one reviewer of two")
+        review(bo, one, "agree")
+        review(ann, two, "agree")
+        review(bo, two, "disagree")
+        self.assertEqual(inbox(bo)["total"], n - 2)
+        def key(i):
+            return i["evaluation_id"], i["case_id"], i["version"], i["run_id"]
+        open_for_viewer = {key(i): i for i in inbox(viewer)["items"]}
+        self.assertNotIn(key(one), open_for_viewer, "two agree: done")
+        self.assertTrue(open_for_viewer[key(two)]["disagreement"], "two disagree: still open")
+        everything = inbox(ann, "all")
+        self.assertEqual(everything["total"], n)
+        self.assertEqual(sum(i["reviewed_by_me"] for i in everything["items"]), 2)
+        self.assertNotIn(older, {i["evaluation_id"] for i in everything["items"]})
+        self.assertEqual(ann.get("/api/v1/review-inbox", params={"status": "x"}).status_code,
+                         400)
 
     def test_the_service_cannot_change_or_delete_a_review(self):
         grants = {(r["table_name"], r["privilege_type"]) for r in self.team.owner(

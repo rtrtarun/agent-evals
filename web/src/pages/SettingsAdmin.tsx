@@ -38,7 +38,12 @@ export function Integrations() {
   });
   const lf = useFields({ host: "", public_key: "", secret_key: "" });
   const setModel = useSetModel();
-  const md = useFields({ model: "", api_key: "" });
+  const md = useFields({ model: "", api_key: "", base_url: "" });
+  const [provider, setProvider] = useState<Schemas["ModelSecret"]["provider"]>("anthropic");
+  const modelBody = (): Schemas["ModelSecret"] =>
+    provider === "ollama"
+      ? { provider, model: md.fields.model, base_url: md.fields.base_url }
+      : { provider, model: md.fields.model || null, api_key: md.fields.api_key };
   return (
     <section aria-labelledby="integrations-heading">
       <h2 id="integrations-heading">Integrations</h2>
@@ -122,31 +127,50 @@ export function Integrations() {
         </button>
         <MutationError mutation={langfuse} />
       </form>
-      <h3>Model, for synthetic drafts</h3>
+      <h3>Model, for synthetic drafts and the judge</h3>
       <p className="muted">
-        Generated drafts send the brief and up to three non-holdout cases to this provider. Leave the model empty for
-        the service default, Claude Sonnet 5.6. Claude Opus 5.6 needs an organization with 30-day data retention.
+        Generated drafts send the brief and up to three non-holdout cases to this provider. For Anthropic, leave the
+        model empty for the service default, Claude Sonnet 5.6; Claude Opus 5.6 needs an organization with 30-day
+        data retention. OpenAI and Ollama need a model name. An Ollama server on a private address must be allowed by
+        an operator.
       </p>
       <form
         className="stack"
         aria-label="Set up the model"
         onSubmit={(event) => {
           event.preventDefault();
-          setModel.mutate(
-            { provider: "anthropic", model: md.fields.model || null, api_key: md.fields.api_key },
-            { onSuccess: md.reset },
-          );
+          setModel.mutate(modelBody(), { onSuccess: md.reset });
         }}
       >
         <label>
-          Provider <input value="anthropic" readOnly />
+          Provider
+          <select
+            value={provider}
+            onChange={(e) => setProvider(e.target.value as Schemas["ModelSecret"]["provider"])}
+          >
+            <option value="anthropic">anthropic</option>
+            <option value="openai">openai</option>
+            <option value="ollama">ollama</option>
+          </select>
         </label>
         <label>
-          Model <input placeholder="service default: claude-sonnet-5-6" {...md.bind("model")} />
+          Model{" "}
+          <input
+            placeholder={provider === "anthropic" ? "service default: claude-sonnet-5-6" : "for example llama3.1:8b"}
+            required={provider !== "anthropic"}
+            {...md.bind("model")}
+          />
         </label>
-        <label>
-          API key <input type="password" required minLength={20} autoComplete="off" {...md.bind("api_key")} />
-        </label>
+        {provider === "ollama" ? (
+          <label>
+            Server address{" "}
+            <input type="url" required placeholder="https://ollama.example.com" {...md.bind("base_url")} />
+          </label>
+        ) : (
+          <label>
+            API key <input type="password" required minLength={20} autoComplete="off" {...md.bind("api_key")} />
+          </label>
+        )}
         <button type="submit" disabled={setModel.isPending}>
           Save model
         </button>
@@ -156,12 +180,16 @@ export function Integrations() {
   );
 }
 
+/** Bytes as MiB with one decimal, as the API measured them (PL1.R5). */
+const mib = (bytes: number) => (bytes / (1024 * 1024)).toFixed(1);
+
 function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
   const limit = useSetLimit();
   const remove = useDeleteTenant();
   const [cap, setCap] = useState(tenant.evaluations_per_hour?.toString() ?? "");
   const [judgeCap, setJudgeCap] = useState(tenant.judge_usd_per_day?.toString() ?? "");
   const [zone, setZone] = useState(tenant.time_zone ?? "UTC");
+  const [storageCap, setStorageCap] = useState(tenant.storage_mb?.toString() ?? "");
   const [confirm, setConfirm] = useState("");
   return (
     <tr>
@@ -181,6 +209,7 @@ function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
               evaluations_per_hour: cap ? Number(cap) : null,
               judge_usd_per_day: judgeCap ? Number(judgeCap) : null,
               time_zone: zone || "UTC",
+              storage_mb: storageCap ? Number(storageCap) : null,
             });
           }}
         >
@@ -195,10 +224,23 @@ function TenantRow({ tenant }: { tenant: Schemas["TenantRow"] }) {
             onChange={(e) => setJudgeCap(e.target.value)}
           />
           <input aria-label="Time zone" placeholder="UTC" value={zone} onChange={(e) => setZone(e.target.value)} />
+          <input
+            type="number"
+            min={1}
+            aria-label="Storage MiB"
+            placeholder="no storage limit"
+            value={storageCap}
+            onChange={(e) => setStorageCap(e.target.value)}
+          />
           <button type="submit">Set</button>
         </form>
         <p className="muted">
           Judge spend today: {usd(tenant.judge_spent_today_usd)} ({tenant.time_zone})
+        </p>
+        <p className="muted">
+          {tenant.storage_bytes === null || tenant.storage_bytes === undefined
+            ? "Storage: not measured yet (the worker measures every hour)."
+            : `Storage: ${mib(tenant.storage_bytes)} MiB, measured ${(tenant.storage_measured_at ?? "").replace("T", " ").slice(0, 16)} UTC.`}
         </p>
         <MutationError mutation={limit} />
       </td>
@@ -260,7 +302,7 @@ export function Tenants() {
                 <th scope="col">Tenant</th>
                 <th scope="col">Members</th>
                 <th scope="col">Evaluations</th>
-                <th scope="col">Limits: evaluations per hour, judge USD per day, time zone</th>
+                <th scope="col">Limits: evaluations per hour, judge USD per day, time zone, storage MiB</th>
                 <th scope="col">Delete (keeps the audit log)</th>
               </tr>
             </thead>

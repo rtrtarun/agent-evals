@@ -651,8 +651,9 @@ class ImportJob(Database):
             def __init__(self, keys, settings):
                 self.keys = keys
 
-            def fetch(self, tag, since, until, score, limit):
+            def fetch(self, tag, since, until, score, limit, ids=None):
                 Source.asked = (self.keys["host"], tag, since, score, limit)
+                Source.ids = ids
                 return records
 
         return {"trace_import": imports.install(self.settings(), Source, load_model)}, Source

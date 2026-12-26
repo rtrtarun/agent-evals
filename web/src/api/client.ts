@@ -130,6 +130,16 @@ export const useChecks = (eid?: string) =>
     queryFn: () => unwrap(client.GET("/api/v1/evaluations/{eid}/checks", { params: { path: { eid: eid! } } })),
   });
 
+export type VersionCost = Schemas["VersionCost"];
+
+/** PL15, backlog B9: recorded cost and latency per version. Shown, never graded. */
+export const useCosts = (eid?: string) =>
+  useQuery({
+    queryKey: ["costs", eid],
+    enabled: !!eid,
+    queryFn: () => unwrap(client.GET("/api/v1/evaluations/{eid}/costs", { params: { path: { eid: eid! } } })),
+  });
+
 export type Cluster = Schemas["Cluster"];
 export type ClusterQuery = NonNullable<paths["/api/v1/evaluations/{eid}/clusters"]["get"]["parameters"]["query"]>;
 
@@ -266,7 +276,16 @@ export const useReviewQueue = (eid?: string) =>
 export type ReviewRequest = Schemas["ReviewRequest"];
 
 export const useRecordReview = () =>
-  useWrite((body: ReviewRequest) => unwrap(client.POST("/api/v1/reviews", { body })), ["review-queue"]);
+  useWrite((body: ReviewRequest) => unwrap(client.POST("/api/v1/reviews", { body })), ["review-queue", "review-inbox"]);
+
+export type InboxItem = Schemas["InboxItem"];
+
+/** Backlog B10: review items across evaluations; open ones still want you. */
+export const useReviewInbox = (status: "open" | "all") =>
+  useQuery({
+    queryKey: ["review-inbox", status],
+    queryFn: () => unwrap(client.GET("/api/v1/review-inbox", { params: { query: { status } } })),
+  });
 
 // S14 audit log (PL3)
 
@@ -478,11 +497,37 @@ export const useDiscardJob = () =>
     JOB_QUERIES,
   );
 
+// Backlog B11: criteria_version picks a saved rubric; left out, the J1 rubric "1"
 export const useStartJudge = () =>
   useWrite(
-    (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/judge", { params: { path: { eid } } })),
+    ({ eid, criteria_version }: { eid: string; criteria_version?: string }) =>
+      unwrap(
+        client.POST("/api/v1/evaluations/{eid}/judge", {
+          params: { path: { eid } },
+          ...(criteria_version ? { body: { criteria_version } } : {}),
+        }),
+      ),
     JOB_QUERIES,
   );
+
+// Backlog B3: the evaluation's datasets, runs and scores to the tenant's Langfuse project
+export const useStartExport = () =>
+  useWrite(
+    (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/export", { params: { path: { eid } } })),
+    JOB_QUERIES,
+  );
+
+// Backlog B8.2: mirror the review queue into a Langfuse annotation queue (PL11.R6)
+export const useMirrorReviews = () =>
+  useWrite(
+    ({ eid, queue }: { eid: string; queue: string }) =>
+      unwrap(client.POST("/api/v1/evaluations/{eid}/review-queue/mirror", { params: { path: { eid } }, body: { queue } })),
+    JOB_QUERIES,
+  );
+
+// Backlog B6: a Langfuse import with sampling rules (PL21.R7, PL28.R4)
+export const useStartImport = () =>
+  useWrite((body: Schemas["ImportRequest"]) => unwrap(client.POST("/api/v1/imports", { body })), JOB_QUERIES);
 
 // M4.6 S5 judge tab (PL14): calibration over time, criteria versions and alignments
 

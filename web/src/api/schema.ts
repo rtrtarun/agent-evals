@@ -148,6 +148,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{eid}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Costs
+         * @description PL15: the assistant's recorded cost and latency per version (backlog B9).
+         */
+        get: operations["get_costs_api_v1_evaluations__eid__costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{eid}/compare": {
         parameters: {
             query?: never;
@@ -640,6 +660,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/review-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Review Inbox
+         * @description Backlog B10: the review items of each dataset's newest evaluation. open: those
+         *     you have not reviewed that still want a reviewer, or whose reviewers disagree.
+         */
+        get: operations["review_inbox_api_v1_review_inbox_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/reviews": {
         parameters: {
             query?: never;
@@ -945,6 +986,7 @@ export interface paths {
          * Start Judge
          * @description Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run
          *     without a judge result. Each run is one job; the run shows pending until it ends.
+         *     criteria_version picks the rubric: "1" by default, or one of the tenant's versions.
          */
         post: operations["start_judge_api_v1_evaluations__eid__judge_post"];
         delete?: never;
@@ -1053,7 +1095,8 @@ export interface paths {
         put?: never;
         /**
          * Post Rule
-         * @description Add a rule (PL18.R1). The target is stored encrypted. Audited.
+         * @description Add a rule (PL18.R1). The target is stored encrypted. A webhook rule gets a signing
+         *     secret, returned only here (backlog B2). Audited.
          */
         post: operations["post_rule_api_v1_alert_rules_post"];
         delete?: never;
@@ -1174,7 +1217,9 @@ export interface paths {
         get: operations["get_settings_api_v1_online_settings_get"];
         /**
          * Put Online
-         * @description Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.
+         * @description Turn online evaluation on or off, with the tag a trace must carry (D7) and the
+         *     request type of traces without a request_type tag (B12). Sets every field: one left
+         *     out is cleared. Audited.
          */
         put: operations["put_online_api_v1_online_settings_put"];
         post?: never;
@@ -1203,6 +1248,137 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{eid}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Export
+         * @description Queue a langfuse_export job: the evaluation's datasets, dataset runs and scores
+         *     go to the tenant's Langfuse project, as the CLI's --langfuse sends them. Audited.
+         */
+        post: operations["start_export_api_v1_evaluations__eid__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/evaluations/{eid}/review-queue/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Mirror
+         * @description Queue a langfuse_annotation job: the traces of the review queue's runs go into a
+         *     Langfuse annotation queue (PL11.R6). Export the evaluation first. Audited.
+         */
+        post: operations["start_mirror_api_v1_evaluations__eid__review_queue_mirror_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scim/v2/ServiceProviderConfig": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Service Provider */
+        get: operations["service_provider_api_v1_scim_v2_ServiceProviderConfig_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scim/v2/ResourceTypes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resource Types */
+        get: operations["resource_types_api_v1_scim_v2_ResourceTypes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scim/v2/Schemas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Schemas */
+        get: operations["schemas_api_v1_scim_v2_Schemas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scim/v2/Users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Users */
+        get: operations["list_users_api_v1_scim_v2_Users_get"];
+        put?: never;
+        /** Create User */
+        post: operations["create_user_api_v1_scim_v2_Users_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/scim/v2/Users/{scim_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get User */
+        get: operations["get_user_api_v1_scim_v2_Users__scim_id__get"];
+        /** Replace User */
+        put: operations["replace_user_api_v1_scim_v2_Users__scim_id__put"];
+        post?: never;
+        /** Delete User */
+        delete: operations["delete_user_api_v1_scim_v2_Users__scim_id__delete"];
+        options?: never;
+        head?: never;
+        /** Patch User */
+        patch: operations["patch_user_api_v1_scim_v2_Users__scim_id__patch"];
         trace?: never;
     };
 }
@@ -1336,6 +1512,46 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** AlertRuleCreated */
+        AlertRuleCreated: {
+            /** Rule Id */
+            rule_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "regression" | "pass_rate" | "label_mismatch" | "new_cluster" | "judge_agreement" | "unknown_tool" | "dead_letter" | "online_pass_rate";
+            /** Threshold */
+            threshold: number | null;
+            /**
+             * Channel
+             * @enum {string}
+             */
+            channel: "email" | "webhook";
+            /**
+             * Target
+             * @description the address, or the webhook's host
+             */
+            target: string;
+            /** Window Minutes */
+            window_minutes: number;
+            /** Muted Until */
+            muted_until: string | null;
+            /** Created By */
+            created_by: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Signing Secret
+             * @description A webhook rule's signing secret (whsec_...), shown only in this reply. Each post carries webhook-id, webhook-timestamp and webhook-signature: v1, then base64 HMAC-SHA256 of '<id>.<timestamp>.<body>' (backlog B2).
+             */
+            signing_secret: string | null;
         };
         /**
          * AlertRuleRequest
@@ -1730,6 +1946,11 @@ export interface components {
          * @description PL28: failing and partial results with the same check id and normalised reason.
          */
         Cluster: {
+            /**
+             * Key
+             * @description 16 hex characters of sha256(check id, reason); an import can take it to read live traces that failed the same way (PL28.R4)
+             */
+            key: string;
             /** Check Id */
             check_id: string;
             /**
@@ -2127,7 +2348,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_found" | "invalid" | "unauthorized" | "forbidden" | "conflict" | "too_large" | "rate_limited" | "unavailable";
+            code: "not_found" | "invalid" | "unauthorized" | "forbidden" | "conflict" | "too_large" | "rate_limited" | "unavailable" | "storage_full";
         };
         /** Evaluation */
         Evaluation: {
@@ -2339,11 +2560,35 @@ export interface components {
             until?: string | null;
             score?: components["schemas"]["ImportScore"] | null;
             /**
+             * Cluster
+             * @description PL28.R4: only live traces whose online score fell in this failure cluster (a cluster's key)
+             */
+            cluster?: string | null;
+            sample?: components["schemas"]["ImportSample"] | null;
+            /**
              * Limit
              * @description most traces to read
              * @default 100
              */
             limit: number;
+        };
+        /**
+         * ImportSample
+         * @description PL21.R7: keep a read trace if it calls a tool the grader does not know, or if it falls
+         *     in the share. The share hashes the trace id, so the same traces are always kept.
+         */
+        ImportSample: {
+            /**
+             * Share
+             * @description 0.05 keeps about 5%
+             */
+            share?: number | null;
+            /**
+             * New Tools
+             * @description keep traces that call a tool name the checks do not know
+             * @default false
+             */
+            new_tools: boolean;
         };
         /**
          * ImportScore
@@ -2356,6 +2601,45 @@ export interface components {
             min?: number | null;
             /** Max */
             max?: number | null;
+        };
+        /** InboxItem */
+        InboxItem: {
+            /** Evaluation Id */
+            evaluation_id: string;
+            /** Dataset Id */
+            dataset_id: string;
+            /**
+             * Ingested At
+             * Format: date-time
+             */
+            ingested_at: string;
+            /** Case Id */
+            case_id: string;
+            /** Version */
+            version: string;
+            /**
+             * Run Id
+             * @description null: the whole trial group
+             */
+            run_id: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "PASS" | "BORDERLINE" | "FAIL";
+            /** Review Reason */
+            review_reason: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "borderline" | "non_deterministic" | "judge_flags";
+            /** Reviewers */
+            reviewers: number;
+            /** Disagreement */
+            disagreement: boolean;
+            /** Reviewed By Me */
+            reviewed_by_me: boolean;
         };
         /** Integration */
         Integration: {
@@ -2460,8 +2744,24 @@ export interface components {
             provider: string;
             /** Model */
             model: string;
+            /**
+             * Criteria Version
+             * @description the rubric the queued jobs score with
+             */
+            criteria_version: string;
             /** Jobs */
             jobs: string[];
+        };
+        /**
+         * JudgeStart
+         * @description POST /evaluations/{id}/judge body, optional (backlog B11).
+         */
+        JudgeStart: {
+            /**
+             * Criteria Version
+             * @description the rubric: "1" (default) or a saved criteria version
+             */
+            criteria_version?: string | null;
         };
         /**
          * JudgedRun
@@ -2565,6 +2865,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Last Seen At
+             * @description the member's last request in this tenant, to the minute; null: not since this was recorded (backlog B10)
+             */
+            last_seen_at?: string | null;
         };
         /** MemberRequest */
         MemberRequest: {
@@ -2577,23 +2882,40 @@ export interface components {
             role: "viewer" | "author" | "maintainer" | "admin";
         };
         /**
+         * MirrorRequest
+         * @description Backlog B8.2 (PL11.R6): the Langfuse annotation queue, by name or id.
+         */
+        MirrorRequest: {
+            /** Queue */
+            queue: string;
+        };
+        /**
          * ModelSecret
-         * @description The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
-         *     Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`.
+         * @description The tenant's model: synthetic drafts (synth.py) and the judge job (judging.py).
+         *     Anthropic, OpenAI or a tenant's Ollama server (backlog B4). An Anthropic judge uses
+         *     EVALS_JUDGE_MODEL; OpenAI and Ollama use `model` for both.
          */
         ModelSecret: {
             /**
              * Provider
-             * @constant
+             * @enum {string}
              */
-            provider: "anthropic";
+            provider: "anthropic" | "openai" | "ollama";
             /**
              * Model
-             * @description a Claude model id, such as claude-opus-5-6; null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6)
+             * @description a model id, such as claude-opus-5-6, gpt-5.4 or llama3.1:8b. For anthropic, null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6); openai and ollama must name one
              */
             model?: string | null;
-            /** Api Key */
-            api_key: string;
+            /**
+             * Api Key
+             * @description needed for anthropic and openai; an Ollama server takes none
+             */
+            api_key?: string | null;
+            /**
+             * Base Url
+             * @description the Ollama server, such as https://ollama.example.com; for ollama only
+             */
+            base_url?: string | null;
         };
         /** OnlineDay */
         OnlineDay: {
@@ -2652,6 +2974,11 @@ export interface components {
             /** Tag */
             tag: string | null;
             /**
+             * Default Request Type
+             * @description the request type of a trace without a request_type tag (backlog B12)
+             */
+            default_request_type: string | null;
+            /**
              * Cursor
              * @description where the Langfuse poll got to
              */
@@ -2683,6 +3010,11 @@ export interface components {
              * @description a trace must carry this tag to be sampled; required when enabled (D7)
              */
             tag?: string | null;
+            /**
+             * Default Request Type
+             * @description the request type of a trace without a request_type:<type> tag; none leaves such traces not gradable (backlog B12)
+             */
+            default_request_type?: ("read_only" | "cleanup_unconfirmed" | "explanation") | null;
         };
         /** OnlineSummary */
         OnlineSummary: {
@@ -2797,6 +3129,31 @@ export interface components {
             title: string;
             /** Items */
             items: components["schemas"]["ReviewItem"][];
+        };
+        /**
+         * ReviewInbox
+         * @description Backlog B10: review items across the tenant's evaluations, newest first.
+         */
+        ReviewInbox: {
+            /**
+             * Total
+             * @description items that match, before the limit
+             */
+            total: number;
+            /**
+             * Evaluations
+             * @description evaluations read: the newest of each dataset
+             */
+            evaluations: number;
+            /**
+             * Wanted
+             * @description reviewers each item should have (PL11.R5)
+             */
+            wanted: number;
+            /** Truncated */
+            truncated: boolean;
+            /** Items */
+            items: components["schemas"]["InboxItem"][];
         };
         /** ReviewItem */
         ReviewItem: {
@@ -3077,6 +3434,8 @@ export interface components {
              * @default UTC
              */
             time_zone: string;
+            /** Storage Mb */
+            storage_mb?: number | null;
         };
         /** TenantLimitsRequest */
         TenantLimitsRequest: {
@@ -3096,6 +3455,11 @@ export interface components {
              * @default UTC
              */
             time_zone: string;
+            /**
+             * Storage Mb
+             * @description MiB the tenant may keep; writes stop with 507 at it; null: none
+             */
+            storage_mb?: number | null;
         };
         /** TenantRequest */
         TenantRequest: {
@@ -3142,6 +3506,18 @@ export interface components {
              * @default 0
              */
             judge_spent_today_usd: number;
+            /**
+             * Storage Mb
+             * @description the storage limit in MiB; null: none
+             */
+            storage_mb?: number | null;
+            /**
+             * Storage Bytes
+             * @description the last hourly measurement of the tenant's rows; null before the first
+             */
+            storage_bytes?: number | null;
+            /** Storage Measured At */
+            storage_measured_at?: string | null;
         };
         /** UserInfo */
         UserInfo: {
@@ -3182,6 +3558,43 @@ export interface components {
             prompt_version: string;
             /** Model */
             model: string;
+        };
+        /**
+         * VersionCost
+         * @description PL15, backlog B9: the assistant's recorded cost and latency for one version. Shown,
+         *     never graded; runs without a value are left out of that value's figures.
+         */
+        VersionCost: {
+            /** Version */
+            version: string;
+            /** Runs */
+            runs: number;
+            /**
+             * Cost Runs
+             * @description runs with a recorded cost_usd
+             */
+            cost_runs: number;
+            /** Cost Usd Total */
+            cost_usd_total: number | null;
+            /** Cost Usd Mean */
+            cost_usd_mean: number | null;
+            /**
+             * Latency Runs
+             * @description runs with a recorded latency_ms
+             */
+            latency_runs: number;
+            /**
+             * Latency Ms P50
+             * @description median, a recorded value (nearest rank)
+             */
+            latency_ms_p50: number | null;
+            /**
+             * Latency Ms P95
+             * @description 95th percentile, a recorded value (nearest rank)
+             */
+            latency_ms_p95: number | null;
+            /** Latency Ms Max */
+            latency_ms_max: number | null;
         };
         /**
          * VersionEntry
@@ -3792,6 +4205,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckStat"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_costs_api_v1_evaluations__eid__costs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionCost"][];
                 };
             };
             /** @description Bad Request */
@@ -5864,6 +6344,73 @@ export interface operations {
             };
         };
     };
+    review_inbox_api_v1_review_inbox_get: {
+        parameters: {
+            query?: {
+                status?: "open" | "all";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReviewInbox"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_review_api_v1_reviews_post: {
         parameters: {
             query?: never;
@@ -6731,7 +7278,7 @@ export interface operations {
     jobs_list_api_v1_jobs_get: {
         parameters: {
             query?: {
-                kind?: ("judge" | "langfuse_export" | "trace_import" | "online_score" | "synthetic_drafts" | "alert") | null;
+                kind?: ("judge" | "langfuse_export" | "trace_import" | "online_score" | "synthetic_drafts" | "alert" | "langfuse_annotation") | null;
                 status?: ("queued" | "running" | "done" | "failed" | "dead" | "discarded") | null;
                 limit?: number;
             };
@@ -7007,7 +7554,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JudgeStart"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {
@@ -7535,7 +8086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["AlertRule"];
+                    "application/json": components["schemas"]["AlertRuleCreated"];
                 };
             };
             /** @description Bad Request */
@@ -8069,6 +8620,730 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnlineReceived"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_export_api_v1_evaluations__eid__export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_mirror_api_v1_evaluations__eid__review_queue_mirror_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    service_provider_api_v1_scim_v2_ServiceProviderConfig_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resource_types_api_v1_scim_v2_ResourceTypes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    schemas_api_v1_scim_v2_Schemas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    list_users_api_v1_scim_v2_Users_get: {
+        parameters: {
+            query?: {
+                filter?: string;
+                startIndex?: number;
+                count?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_user_api_v1_scim_v2_Users_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_user_api_v1_scim_v2_Users__scim_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    replace_user_api_v1_scim_v2_Users__scim_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_user_api_v1_scim_v2_Users__scim_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_user_api_v1_scim_v2_Users__scim_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                scim_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Bad Request */

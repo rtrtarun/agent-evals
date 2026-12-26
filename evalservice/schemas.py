@@ -13,7 +13,7 @@ Label = Optional[Literal["good", "borderline", "bad"]]
 class Error(BaseModel):
     error: str
     code: Literal["not_found", "invalid", "unauthorized", "forbidden", "conflict",
-                  "too_large", "rate_limited", "unavailable"]
+                  "too_large", "rate_limited", "unavailable", "storage_full"]
 
 
 class Health(BaseModel):
@@ -137,6 +137,8 @@ class ClusterMember(BaseModel):
 
 class Cluster(BaseModel):
     """PL28: failing and partial results with the same check id and normalised reason."""
+    key: str = Field(description="16 hex characters of sha256(check id, reason); an import "
+                     "can take it to read live traces that failed the same way (PL28.R4)")
     check_id: str
     reason: str = Field(description="disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>")
     dimension: str
@@ -192,6 +194,22 @@ class CheckStat(BaseModel):
     fail: int
     not_applicable: int
     failure_rate: Optional[float] = Field(description="(fail + partial) / applicable results")
+
+
+class VersionCost(BaseModel):
+    """PL15, backlog B9: the assistant's recorded cost and latency for one version. Shown,
+    never graded; runs without a value are left out of that value's figures."""
+    version: str
+    runs: int
+    cost_runs: int = Field(description="runs with a recorded cost_usd")
+    cost_usd_total: Optional[float]
+    cost_usd_mean: Optional[float]
+    latency_runs: int = Field(description="runs with a recorded latency_ms")
+    latency_ms_p50: Optional[float] = Field(description="median, a recorded value "
+                                            "(nearest rank)")
+    latency_ms_p95: Optional[float] = Field(description="95th percentile, a recorded value "
+                                            "(nearest rank)")
+    latency_ms_max: Optional[float]
 
 
 class Comparison(BaseModel):
@@ -311,6 +329,9 @@ class Member(BaseModel):
     name: str
     role: Role
     created_at: datetime
+    last_seen_at: Optional[datetime] = Field(
+        None, description="the member's last request in this tenant, to the minute; null: "
+                          "not since this was recorded (backlog B10)")
 
 
 class MemberRequest(BaseModel):
@@ -382,6 +403,10 @@ class TenantRow(BaseModel):
     judge_usd_per_day: Optional[float] = None
     time_zone: str = "UTC"
     judge_spent_today_usd: float = Field(0.0, description="since the tenant's local midnight")
+    storage_mb: Optional[int] = Field(None, description="the storage limit in MiB; null: none")
+    storage_bytes: Optional[int] = Field(None, description="the last hourly measurement of "
+                                         "the tenant's rows; null before the first")
+    storage_measured_at: Optional[datetime] = None
 
 
 class TenantRequest(BaseModel):
@@ -406,6 +431,8 @@ class TenantLimitsRequest(BaseModel):
         None, ge=0.01, le=100_000, description="judge spend a day in USD (PL15.R3); null: none")
     time_zone: str = Field("UTC", min_length=1, max_length=64,
                            description="IANA name; the judge limit's day starts at its midnight")
+    storage_mb: Optional[int] = Field(None, ge=1, le=10_000_000, description="MiB the tenant "
+                                      "may keep; writes stop with 507 at it; null: none")
 
 
 class TenantLimits(BaseModel):
@@ -413,6 +440,7 @@ class TenantLimits(BaseModel):
     evaluations_per_hour: Optional[int]
     judge_usd_per_day: Optional[float] = None
     time_zone: str = "UTC"
+    storage_mb: Optional[int] = None
 
 
 IntegrationName = Literal["langfuse", "github", "model"]
@@ -518,6 +546,30 @@ class ReviewQueue(BaseModel):
     groups: list[ReviewGroup]
 
 
+class InboxItem(BaseModel):
+    evaluation_id: str
+    dataset_id: str
+    ingested_at: datetime
+    case_id: str
+    version: str
+    run_id: Optional[str] = Field(description="null: the whole trial group")
+    verdict: Verdict
+    review_reason: str
+    kind: QueueKind
+    reviewers: int
+    disagreement: bool
+    reviewed_by_me: bool
+
+
+class ReviewInbox(BaseModel):
+    """Backlog B10: review items across the tenant's evaluations, newest first."""
+    total: int = Field(description="items that match, before the limit")
+    evaluations: int = Field(description="evaluations read: the newest of each dataset")
+    wanted: int = Field(description="reviewers each item should have (PL11.R5)")
+    truncated: bool
+    items: list[InboxItem]
+
+
 # -- M3.1 redaction settings (PL19) ---------------------------------------------------------
 
 class RedactionPattern(BaseModel):
@@ -572,6 +624,21 @@ class ImportScore(BaseModel):
         return self
 
 
+class ImportSample(BaseModel):
+    """PL21.R7: keep a read trace if it calls a tool the grader does not know, or if it falls
+    in the share. The share hashes the trace id, so the same traces are always kept."""
+    model_config = ConfigDict(extra="forbid")
+    share: Optional[float] = Field(None, gt=0, le=1, description="0.05 keeps about 5%")
+    new_tools: bool = Field(False, description="keep traces that call a tool name the "
+                            "checks do not know")
+
+    @model_validator(mode="after")
+    def _some(self):
+        if self.share is None and not self.new_tools:
+            raise ValueError("sample: give share, new_tools or both")
+        return self
+
+
 class ImportRequest(BaseModel):
     """POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."""
     model_config = ConfigDict(extra="forbid")
@@ -579,7 +646,17 @@ class ImportRequest(BaseModel):
     since: Optional[datetime] = Field(None, description="traces that started at or after this")
     until: Optional[datetime] = Field(None, description="and before this")
     score: Optional[ImportScore] = None
+    cluster: Optional[str] = Field(None, pattern=r"^[0-9a-f]{16}$", description="PL28.R4: "
+                                   "only live traces whose online score fell in this failure "
+                                   "cluster (a cluster's key)")
+    sample: Optional[ImportSample] = None
     limit: int = Field(100, ge=1, le=1000, description="most traces to read")
+
+    @model_validator(mode="after")
+    def _one_filter(self):
+        if self.score is not None and self.cluster is not None:
+            raise ValueError("give score or cluster, not both")
+        return self
 
 
 class JobAttemptError(BaseModel):
@@ -608,12 +685,20 @@ class Job(BaseModel):
         None, description="every error, oldest first; only on GET /jobs/{id} and the actions")
 
 
+class JudgeStart(BaseModel):
+    """POST /evaluations/{id}/judge body, optional (backlog B11)."""
+    model_config = ConfigDict(extra="forbid")
+    criteria_version: Optional[str] = Field(
+        None, max_length=40, description='the rubric: "1" (default) or a saved criteria version')
+
+
 class JudgeQueued(BaseModel):
     """POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."""
     queued: int = Field(description="jobs queued now, including ones queued again")
     existing: int = Field(description="runs whose job is already queued, running or done")
     provider: str
     model: str
+    criteria_version: str = Field(description="the rubric the queued jobs score with")
     jobs: list[str]
 
 
@@ -733,6 +818,12 @@ class Alignment(BaseModel):
     runs: list[AlignmentRun]
 
 
+class MirrorRequest(BaseModel):
+    """Backlog B8.2 (PL11.R6): the Langfuse annotation queue, by name or id."""
+    model_config = ConfigDict(extra="forbid")
+    queue: str = Field(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f]+$")
+
+
 class ImportQueued(BaseModel):
     job: Job
     queued: bool = Field(description="false: the same import is already queued, running or done")
@@ -826,14 +917,30 @@ class DraftReject(BaseModel):
 # -- M3.4 synthetic drafts (PL17) ----------------------------------------------------------
 
 class ModelSecret(BaseModel):
-    """The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).
-    Only Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."""
+    """The tenant's model: synthetic drafts (synth.py) and the judge job (judging.py).
+    Anthropic, OpenAI or a tenant's Ollama server (backlog B4). An Anthropic judge uses
+    EVALS_JUDGE_MODEL; OpenAI and Ollama use `model` for both."""
     model_config = ConfigDict(extra="forbid")
-    provider: Literal["anthropic"]
-    model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9.-]{0,99}$", description=(
-        "a Claude model id, such as claude-opus-5-6; null means the service default "
-        "(EVALS_SYNTH_MODEL, claude-sonnet-5-6)"))
-    api_key: str = Field(min_length=20, max_length=300)
+    provider: Literal["anthropic", "openai", "ollama"]
+    model: Optional[str] = Field(None, pattern=r"^[a-z0-9][a-z0-9._:/-]{0,99}$", description=(
+        "a model id, such as claude-opus-5-6, gpt-5.4 or llama3.1:8b. For anthropic, null "
+        "means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6); openai and "
+        "ollama must name one"))
+    api_key: Optional[str] = Field(None, min_length=20, max_length=300, description=(
+        "needed for anthropic and openai; an Ollama server takes none"))
+    base_url: Optional[str] = Field(None, max_length=300, pattern=r"^https?://[^\s/?#@]+(/[^\s?#@]*)?$",
+                                    description="the Ollama server, such as "
+                                    "https://ollama.example.com; for ollama only")
+
+    @model_validator(mode="after")
+    def _fits_the_provider(self):
+        if self.provider in ("anthropic", "openai") and not self.api_key:
+            raise ValueError(f"{self.provider} needs an api_key")
+        if self.provider != "anthropic" and not self.model:
+            raise ValueError(f"{self.provider} needs a model")
+        if (self.provider == "ollama") != (self.base_url is not None):
+            raise ValueError("base_url is needed for ollama, and only for ollama")
+        return self
 
 
 class SynthRequest(BaseModel):
@@ -895,6 +1002,13 @@ class AlertRule(BaseModel):
     created_at: datetime
 
 
+class AlertRuleCreated(AlertRule):
+    signing_secret: Optional[str] = Field(
+        description="A webhook rule's signing secret (whsec_...), shown only in this reply. "
+                    "Each post carries webhook-id, webhook-timestamp and webhook-signature: "
+                    "v1, then base64 HMAC-SHA256 of '<id>.<timestamp>.<body>' (backlog B2).")
+
+
 class Alert(BaseModel):
     alert_id: str
     rule_id: str
@@ -929,11 +1043,16 @@ class OnlineSettingsRequest(BaseModel):
     tag: Optional[str] = Field(None, min_length=1, max_length=100,
                                description="a trace must carry this tag to be sampled; "
                                            "required when enabled (D7)")
+    default_request_type: Optional[Literal["read_only", "cleanup_unconfirmed", "explanation"]] = \
+        Field(None, description="the request type of a trace without a request_type:<type> "
+                                "tag; none leaves such traces not gradable (backlog B12)")
 
 
 class OnlineSettings(BaseModel):
     enabled: bool
     tag: Optional[str]
+    default_request_type: Optional[str] = Field(
+        description="the request type of a trace without a request_type tag (backlog B12)")
     cursor: Optional[datetime] = Field(description="where the Langfuse poll got to")
     updated_by: Optional[str]
     updated_at: Optional[datetime]

@@ -77,19 +77,53 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Start Grafana with the provisioned data source and dashboards (M4.2)
+      # B9 (PL6.R4): Langfuse's ClickHouse, as Langfuse v4.105.0 pins it, with the read-only
+      # user Grafana signs in as and a seeded scores table.
+      - name: Start ClickHouse with the read-only Grafana user
+        run: |
+          docker network create evals-ci
+          docker run -d --name evals-clickhouse --network evals-ci \
+            -e CLICKHOUSE_USER=clickhouse -e CLICKHOUSE_PASSWORD=ci-only-throwaway \
+            -e GRAFANA_CLICKHOUSE_PASSWORD=ci-only-grafana \
+            -v "$PWD/deploy/langfuse/clickhouse-grafana-user.xml:/etc/clickhouse-server/users.d/grafana.xml:ro" \
+            clickhouse/clickhouse-server:26.3.62.3
+          for i in $(seq 1 60); do
+            docker exec evals-clickhouse clickhouse-client --user clickhouse \
+              --password ci-only-throwaway -q "SELECT 1" >/dev/null 2>&1 && break
+            sleep 2
+          done
+          docker exec -i evals-clickhouse clickhouse-client --user clickhouse \
+            --password ci-only-throwaway --multiquery < deploy/grafana/testdata/langfuse-scores.sql
+      - name: The Grafana user can read scores and nothing else
+        run: |
+          docker exec evals-clickhouse clickhouse-client --user grafana \
+            --password ci-only-grafana -q "SELECT count() FROM scores"
+          ! docker exec evals-clickhouse clickhouse-client --user grafana \
+            --password ci-only-grafana -q "INSERT INTO scores (id) VALUES ('x')"
+      - name: Start Grafana with the provisioned data sources, plugin and dashboards (M4.2, B9)
         run: >-
-          docker run -d --name evals-grafana -p 127.0.0.1:3000:3000
+          docker run -d --name evals-grafana --network evals-ci -p 127.0.0.1:3000:3000
           -e GF_SECURITY_ADMIN_PASSWORD=ci-only-throwaway
           -e GF_ANALYTICS_REPORTING_ENABLED=false
+          -e GF_PLUGINS_PREINSTALL=
+          -e GF_PLUGINS_PREINSTALL_SYNC=grafana-clickhouse-datasource@4.26.0
+          -e GF_PLUGINS_PREINSTALL_AUTO_UPDATE=false
+          -e LANGFUSE_CLICKHOUSE_HOST=evals-clickhouse
+          -e LANGFUSE_CLICKHOUSE_PORT=8123
+          -e LANGFUSE_CLICKHOUSE_USER=grafana
+          -e LANGFUSE_CLICKHOUSE_PASSWORD=ci-only-grafana
           -v "$PWD/deploy/grafana/provisioning:/etc/grafana/provisioning:ro"
           -v "$PWD/deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro"
           grafana/grafana:13.4.1
-      - name: The dashboards load with no missing data source (PL6.T2)
-        run: python deploy/grafana/check.py http://127.0.0.1:3000 ci-only-throwaway
-      - name: Grafana's log when the check fails
+      - name: The dashboards load with no missing data source, and the ClickHouse queries return rows (PL6.T2)
+        run: >-
+          python deploy/grafana/check.py http://127.0.0.1:3000 ci-only-throwaway
+          --queries project=ci-project
+      - name: Grafana's and ClickHouse's logs when the check fails
         if: failure()
-        run: docker logs evals-grafana
+        run: |
+          docker logs evals-grafana
+          docker logs evals-clickhouse
 
   service:
     name: Service with Postgres
@@ -113,9 +147,10 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - name: Install the service, pytest and the OpenAPI validator (CI only)
+      - name: Install the service, pytest, the Langfuse SDK and the OpenAPI validator (CI only)
         run: |
-          python -m pip install --quiet -r requirements-service.txt -r requirements-pytest.txt
+          python -m pip install --quiet -r requirements-service.txt -r requirements-pytest.txt \
+            -r requirements-langfuse.txt
           python -m pip install --quiet openapi-spec-validator==0.9.0
       - name: All tests, with the database
         run: python -m unittest -v

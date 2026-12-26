@@ -36,7 +36,14 @@ def create(conn, user_id):
         active = tenants[0]["tenant_id"] if len(tenants) == 1 else None
         conn.execute("INSERT INTO sessions (token_sha256, user_id, active_tenant, csrf_token) "
                      "VALUES (%s, %s, %s, %s)", (digest(token), user_id, active, csrf))
+        if active:
+            seen(conn, user_id, active, datetime.now(timezone.utc))
     return token
+
+
+def seen(conn, user_id, tenant_id, at):
+    """Backlog B10: the member's last_seen_at in that tenant (migration 0030)."""
+    conn.execute("SELECT evals_member_seen(%s, %s, %s)", (user_id, tenant_id, at))
 
 
 def lookup(conn, token, settings, now=None):
@@ -55,14 +62,16 @@ def lookup(conn, token, settings, now=None):
         if idle or old:
             conn.execute("DELETE FROM sessions WHERE token_sha256 = %s", (hashed,))
             return None
-        if now - found["last_seen"] > TOUCH_AFTER:
-            conn.execute("UPDATE sessions SET last_seen = %s WHERE token_sha256 = %s",
-                         (now, hashed))
         role = None
         if found["active_tenant"]:
             member = conn.execute("SELECT role FROM memberships WHERE tenant_id = %s AND "
                                   "user_id = %s", (found["active_tenant"], found["user_id"]))
             role = (member.fetchone() or {}).get("role")
+        if now - found["last_seen"] > TOUCH_AFTER:
+            conn.execute("UPDATE sessions SET last_seen = %s WHERE token_sha256 = %s",
+                         (now, hashed))
+            if role:
+                seen(conn, found["user_id"], found["active_tenant"], now)
     return {**found, "token_sha256": hashed, "role": role,
             "active_tenant": found["active_tenant"] if role else None}
 
@@ -81,6 +90,7 @@ def switch(conn, user_id, token_sha256, tenant_id):
             return False
         conn.execute("UPDATE sessions SET active_tenant = %s WHERE token_sha256 = %s",
                      (tenant_id, token_sha256))
+        seen(conn, user_id, tenant_id, datetime.now(timezone.utc))
     return True
 
 

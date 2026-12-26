@@ -1,6 +1,6 @@
 # M2.5 Human review and draft pull requests (PL11)
 
-**Status: built.** The S8 queue screen and the S3 review panel come with the UI stage. Mirroring to a Langfuse annotation queue (PL11.R6, a should) is not built.
+**Status: built.** The S8 queue screen and the S3 review panel come with the UI stage. Mirroring to a Langfuse annotation queue (PL11.R6, a should) is not built here. It came in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6).
 
 | | |
 |---|---|
@@ -51,6 +51,7 @@ Both tables have row-level security, the `platform` policy for tenant export and
 | Route | Least role | Does |
 |---|---|---|
 | `GET /evaluations/{id}/review-queue` | viewer | The report's queue in three groups (`borderline`, `non_deterministic`, `judge_flags`), with counts. Each item carries its reviews (oldest first), the number of reviewers, and `disagreement` |
+| `GET /review-inbox?status=open\|all` | viewer | Added in backlog B10: the queues of each dataset's newest evaluation in one list. Open means not reviewed by you, with fewer than two reviewers or a disagreement ([10-last-seen-inbox.md](../backlog/10-last-seen-inbox.md)) |
 | `POST /reviews` | author | Stores a review and one `review.record` audit row, in one transaction. 201 with the review and its draft change, if any |
 | `GET /reviews/{review_id}` | viewer | One review with its draft change's status |
 
@@ -139,7 +140,7 @@ Totals: 213 tests. Without the optional packages and a database, 79 skip: 70 of 
 
 ## Differences from the plan, and limits
 
-- **No Langfuse annotation queue (PL11.R6, a should).** The service does not call Langfuse yet (see M2.2). It fits as a second consumer of the same review rows.
+- **No Langfuse annotation queue (PL11.R6, a should).** The service does not call Langfuse yet (see M2.2). It fits as a second consumer of the same review rows. Built in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6) as a job that reads the report's queue.
 - **A `failed` draft is not retried.** The review and the proposal are kept, so a retry route or job can be added; M4's job runner is the natural place.
 - **One file per pull request.** A reviewer who wants several cases changed records several reviews.
 - **GitHub.com only.** The API host is fixed. GitHub Enterprise Server would need the host in the integration settings.

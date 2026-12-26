@@ -1085,6 +1085,7 @@ All routes are under `/api/v1`, need a session or API key from M2 on, and are sc
 | `GET /versions/{name}/prompt?evaluation=` | PL16 | M3 | viewer |
 | `GET /jobs?kind=&status=`, `GET /jobs/{id}` (with every error), `POST /jobs/{id}/retry`, `POST /jobs/{id}/discard` | PL5 | M4 | author (one job: viewer); act maintainer |
 | `POST /evaluations/{id}/judge` (one advisory judge job per run) | PL5.R6 | M4 | maintainer |
+| `POST /evaluations/{id}/export` (one `langfuse_export` job, to the tenant's Langfuse) | PL5.R1 | M4 (backlog B3) | maintainer |
 | `GET /alert-rules`, `GET /alerts`, `GET /alert-mutes` | PL18 | M4 | viewer |
 | `POST/DELETE /alert-rules`, `POST /alert-rules/{id}/mute` | PL18 | M4 | maintainer (`alerts.manage`) |
 | `GET /judge/calibration?model=`, `GET /judge/criteria` | PL14 | M4 | viewer (`GET /judge/criteria`: maintainer) |

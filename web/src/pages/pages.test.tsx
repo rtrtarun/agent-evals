@@ -175,6 +175,35 @@ describe("S2 runs", () => {
     expect(second).toHaveTextContent("5.4 s");
   });
 
+  it("shows the API's cost and latency per version, only when something is recorded (PL15, B9)", async () => {
+    const version = { version: "v2", runs: 2, cost_runs: 1, cost_usd_total: 0.004, cost_usd_mean: 0.004 };
+    const latency = { latency_runs: 2, latency_ms_p50: 50.5, latency_ms_p95: 5400, latency_ms_max: 5400 };
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/runs`]: [RUN],
+      [`/evaluations/${EID}/costs`]: [{ ...version, ...latency }],
+    });
+    renderAt(`/runs?e=${EID}`);
+    const table = (await screen.findByText(/Cost and latency by version/)).closest("table")!;
+    const row = within(table).getByRole("cell", { name: "v2" }).closest("tr")!;
+    expect(row).toHaveTextContent("$0.0040");
+    expect(row).toHaveTextContent("50.5 ms");
+    expect(row).toHaveTextContent("5.4 s");
+  });
+
+  it("hides the cost table when no run has a cost or latency", async () => {
+    const empty = { cost_runs: 0, cost_usd_total: null, cost_usd_mean: null, latency_runs: 0 };
+    const none = { latency_ms_p50: null, latency_ms_p95: null, latency_ms_max: null };
+    fakeApi({
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/runs`]: [RUN],
+      [`/evaluations/${EID}/costs`]: [{ version: "v2", runs: 1, ...empty, ...none }],
+    });
+    renderAt(`/runs?e=${EID}`);
+    await screen.findByRole("link", { name: "t3" });
+    expect(screen.queryByText(/Cost and latency by version/)).not.toBeInTheDocument();
+  });
+
   it("has an empty state for no matches", async () => {
     fakeApi({ "/evaluations": [EVALUATION_SUMMARY], [`/evaluations/${EID}/runs`]: [] });
     renderAt(`/runs?e=${EID}&verdict=PASS`);

@@ -1,5 +1,12 @@
 import { Link, useSearchParams } from "react-router";
-import { useClusters, useEvaluations, useRuns, type RunFilters, type Verdict as VerdictType } from "../api/client";
+import {
+  useClusters,
+  useCosts,
+  useEvaluations,
+  useRuns,
+  type RunFilters,
+  type Verdict as VerdictType,
+} from "../api/client";
 import { Label, Verdict } from "../components/Badges";
 import { ClusterTable } from "../components/Clusters";
 import { ErrorState, Loading, Query } from "../components/States";
@@ -187,7 +194,48 @@ export function Runs() {
           </table>
         )}
       </Query>
+      <CostSummary eid={eid} />
     </>
+  );
+}
+
+/** PL15: the assistant's recorded cost and latency per version, as the API sums them. */
+function CostSummary({ eid }: { eid?: string }) {
+  const costs = useCosts(eid);
+  const recorded = costs.data?.some((v) => v.cost_runs > 0 || v.latency_runs > 0);
+  if (!costs.isSuccess || !recorded) return null;
+  return (
+    <table>
+      <caption>Cost and latency by version, as recorded in traces. Never graded.</caption>
+      <thead>
+        <tr>
+          <th scope="col">Version</th>
+          <th scope="col">Runs</th>
+          <th scope="col">With cost</th>
+          <th scope="col">Total cost</th>
+          <th scope="col">Mean cost</th>
+          <th scope="col">With latency</th>
+          <th scope="col">Latency p50</th>
+          <th scope="col">Latency p95</th>
+          <th scope="col">Latency max</th>
+        </tr>
+      </thead>
+      <tbody>
+        {costs.data.map((v) => (
+          <tr key={v.version}>
+            <td>{v.version}</td>
+            <td>{v.runs}</td>
+            <td>{v.cost_runs}</td>
+            <td>{usd(v.cost_usd_total)}</td>
+            <td>{usd(v.cost_usd_mean)}</td>
+            <td>{v.latency_runs}</td>
+            <td>{duration(v.latency_ms_p50)}</td>
+            <td>{duration(v.latency_ms_p95)}</td>
+            <td>{duration(v.latency_ms_max)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

@@ -216,7 +216,7 @@ class LangfuseSource:
                 ids.append(trace_id)
         return ids
 
-    def trace_ids(self, http, tag, since=None, until=None, score=None, limit=100):
+    def trace_ids(self, http, tag, since=None, until=None, score=None, limit=100, only=None):
         tagged = {"type": "arrayOptions", "column": "traceTags", "operator": "any of",
                   "value": [tag]}
         params = {"fields": "core", "isRootObservation": "true", "limit": PAGE}
@@ -225,8 +225,8 @@ class LangfuseSource:
         if until:
             params["toStartTime"] = until
         filters = [[tagged]]
-        if score:
-            scored = self._scored(http, score, since, until)
+        if score or only is not None:
+            scored = list(only) if only is not None else self._scored(http, score, since, until)
             filters = [[tagged, {"type": "stringOptions", "column": "traceId",
                                  "operator": "any of", "value": scored[i:i + IDS_PER_FILTER]}]
                        for i in range(0, len(scored), IDS_PER_FILTER)]
@@ -255,14 +255,15 @@ class LangfuseSource:
             if self._http is None:
                 http.close()
 
-    def fetch(self, tag, since=None, until=None, score=None, limit=100):
-        """TraceRecords for the traces with this tag (D7), in memory only."""
+    def fetch(self, tag, since=None, until=None, score=None, limit=100, ids=None):
+        """TraceRecords for the traces with this tag (D7), in memory only. ids, if given,
+        keeps only those traces (PL28.R4); they must still carry the tag."""
         if not isinstance(tag, str) or not tag:
             raise SourceError("a tag is required (D7)")
         limit = max(1, min(int(limit), MAX_LIMIT))
         return self._session(lambda http: [
             self._record(http, trace_id)
-            for trace_id in self.trace_ids(http, tag, since, until, score, limit)])
+            for trace_id in self.trace_ids(http, tag, since, until, score, limit, ids)])
 
     def ids(self, tag, since=None, until=None, limit=MAX_LIMIT):
         """The ids of the traces with this tag (D7), without reading them (M4.8)."""

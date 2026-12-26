@@ -123,7 +123,7 @@ def start(conn, ctx, settings, eid, versions, runs=None):
                                  "of the evaluation with a judge input")
         if not picked:
             raise judging.NotJudgeable(f"evaluation {eid} has no labelled runs to align on")
-        model = settings.judge_model
+        model = judging.judge_model(config, settings)
         material = json.dumps([eid, config["provider"], model, versions, picked])
         aid = "al_" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]
         made = conn.execute(

@@ -62,6 +62,7 @@ export function Members() {
                 <th scope="col">Name</th>
                 <th scope="col">Role</th>
                 <th scope="col">Member since</th>
+                <th scope="col">Last seen</th>
                 <th scope="col">
                   <span className="sr-only">Remove</span>
                 </th>
@@ -80,6 +81,7 @@ export function Members() {
                     />
                   </td>
                   <td>{when(m.created_at)}</td>
+                  <td>{m.last_seen_at ? when(m.last_seen_at) : <span className="muted">not recorded</span>}</td>
                   <td>
                     {m.user_id === me.data?.user?.user_id ? (
                       <span className="muted">you</span>

@@ -18,6 +18,13 @@ try:
 except ImportError:
     anthropic = None
 NEEDS_ANTHROPIC = unittest.skipIf(anthropic is None, "needs requirements-judge.txt (anthropic)")
+try:
+    import openai
+except ImportError:
+    openai = None
+NEEDS_OPENAI = unittest.skipIf(openai is None, "needs requirements-service.txt (openai)")
+PUBLIC = [(2, 1, 6, "", ("93.184.215.14", 443))]
+PRIVATE = [(2, 1, 6, "", ("10.0.0.7", 443))]
 
 
 def sample(name="savings"):
@@ -162,14 +169,82 @@ class Unit(unittest.TestCase):
         if importlib.util.find_spec("fastapi") is None:
             self.skipTest("needs requirements-service.txt")
         code = ("import sys, evalsuite.api, evalservice.app, evalservice.synth; "
-                "print('anthropic' in sys.modules)")
+                "print('anthropic' in sys.modules, 'openai' in sys.modules)")
         done = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True,
                               text=True, check=True)
-        self.assertEqual(done.stdout.strip(), "False")
+        self.assertEqual(done.stdout.strip(), "False False")
 
     def test_only_known_providers(self):
         with self.assertRaises(self.synth.ModelError):
             self.synth.build_model({"provider": "elsewhere", "api_key": "k"})
+
+    def test_b4_openai_and_ollama_use_the_tenant_model(self):
+        build = self.synth.build_model
+        made = build({"provider": "openai", "api_key": "k", "model": "gpt-5.4"})
+        self.assertEqual((type(made).__name__, made.model), ("OpenAIModel", "gpt-5.4"))
+        made = build({"provider": "ollama", "base_url": "https://ollama.example.com/",
+                      "model": "llama3.1:8b"})
+        self.assertEqual((type(made).__name__, made.model), ("OllamaModel", "llama3.1:8b"))
+
+    def test_b4_the_integration_fits_its_provider(self):
+        try:
+            from pydantic import ValidationError
+        except ImportError:
+            self.skipTest("needs requirements-service.txt")
+
+        from evalservice.schemas import ModelSecret
+        key = "sk-test-" + "x" * 30
+        ModelSecret(provider="anthropic", api_key=key)
+        ModelSecret(provider="openai", model="gpt-5.4", api_key=key)
+        ModelSecret(provider="ollama", model="llama3.1:8b", base_url="http://ollama:11434")
+        for bad in ({"provider": "anthropic"}, {"provider": "openai", "api_key": key},
+                    {"provider": "openai", "model": "gpt-5.4"},
+                    {"provider": "ollama", "model": "llama3.1"},
+                    {"provider": "ollama", "base_url": "https://o.example.com"},
+                    {"provider": "anthropic", "api_key": key, "base_url": "https://o.example.com"},
+                    {"provider": "ollama", "model": "m", "base_url": "https://u:p@o.example.com"},
+                    {"provider": "ollama", "model": "m", "base_url": "ftp://o.example.com"}):
+            with self.subTest(bad=bad), self.assertRaises(ValidationError):
+                ModelSecret(**bad)
+
+    def test_b4_sr7_an_ollama_server_must_be_public_or_allowed(self):
+        check = self.synth.check_ollama
+        check("https://ollama.example.com", resolve=lambda *a: PUBLIC)
+        check("http://ollama:11434", ("ollama",))
+        check("https://ollama.example.com", ("ollama.example.com",), resolve=lambda *a: PRIVATE)
+        for url, resolve, says in (("http://ollama.example.com", PUBLIC, "plain http"),
+                                   ("https://ollama.example.com", PRIVATE, "private address"),
+                                   ("file:///etc/passwd", PUBLIC, "http or https")):
+            with self.subTest(url=url), self.assertRaises(self.synth.ModelError) as caught:
+                check(url, resolve=lambda *a, r=resolve: r)
+            self.assertIn(says, str(caught.exception))
+
+    def test_b4_ollama_is_called_over_http_with_the_schema(self):
+        http = FakeHttp(200, {"message": {"content": json.dumps({"cases": [generated()]})},
+                              "done_reason": "stop", "prompt_eval_count": 7, "eval_count": 9})
+        model = self.synth.OllamaModel("https://ollama.example.com/", "llama3.1:8b", http,
+                                       resolve=lambda *a: PUBLIC)
+        data, usage = model.generate("system text", "user text", self.synth.SCHEMA)
+        self.assertEqual((len(data["cases"]), usage), (1, {"input_tokens": 7, "output_tokens": 9}))
+        url, body = http.sent[0]
+        self.assertEqual(url, "https://ollama.example.com/api/chat")
+        self.assertEqual((body["model"], body["stream"], body["format"]),
+                         ("llama3.1:8b", False, self.synth.SCHEMA))
+        self.assertEqual(body["messages"], [{"role": "system", "content": "system text"},
+                                            {"role": "user", "content": "user text"}])
+
+    def test_b4_an_ollama_failure_says_what_without_the_reply(self):
+        for http, says in ((FakeHttp(500, {"error": "secret"}), "answered 500"),
+                           (FakeHttp(200, {"message": {"content": "secret"}}), "not JSON"),
+                           (FakeHttp(200, {"message": {"content": "{}"}, "done_reason": "length"}),
+                            "cut off"),
+                           (FakeHttp(ConnectionError("secret")), "could not be reached")):
+            model = self.synth.OllamaModel("https://ollama.example.com", "m", http,
+                                           resolve=lambda *a: PUBLIC)
+            with self.subTest(says=says), self.assertRaises(self.synth.ModelError) as caught:
+                model.generate("s", "u", self.synth.SCHEMA)
+            self.assertIn(says, str(caught.exception))
+            self.assertNotIn("secret", str(caught.exception))
 
     def test_the_default_model_is_sonnet_and_the_service_can_change_it(self):
         from unittest import mock
@@ -276,6 +351,67 @@ class Anthropic(unittest.TestCase):
                     "s", "u", synth.SCHEMA)
             self.assertNotIn("secret", str(caught.exception))
             self.assertIn(says, str(caught.exception))
+
+
+class FakeHttp:
+    def __init__(self, status, body=None):
+        self.status, self.body, self.sent = status, body, []
+
+    def post(self, url, json=None):
+        self.sent.append((url, json))
+        if isinstance(self.status, Exception):
+            raise self.status
+        body = self.body
+        return SimpleNamespace(status_code=self.status, json=lambda: body)
+
+
+@NEEDS_OPENAI
+class OpenAI(unittest.TestCase):
+    """Backlog B4: the pinned OpenAI SDK, against a mock transport."""
+
+    def client(self, status, body):
+        import httpx2
+        seen = {}
+
+        def handler(request):
+            seen.update(body=json.loads(request.content), path=request.url.path)
+            return httpx2.Response(status, json=body)
+
+        return openai.OpenAI(api_key="k" * 30, max_retries=0, http_client=(
+            openai.DefaultHttpxClient(transport=httpx2.MockTransport(handler)))), seen
+
+    @staticmethod
+    def completion(content, finish="stop"):
+        return {"id": "c1", "object": "chat.completion", "created": 0, "model": "gpt-5.4",
+                "choices": [{"index": 0, "finish_reason": finish, "message": {
+                    "role": "assistant", "content": content}}],
+                "usage": {"prompt_tokens": 5, "completion_tokens": 6, "total_tokens": 11}}
+
+    def test_b4_the_request_uses_structured_output_and_the_tenant_model(self):
+        from evalservice import synth
+        client, seen = self.client(200, self.completion(json.dumps({"cases": [generated()]})))
+        data, usage = synth.OpenAIModel("k" * 30, "gpt-5.4", client).generate(
+            "system text", "user text", synth.SCHEMA)
+        self.assertEqual((len(data["cases"]), usage), (1, {"input_tokens": 5, "output_tokens": 6}))
+        self.assertEqual(seen["path"], "/v1/chat/completions")
+        body = seen["body"]
+        self.assertEqual((body["model"], body["messages"][0]["content"], body["messages"][1]),
+                         ("gpt-5.4", "system text", {"role": "user", "content": "user text"}))
+        self.assertEqual(body["response_format"]["type"], "json_schema")
+        self.assertEqual(body["response_format"]["json_schema"]["schema"], synth.SCHEMA)
+
+    def test_b4_errors_and_cut_off_answers_name_no_reply_text(self):
+        from evalservice import synth
+        for status, body, says in (
+                (401, {"error": {"message": "secret detail"}}, "answered 401"),
+                (200, self.completion('{"cases": [ secret', "length"), "cut off"),
+                (200, self.completion("secret", "content_filter"), "declined"),
+                (200, self.completion("secret words"), "not JSON")):
+            client, _ = self.client(status, body)
+            with self.subTest(says=says), self.assertRaises(synth.ModelError) as caught:
+                synth.OpenAIModel("k" * 30, "gpt-5.4", client).generate("s", "u", synth.SCHEMA)
+            self.assertIn(says, str(caught.exception))
+            self.assertNotIn("secret", str(caught.exception))
 
 
 @NEEDS_DB

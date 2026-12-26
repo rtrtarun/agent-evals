@@ -1,6 +1,7 @@
 """M4.1 The advisory judge as a job (PL5.R6, D3).
 
-    POST /api/v1/evaluations/{id}/judge     queue one judge job per run without a result
+    POST /api/v1/evaluations/{id}/judge     queue one judge job per run without a result;
+                                            body {"criteria_version"}, optional (B11)
 
 The worker runs the CLI's own judge, DeepEval GEval through evalsuite.api (make_judge,
 judge_item), with the tenant's model integration key and EVALS_JUDGE_MODEL. What the judge
@@ -15,6 +16,12 @@ ids, the provider and the model, never recorded text.
 - Idempotent (PL5.R3): the job key is the sha256 of the evaluation, run, provider, model and
   criteria version, and a job whose result is already stored ends without a model call.
 - A judge error is stored as its type name only: a provider's message could quote the run.
+- A criteria version (backlog B11) may be named: built-in "1" (the default, the J1 rubric)
+  or one of the tenant's saved versions. The job scores with that version's steps for the
+  run's request type, and judge_results records the version. A run keeps one judge result,
+  so a run already judged is not judged again with another version; compare versions over
+  the same runs with an alignment. A default job's payload has no criteria_version, so its
+  key and payload are what they were before B11.
 - An alignment's jobs (M4.6, alignment.py) carry an alignment id and a criteria version.
   They score with that version's steps for the run's request type and store into
   alignment_results; they never change a run's own judge result or status.
@@ -27,13 +34,17 @@ from evalsuite.judge import base as judge_base
 
 from . import audit, jobs, scoped, spend, tracing, vault
 
-PROVIDER = "anthropic"   # the only model integration so far (ModelSecret)
+PROVIDERS = ("anthropic", "openai", "ollama")   # ModelSecret's providers (backlog B4)
 _RUN = ("tenant_id = %s AND evaluation_id = %s AND case_id = %s AND version = %s "
         "AND run_id = %s")
 
 
 class NotJudgeable(Exception):
     """The evaluation cannot be judged as asked: the message says why."""
+
+
+class UnknownCriteria(ValueError):
+    """The criteria version asked for is neither built-in nor the tenant's."""
 
 
 def key(payload):
@@ -46,14 +57,19 @@ def key(payload):
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
 
-def queue(conn, ctx, settings, eid):
+def queue(conn, ctx, settings, eid, criteria_version=None):
     """Queue a judge job for every run of evaluation eid that has no judge result, and
-    audit it, together. Returns {"queued", "existing", "provider", "model", "jobs"}, or None
-    if there is no such evaluation. Raises NotJudgeable."""
+    audit it, together. Returns {"queued", "existing", "provider", "model",
+    "criteria_version", "jobs"}, or None if there is no such evaluation. Raises
+    NotJudgeable, or UnknownCriteria for a version that is not built-in or the tenant's."""
+    version = criteria_version or judge_base.CRITERIA_VERSION
     with scoped.tx(conn, ctx):
         if conn.execute("SELECT 1 FROM evaluations WHERE tenant_id = %s AND evaluation_id = %s",
                         (ctx.tenant_id, eid)).fetchone() is None:
             return None
+        from . import alignment
+        if alignment.criteria(conn, ctx, version) is None:
+            raise UnknownCriteria(f"unknown criteria version {version}")
         config = _model(conn, ctx, settings)
         runs = conn.execute(
             "SELECT i.case_id, i.version, i.run_id, j.judge IS NOT NULL AS judged "
@@ -64,17 +80,21 @@ def queue(conn, ctx, settings, eid):
             raise NotJudgeable(f"evaluation {eid} was stored without judge inputs (before "
                                "M4.1); store it again to add them")
         found = {"queued": 0, "existing": 0, "provider": config["provider"],
-                 "model": settings.judge_model, "jobs": []}
+                 "model": judge_model(config, settings), "criteria_version": version,
+                 "jobs": []}
         for run in (r for r in runs if not r["judged"]):
             payload = {"evaluation_id": eid, "case_id": run["case_id"],
                        "version": run["version"], "run_id": run["run_id"],
                        "provider": found["provider"], "model": found["model"]}
+            if version != judge_base.CRITERIA_VERSION:
+                payload["criteria_version"] = version
             job, made = jobs.enqueue(conn, ctx, "judge", payload, key=key(payload))
             found["queued" if made else "existing"] += 1
             found["jobs"].append(job["job_id"])
         if found["queued"]:
             audit.record(conn, ctx, "judge.queue", f"evaluation:{eid}",
-                         {k: found[k] for k in ("queued", "provider", "model")})
+                         {k: found[k] for k in ("queued", "provider", "model",
+                                                "criteria_version")})
     return found
 
 
@@ -86,17 +106,23 @@ def _model(conn, ctx, settings):
                            f"({type(error).__name__})") from error
     if config is None:
         raise NotJudgeable("no model integration is set for this tenant (Settings)")
-    if config.get("provider") != PROVIDER:
-        raise NotJudgeable(f"the judge job supports the {PROVIDER} provider only")
+    if config.get("provider") not in PROVIDERS:
+        raise NotJudgeable(f"the judge job supports {', '.join(PROVIDERS)} only")
     return config
 
 
+def judge_model(config, settings):
+    """The judge's model: EVALS_JUDGE_MODEL for Anthropic, the integration's model for
+    OpenAI and Ollama (their tenants must name one, and the service has no default)."""
+    return settings.judge_model if config["provider"] == "anthropic" else config["model"]
+
+
 def install(settings, make=None):
-    """Register the judge handler. make(provider, model, api_key) builds the judge; tests
-    pass one that returns evalsuite's FakeJudge. The default judge is priced from the
-    settings' price table, so its calls count against a daily limit (PL15.R3)."""
-    build = make or (lambda provider, model, key: api.make_judge(
-        provider, model, key, settings.price(model)))
+    """Register the judge handler. make(provider, model, api_key, base_url=None) builds the
+    judge; tests pass one that returns evalsuite's FakeJudge. The default judge is priced
+    from the settings' price table, so its calls count against a daily limit (PL15.R3)."""
+    build = make or (lambda provider, model, key, base_url=None: api.make_judge(
+        provider, model, key, settings.price(model), base_url))
 
     @jobs.handler("judge")
     def judge(conn, ctx, payload):
@@ -115,14 +141,28 @@ def install(settings, make=None):
         row = conn.execute(f"SELECT item FROM judge_inputs WHERE {_RUN}", ids).fetchone()
         if row is None:
             raise jobs.JobError("the run has no judge input", retry=False)
-        steps = _steps(conn, ctx, payload, ids) if aligned else None
+        version = payload.get("criteria_version", judge_base.CRITERIA_VERSION)
+        steps = (_steps(conn, ctx, payload, ids)
+                 if aligned or version != judge_base.CRITERIA_VERSION else None)
         try:
             config = _model(conn, ctx, settings)
         except NotJudgeable as error:
             raise jobs.JobError(str(error), retry=False) from error
+        if config["provider"] != payload["provider"]:
+            raise jobs.JobError(f"the model integration is now {config['provider']}, not "
+                                f"{payload['provider']}; queue the judge again", retry=False)
+        extra = {}
+        if payload["provider"] == "ollama":   # SR-7 for the tenant's Ollama server (B4)
+            from .synth import ModelError, check_ollama
+            try:
+                check_ollama(config["base_url"], settings.ollama_hosts)
+            except ModelError as error:
+                raise jobs.JobError(str(error), retry="does not resolve" in str(error)) \
+                    from error
+            extra = {"base_url": config["base_url"]}
         spend.check(conn, ctx, payload["model"], settings.price(payload["model"]))
         try:
-            judge = build(payload["provider"], payload["model"], config["api_key"])
+            judge = build(payload["provider"], payload["model"], config.get("api_key"), **extra)
             with tracing.span("judge", {"evaluation.id": payload["evaluation_id"],
                                         "case.id": payload["case_id"],
                                         "version": payload["version"],
@@ -144,8 +184,7 @@ def install(settings, make=None):
             conn.execute("INSERT INTO judge_results (tenant_id, evaluation_id, case_id, "
                          "version, run_id, judge, criteria_version) VALUES "
                          "(%s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
-                         (*ids, json.dumps(entry, sort_keys=True),
-                          judge_base.CRITERIA_VERSION))
+                         (*ids, json.dumps(entry, sort_keys=True), version))
         spend.record(conn, ctx, ctx.actor.removeprefix("job:"), payload["evaluation_id"],
                      payload["model"], api.judge_usage(judge))
         return {"score": entry["score"], "passed": entry["passed"]}
@@ -180,7 +219,9 @@ def status_of(conn, ctx, eid, case_id, version, run_id):
 
 
 def register(app, auth, conn):
-    from fastapi import Depends, Response
+    from typing import Optional
+
+    from fastapi import Body, Depends, Response
     from starlette.exceptions import HTTPException
 
     from . import schemas
@@ -188,15 +229,20 @@ def register(app, auth, conn):
 
     @app.post("/api/v1/evaluations/{eid}/judge", response_model=schemas.JudgeQueued,
               status_code=202, **action("judge.start"))
-    def start_judge(eid: str, response: Response, c=Depends(conn),
+    def start_judge(eid: str, response: Response,
+                    body: Optional[schemas.JudgeStart] = Body(None), c=Depends(conn),
                     ctx=Depends(auth.require("judge.start"))):
         """Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run
-        without a judge result. Each run is one job; the run shows pending until it ends."""
+        without a judge result. Each run is one job; the run shows pending until it ends.
+        criteria_version picks the rubric: "1" by default, or one of the tenant's versions."""
         try:
             with tracing.span("judge.queue", {"evaluation.id": eid, "tenant": ctx.tenant_id}):
-                found = queue(c, ctx, app.state.settings, eid)
+                found = queue(c, ctx, app.state.settings, eid,
+                              body.criteria_version if body else None)
         except NotJudgeable as error:
             raise HTTPException(409, str(error)) from error
+        except UnknownCriteria as error:
+            raise HTTPException(400, str(error)) from error
         if found is None:
             raise HTTPException(404, f"no evaluation {eid}")
         response.headers["Location"] = "/api/v1/jobs?kind=judge"

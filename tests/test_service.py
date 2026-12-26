@@ -270,8 +270,8 @@ class Service(unittest.TestCase):
     def _remove(self, eid):
         import psycopg
         with psycopg.connect(self.database.url, autocommit=True) as conn:
-            for table in ("comparisons", "judge_results", "judge_inputs", "check_results",
-                          "run_results",
+            for table in ("comparisons", "judge_results", "judge_inputs", "export_inputs",
+                          "check_results", "run_results",
                           "manifests", "evaluations"):
                 conn.execute(f"DELETE FROM {table} WHERE evaluation_id = %s", (eid,))
 
@@ -313,7 +313,8 @@ class Service(unittest.TestCase):
                  and not r.path.startswith(("/api/v1/me", "/api/v1/auth", "/api/v1/audit",
                                             "/api/v1/tenants", "/api/v1/members",
                                             "/api/v1/api-keys", "/api/v1/integrations",
-                                            "/api/v1/redaction", "/api/v1/drafts"))
+                                            "/api/v1/redaction", "/api/v1/drafts",
+                                            "/api/v1/scim"))
                  and "review" not in r.path]
         self.assertGreaterEqual(len(paths), 13)
         writable = {"/api/v1/evaluations": "POST", "/api/v1/judge/criteria": "POST",
@@ -359,8 +360,10 @@ class Service(unittest.TestCase):
         self.assertTrue(doc["openapi"].startswith("3.1"))
         routes = {r.path for r in self.client.app.routes if r.path.startswith("/api/v1")}
         self.assertEqual(set(doc["paths"]) | {"/api/v1/openapi.json"}, routes)
-        self.assertTrue(all(set(item) <= {"get", "post", "put", "delete"}
-                            for item in doc["paths"].values()))
+        for path, item in doc["paths"].items():   # PATCH only where SCIM needs it (B8.3)
+            allowed = {"get", "post", "put", "delete"} | (
+                {"patch"} if path.startswith("/api/v1/scim/v2/Users/") else set())
+            self.assertLessEqual(set(item), allowed, path)
         if importlib.util.find_spec("openapi_spec_validator"):
             from openapi_spec_validator import validate
             validate(doc)

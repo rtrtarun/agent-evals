@@ -1,11 +1,16 @@
+import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import {
   can,
+  useClusters,
+  useCriteria,
   useDiscardJob,
   useJob,
   useJobs,
   useMe,
   useRetryJob,
+  useStartExport,
+  useStartImport,
   useStartJudge,
   type JobFilters,
   type Schemas,
@@ -14,7 +19,15 @@ import { JobStatus } from "../components/Badges";
 import { MutationError, Query } from "../components/States";
 import { useEvaluationId } from "../evaluation";
 
-const KINDS = ["judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts", "alert"] as const;
+const KINDS = [
+  "judge",
+  "langfuse_export",
+  "langfuse_annotation",
+  "trace_import",
+  "online_score",
+  "synthetic_drafts",
+  "alert",
+] as const;
 const STATUSES = ["queued", "running", "done", "failed", "dead", "discarded"] as const;
 const RETRYABLE = ["failed", "dead", "discarded"];
 const DISCARDABLE = ["queued", "failed", "dead"];
@@ -68,26 +81,138 @@ function Actions({ job, act }: { job: Schemas["Job"]; act: boolean }) {
   );
 }
 
-/** Queue the advisory judge for every run of the chosen evaluation without a result. */
+/** Queue the advisory judge for every run of the chosen evaluation without a result,
+ * with the J1 rubric or a saved criteria version (backlog B11). */
 function StartJudge() {
   const { eid } = useEvaluationId();
+  const me = useMe();
+  const criteria = useCriteria(can(me.data, "judge.align"));
   const start = useStartJudge();
+  const [version, setVersion] = useState("1");
   if (!eid) return null;
+  const choices = criteria.data ?? [];
   return (
     <p>
-      <button type="button" onClick={() => start.mutate(eid)} disabled={start.isPending}>
+      {choices.length > 1 && (
+        <>
+          <label>
+            Rubric{" "}
+            <select value={version} onChange={(event) => setVersion(event.target.value)}>
+              {choices.map((c) => (
+                <option key={c.version} value={c.version}>
+                  {c.version}: {c.name}
+                </option>
+              ))}
+            </select>
+          </label>{" "}
+        </>
+      )}
+      <button
+        type="button"
+        onClick={() => start.mutate({ eid, criteria_version: version === "1" ? undefined : version })}
+        disabled={start.isPending}
+      >
         Judge evaluation {eid}
       </button>{" "}
-      <span className="muted">Advisory: the judge never changes a verdict.</span>
+      <span className="muted">Advisory: the judge never changes a verdict. A judged run keeps its result.</span>
       {start.data && (
         <span role="status">
           {" "}
           {start.data.queued} jobs queued, {start.data.existing} already there ({start.data.provider}{" "}
-          {start.data.model}).
+          {start.data.model}), rubric {start.data.criteria_version}.
         </span>
       )}
       <MutationError mutation={start} />
     </p>
+  );
+}
+
+/** Queue a langfuse_export job for the chosen evaluation (backlog B3). */
+function StartExport() {
+  const { eid } = useEvaluationId();
+  const start = useStartExport();
+  if (!eid) return null;
+  return (
+    <p>
+      <button type="button" onClick={() => start.mutate(eid)} disabled={start.isPending}>
+        Export evaluation {eid} to Langfuse
+      </button>{" "}
+      <span className="muted">Uses the Langfuse integration in Settings. A second export adds nothing.</span>
+      {start.data && (
+        <span role="status">
+          {" "}
+          {start.data.queued ? "Export queued" : "Already queued or done"} as job {start.data.job.job_id}.
+        </span>
+      )}
+      <MutationError mutation={start} />
+    </p>
+  );
+}
+
+/** Queue a Langfuse import into drafts, with the sampling rules (PL21.R7, PL28.R4; backlog B6). */
+function StartImport() {
+  const { eid } = useEvaluationId();
+  const clusters = useClusters(eid);
+  const start = useStartImport();
+  const [tag, setTag] = useState("");
+  const [cluster, setCluster] = useState("");
+  const [share, setShare] = useState("");
+  const [newTools, setNewTools] = useState(false);
+  const [limit, setLimit] = useState("100");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const sample = share || newTools ? { ...(share ? { share: Number(share) / 100 } : {}), new_tools: newTools } : undefined;
+    start.mutate({ tag, limit: Number(limit), ...(cluster ? { cluster } : {}), ...(sample ? { sample } : {}) });
+  };
+  return (
+    <form onSubmit={submit} aria-label="Import traces">
+      <h2>Import traces from Langfuse</h2>
+      <p className="muted">
+        Traces become redacted drafts in the inbox. With no rule, every trace read is kept. A share keeps the same
+        traces every time.
+      </p>
+      <label>
+        Tag
+        <input value={tag} onChange={(e) => setTag(e.target.value)} required maxLength={200} />
+      </label>{" "}
+      <label>
+        Failure cluster
+        <select value={cluster} onChange={(e) => setCluster(e.target.value)}>
+          <option value="">any trace</option>
+          {(clusters.data ?? []).map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.check_id}: {c.reason}
+            </option>
+          ))}
+        </select>
+      </label>{" "}
+      <label>
+        Share (%)
+        <input type="number" min={0.01} max={100} step="any" value={share} onChange={(e) => setShare(e.target.value)} />
+      </label>{" "}
+      <label>
+        <input type="checkbox" checked={newTools} onChange={(e) => setNewTools(e.target.checked)} /> Keep traces with
+        tools the checks do not know
+      </label>{" "}
+      <label>
+        Most traces to read
+        <input type="number" min={1} max={1000} value={limit} onChange={(e) => setLimit(e.target.value)} required />
+      </label>{" "}
+      <button type="submit" disabled={start.isPending}>
+        Queue import
+      </button>
+      {cluster && (
+        <p className="muted">
+          Reads the live traces whose online score fell in this cluster. Online evaluation must be on.
+        </p>
+      )}
+      {start.data && (
+        <p role="status">
+          {start.data.queued ? "Import queued" : "Already queued or done"} as job {start.data.job.job_id}.
+        </p>
+      )}
+      <MutationError mutation={start} />
+    </form>
   );
 }
 
@@ -117,6 +242,8 @@ export function Jobs() {
         dead and waits here for a maintainer.
       </p>
       {can(me.data, "judge.start") && <StartJudge />}
+      {can(me.data, "export.start") && <StartExport />}
+      {can(me.data, "imports.create") && <StartImport />}
       <div className="filters">
         <label>
           Kind

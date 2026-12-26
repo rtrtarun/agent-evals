@@ -1,4 +1,4 @@
-"""Command line: python -m evalsuite {run,compare,bisect,dataset,serve,mcp,openapi}"""
+"""Command line: python -m evalsuite {run,compare,bisect,dataset,versions,serve,mcp,openapi}"""
 import argparse
 import json
 import sys
@@ -30,6 +30,9 @@ def _parser():
                      help="add the advisory model judge (needs requirements-judge.txt)")
     run.add_argument("--judge-model", help="judge model name (default per provider)")
     run.add_argument("--judge-cache", help="judge result cache (default: OUT/judge_cache.json)")
+    run.add_argument("--judge-criteria", metavar="FILE",
+                     help="judge with this criteria version, a JSON file of name, steps and "
+                     "by_request_type (default: the J1 rubric, version 1)")
     run.add_argument("--langfuse", action="store_true",
                      help="also export datasets, runs and scores to Langfuse (LANGFUSE_* env)")
     run.add_argument("--langfuse-prefix", default="agent-evals", help="Langfuse dataset prefix")
@@ -49,6 +52,13 @@ def _parser():
     dif = actions.add_parser("diff", help="cases added, removed or changed")
     dif.add_argument("old", help="a folder, or REV:FOLDER, for example main:cases")
     dif.add_argument("new", help="a folder, or REV:FOLDER")
+    vers = commands.add_parser("versions", help="write versions.json from Langfuse prompt "
+                               "management (PL16.R1); needs requirements-langfuse.txt")
+    vers.add_argument("--from-langfuse", required=True, metavar="PROMPT",
+                      help="the Langfuse prompt whose version labels name the versions")
+    vers.add_argument("--label", action="append",
+                      help="keep only this label (repeatable); each must exist")
+    vers.add_argument("--out", help="write here, such as cases/versions.json; default: print")
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -81,6 +91,22 @@ def main(argv=None):
             return 2
         print(json.dumps(found, indent=2) if args.json else "\n".join(_bisect.lines(found)))
         return 0
+    if args.command == "versions":
+        from . import langfuse_export, langfuse_prompts
+        from .models import InputError
+        try:
+            found = langfuse_prompts.version_map(langfuse_export.make_client(),
+                                                 args.from_langfuse, args.label)
+        except (InputError, ExportError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        text = json.dumps(found, indent=2, sort_keys=True) + "\n"
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+            print(f"Wrote {len(found)} versions to {args.out}")
+        else:
+            sys.stdout.write(text)
+        return 0
     if args.command == "dataset":
         try:
             if args.action == "version":
@@ -101,12 +127,19 @@ def main(argv=None):
             print(compare.markdown(result))
             return 1 if args.fail_on_regression and result["regressions"] else 0
         cache = args.judge_cache or Path(args.out) / "judge_cache.json"
+        rubric = None
+        if args.judge_criteria:
+            if not args.judge:
+                raise ValueError("--judge-criteria needs --judge")
+            rubric = api.load_judge_criteria(args.judge_criteria)
+            print(f"Judge criteria {rubric['version']}: {rubric['name']}")
         evaluated = {r.version for c in cases for r in c.runs}
         if args.version:
             evaluated &= {args.version}
         clusters.check_base(args.base, evaluated)   # before grading or any judge call
         result, man = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache,
-                                         with_manifest=True, versions=versions)
+                                         with_manifest=True, versions=versions,
+                                         judge_criteria=rubric)
         failures = clusters.data(result["groups"], args.base)
         if args.langfuse:
             sent = api.export_langfuse(cases, result, prefix=args.langfuse_prefix)

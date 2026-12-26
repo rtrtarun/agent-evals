@@ -151,8 +151,8 @@ Each route carries `x-action` and `x-minimum-role` in its OpenAPI operation. `GE
 | JWTs as session cookies | They cannot be revoked before they expire. A server-side row can, and the role is read again each request |
 | Storing the React app's token in `localStorage` | Readable by any script that runs in the page. An HttpOnly cookie is not |
 | Caching API key lookups | The plan allowed 30 seconds. One indexed lookup per request is cheap, and makes revocation immediate |
-| Linking a member by email before they sign in | Email from one provider is not proof of the same person at another. Members are added after their first sign-in |
-| SCIM (PL2.R5, should) | Not built: it depends on what D4's provider offers. Members are added by an admin for now |
+| Linking a member by email before they sign in | Email from one provider is not proof of the same person at another. Members are added after their first sign-in. Backlog B8.3 makes one exception: a user pushed by SCIM waits for a sign-in with that email from the same provider |
+| SCIM (PL2.R5, should) | Not built in M2.3. Built later as backlog B8.3: SCIM 2.0 `Users` under `/api/v1/scim/v2`, with an admin API key. See [backlog/08-integrations.md](../backlog/08-integrations.md#b83-scim-provisioning-pl2r5) |
 
 ## Verification
 
@@ -185,7 +185,7 @@ Totals: 186 tests. Without the optional packages and a database, 52 skip: 43 of 
 ## Differences from the plan, and limits
 
 - **Not tried with a real provider.** It runs against a mock that behaves like the standard. Before deploying, IT must register the app with the D4 provider, and a sign-in must be tried on the VM (M2.7).
-- **No SCIM** (PL2.R5 is a should). Members are managed by an admin.
+- **No SCIM in M2.3** (PL2.R5 is a should). Backlog B8.3 added it: [backlog/08-integrations.md](../backlog/08-integrations.md#b83-scim-provisioning-pl2r5).
 - **No refresh tokens.** The session is the service's own. When it ends after 8 idle hours, the person signs in again, usually without typing anything if the provider session is alive.
 - **A key keeps working after the admin who made it leaves.** It belongs to the tenant, not the person. Admins see `created_by` and can revoke it.
 - **`evals_user_by_email` tells an admin whether an email has signed in to the service at all,** in any tenant. That is needed to add the person, and only admins can call it.

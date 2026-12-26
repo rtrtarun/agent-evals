@@ -95,15 +95,21 @@ docker compose --env-file vm.env run --rm tools python -m evalservice grant-serv
 
 That person creates tenants and their first admins under Settings. Tenant admins then add members, keys and the GitHub App.
 
+A tenant can also let its identity provider add and remove members over SCIM 2.0: the base URL is `https://<host>/api/v1/scim/v2` and the token is an admin API key of that tenant. See [backlog/08-integrations.md](../../docs/implementation/backlog/08-integrations.md#b83-scim-provisioning-pl2r5).
+
 **Merged drafts (M3.3, optional).** Approving a draft opens a pull request in the cases repository. For GitHub to report the merge, give the GitHub App a webhook secret of 20 or more characters, subscribe it to pull request events, and set its webhook address to `https://EVALS_DOMAIN/api/v1/github/webhook`. Enter the same secret in the integration form under Settings. Without a webhook, an author presses "Check the pull request" on the draft instead.
 
-**Synthetic drafts (M3.4).** The image includes the `anthropic` package. Nothing calls a provider until an admin sets the model integration under Settings. A tenant that names no model gets `EVALS_SYNTH_MODEL` (default `claude-sonnet-5-6`); set it in `vm.env` to change the default.
+**Audit log to a SIEM (backlog B8.1).** Set `EVALS_SIEM_URL` (and `EVALS_SIEM_AUTHORIZATION`, the whole header value) in `vm.env` to have the worker post every tenant's new audit rows, once a minute, as Splunk HEC events. Rows carry hashes, never input. Leave it empty to keep audit rows on the VM.
+
+**Synthetic drafts (M3.4) and model providers (backlog B4).** The image includes the `anthropic` and `openai` packages. Nothing calls a provider until an admin sets the model integration under Settings: Anthropic, OpenAI or an Ollama server. An Anthropic tenant that names no model gets `EVALS_SYNTH_MODEL` (default `claude-sonnet-5-6`); set it in `vm.env` to change the default. OpenAI and Ollama tenants name their model, which the judge job uses too. An Ollama server must be https on a public address, unless its host name is in `EVALS_OLLAMA_HOSTS` (then plain http works too, for example an Ollama container on this VM).
 
 **Metrics (M4.2).** Prometheus scrapes the service every 30 s with `EVALS_METRICS_TOKEN`, and Grafana shows the Quality, Judge and Operations dashboards. Grafana listens only on the VM's loopback: `ssh -L 3000:127.0.0.1:3000 you@vm`, then open http://localhost:3000 and sign in as `admin` with `GRAFANA_ADMIN_PASSWORD`. The dashboards are provisioned read-only; change them in `deploy/grafana/dashboards/`.
 
+**Langfuse score trends (B9).** Grafana also has a Langfuse ClickHouse data source and a score-trend dashboard. On first start, Grafana downloads one pinned plugin from grafana.com. To fill the dashboard, start Langfuse with `deploy/langfuse/docker-compose.grafana.yml`, after this stack, and set `LANGFUSE_CLICKHOUSE_PASSWORD` in `vm.env` to its `GRAFANA_CLICKHOUSE_PASSWORD`. Grafana then reads Langfuse's `scores` table as a read-only user. See [backlog/09-spend-costs-clickhouse.md](../../docs/implementation/backlog/09-spend-costs-clickhouse.md).
+
 **Judge spend (M4.5).** A service admin sets a tenant's judge limit in USD a day, and its time zone, in Settings next to its evaluations per hour. The worker checks the day's spend before each judge call. At the limit, the remaining judge jobs wait until midnight in that time zone; they do not fail. Prices come from a built-in table of Anthropic list prices (December 2026); set `EVALS_MODEL_PRICES` in `vm.env` when they change.
 
-**Alerts (M4.4).** The worker checks every tenant's alert rules once a minute and sends each new alert once, by email or webhook. For email, set `EVALS_SMTP_HOST`, `EVALS_SMTP_FROM` and, if the server needs them, `EVALS_SMTP_USER` and `EVALS_SMTP_PASSWORD` in `vm.env`. Without a mail server, email alerts end as dead letters on the Jobs screen and webhook alerts still work. A webhook must be an https URL whose host resolves to a public address, unless you list the host in `EVALS_PRIVATE_WEBHOOK_HOSTS`. Its URL is stored encrypted with `EVALS_SECRET_KEY`. Links in alerts use `https://EVALS_DOMAIN`.
+**Alerts (M4.4).** The worker checks every tenant's alert rules once a minute and sends each new alert once, by email or webhook. For email, set `EVALS_SMTP_HOST`, `EVALS_SMTP_FROM` and, if the server needs them, `EVALS_SMTP_USER` and `EVALS_SMTP_PASSWORD` in `vm.env`. Without a mail server, email alerts end as dead letters on the Jobs screen and webhook alerts still work. A webhook must be an https URL whose host resolves to a public address, unless you list the host in `EVALS_PRIVATE_WEBHOOK_HOSTS`. Its URL is stored encrypted with `EVALS_SECRET_KEY`. Links in alerts use `https://EVALS_DOMAIN`. Each new webhook rule shows a signing secret once; receivers check the `webhook-signature` header (Standard Webhooks, backlog B2).
 
 **Online evaluation (M4.8).** An admin turns it on in Settings, with the tag a live trace must carry. Once a minute the worker reads the new tagged trace ids from the tenant's Langfuse integration, scores 5% of them (at most 10,000 a day) and writes `online.verdict` back to each trace. A trace is graded only if it also has a `request_type:<type>` tag. The Langfuse host must resolve to a public address, unless it is listed in `EVALS_PRIVATE_SOURCE_HOSTS` (the Langfuse stack on this VM is private). To score traces that are not in Langfuse, post an OTLP JSON export to `POST /api/v1/online/traces` with an author API key.
 
@@ -122,6 +128,7 @@ That person creates tenants and their first admins under Settings. Tenant admins
 | Start | `docker compose --env-file vm.env up -d` |
 | Verify a tenant's audit chain | `docker compose --env-file vm.env run --rm tools python -m evalservice audit-verify --tenant TENANT` |
 | What retention would delete (it runs daily) | `docker compose --env-file vm.env run --rm tools python -m evalservice retention --dry-run` |
+| Check the running stack (read-only; after the first start and each upgrade) | `bash smoke.sh`, with `SMOKE_API_KEY` and `SMOKE_TENANT` set; `--restore` also tests a restore. See [real-system-checks.md](real-system-checks.md) for it and the manual checks |
 
 **Upgrade.**
 

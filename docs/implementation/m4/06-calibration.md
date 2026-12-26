@@ -130,8 +130,10 @@ Every number is from the API; the page computes none.
 - A real model running a candidate rubric. The service tests use a fake judge. DeepEval gets the steps through GEval's own `evaluation_steps`, as the J1 rubric always has.
 - A chart with many evaluations. The seeded data has one judged evaluation, so the chart shows one point. Tests and a screenshot cover that case and two points.
 
-## Not done
+## Done later
 
-- No suggested rubric ships. The mechanism for a rubric per request type is built. Which rubric text to adopt, such as one where a short, correct lookup answer needs no next step, is the owner's choice.
-- The CLI still judges with version `"1"` only. A `--judge-criteria FILE` flag would let a candidate run offline.
-- The service's own judge job (`POST /evaluations/{id}/judge`) still uses version `"1"`. A candidate runs through an alignment.
+Backlog B11 ([11-judge-criteria.md](../backlog/11-judge-criteria.md)) closed the three gaps this note listed:
+
+- The CLI judges with a candidate from a file: `--judge-criteria FILE`.
+- The service's judge job takes an optional `criteria_version`.
+- A suggested rubric ships, not switched on: `judge-criteria/suggested-lookup.json`, where a short, correct answer to a question needs no next step. Adopting it is still the owner's choice.

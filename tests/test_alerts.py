@@ -24,8 +24,9 @@ class FakeHttp:
     def __init__(self, status=200):
         self.status, self.sent = status, []
 
-    def post(self, url, json=None):
-        self.sent.append((url, json))
+    def post(self, url, content=None, headers=None):
+        self.sent.append((url, json.loads(content)))
+        self.headers = getattr(self, "headers", []) + [(headers, content)]
         return type("Answer", (), {"status_code": self.status})()
 
 
@@ -88,6 +89,28 @@ class Sending(unittest.TestCase):
             alerts.check_host(HOOK, resolve=lambda *a: PRIVATE)
         self.assertFalse(refused.exception.retry)
         alerts.check_host(HOOK, ("hooks.example.com",), resolve=lambda *a: PRIVATE)
+
+    def test_b2_signature_matches_the_standard_webhooks_vector(self):
+        # The published test vector of the Standard Webhooks specification.
+        self.assertEqual(alerts.sign("whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw",
+                                     "msg_p5jXN8AQM9LWM0D4loKWxJek", 1614265330,
+                                     b'{"test": 2432232314}'),
+                         "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=")
+
+    def test_b2_a_signed_request_covers_the_exact_body(self):
+        secret = alerts.new_signing_secret()
+        self.assertRegex(secret, r"^whsec_[A-Za-z0-9+/]{43}=$")
+        self.assertNotEqual(secret, alerts.new_signing_secret())
+        data, headers = alerts.signed_request(secret, "alert_0123456789ab", {"b": 1, "a": "x"}, 7)
+        self.assertEqual(data, b'{"a":"x","b":1}')
+        self.assertEqual((headers["webhook-id"], headers["webhook-timestamp"]),
+                         ("alert_0123456789ab", "7"))
+        self.assertEqual(headers["webhook-signature"],
+                         alerts.sign(secret, "alert_0123456789ab", 7, data))
+        self.assertNotEqual(headers["webhook-signature"],
+                            alerts.sign(secret, "alert_0123456789ab", 8, data))
+        _, unsigned = alerts.signed_request(None, "alert_0123456789ab", {}, 7)
+        self.assertNotIn("webhook-signature", unsigned)
 
     def test_email_goes_through_the_configured_server(self):
         settings = config.Settings(smtp_host="mail.example.com", smtp_from="evals@example.com",
@@ -212,7 +235,7 @@ class Alerts(unittest.TestCase):
 
     def deliver(self, http=None, resolve=PUBLIC, tick=None):
         handler = alerts.install(self.settings, http=http or FakeHttp(), smtp=FakeSmtp,
-                                 resolve=lambda *a: resolve)
+                                 resolve=lambda *a: resolve, clock=lambda: 1767225600.5)
         return jobs.work(self.connect(), once=True, handlers={"alert": handler},
                          sleep=self.fail, tick=tick)
 
@@ -423,10 +446,29 @@ class Alerts(unittest.TestCase):
         self.assertEqual(alert["delivery"], "dead")
         self.assertIn("EVALS_PRIVATE_WEBHOOK_HOSTS", alert["delivery_error"])
 
+    def test_b2_a_webhook_post_is_signed_with_the_rule_secret(self):
+        made = self.rule("regression")
+        secret = made["signing_secret"]
+        self.assertTrue(secret.startswith("whsec_"))
+        self.assertIsNone(self.rule("new_cluster", channel="email",
+                                    target="ops@example.com")["signing_secret"])
+        self.assertNotIn("signing_secret", json.dumps(self.client.get("/api/v1/alert-rules").json()))
+        self.evaluate()
+        http = FakeHttp()
+        self.deliver(http)
+        (headers, body), = http.headers
+        alert, = [a for a in self.alerts() if a["channel"] == "webhook"]
+        self.assertEqual((headers["webhook-id"], headers["webhook-timestamp"]),
+                         (alert["alert_id"], "1767225600"))
+        self.assertEqual(headers["webhook-signature"],
+                         alerts.sign(secret, alert["alert_id"], 1767225600, body))
+        self.assertEqual(json.loads(body)["alert"]["alert_id"], alert["alert_id"])
+
     def test_pl1_r3_the_webhook_url_is_never_shown_or_logged(self):
         made = self.rule("regression")
         self.assertEqual(made["target"], "https://hooks.example.com/...")
         token = "s3cretT0ken"
+        signing = made["signing_secret"].removeprefix("whsec_")
         self.evaluate()
         self.deliver(FakeHttp(500))
         seen = json.dumps([self.client.get("/api/v1/alert-rules").json(), self.alerts(),
@@ -435,8 +477,10 @@ class Alerts(unittest.TestCase):
                            self.owner("SELECT payload, result, last_error FROM jobs"),
                            self.client.get("/api/v1/tenants/local/export").text], default=str)
         self.assertNotIn(token, seen)
+        self.assertNotIn(signing, seen)
         stored = self.owner("SELECT target_ciphertext FROM alert_rules")[0]["target_ciphertext"]
         self.assertNotIn(token, stored)
+        self.assertNotIn(signing, stored)
 
     def test_bad_rules_are_refused(self):
         for body in ({"metric": "pass_rate"}, {"metric": "regression", "threshold": 0.5},

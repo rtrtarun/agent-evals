@@ -902,6 +902,92 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/evaluations/{eid}/costs": {
+      "get": {
+        "summary": "Get Costs",
+        "description": "PL15: the assistant's recorded cost and latency per version (backlog B9).",
+        "operationId": "get_costs_api_v1_evaluations__eid__costs_get",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionCost"
+                  },
+                  "title": "Response Get Costs Api V1 Evaluations  Eid  Costs Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/evaluations/{eid}/compare": {
       "get": {
         "summary": "Compare",
@@ -3459,6 +3545,93 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/review-inbox": {
+      "get": {
+        "summary": "Review Inbox",
+        "description": "Backlog B10: the review items of each dataset's newest evaluation. open: those\nyou have not reviewed that still want a reviewer, or whose reviewers disagree.",
+        "operationId": "review_inbox_api_v1_review_inbox_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "all"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewInbox"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/reviews": {
       "post": {
         "summary": "Record Review",
@@ -4542,7 +4715,8 @@
                     "trace_import",
                     "online_score",
                     "synthetic_drafts",
-                    "alert"
+                    "alert",
+                    "langfuse_annotation"
                   ],
                   "type": "string"
                 },
@@ -4907,7 +5081,7 @@
     "/api/v1/evaluations/{eid}/judge": {
       "post": {
         "summary": "Start Judge",
-        "description": "Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run\nwithout a judge result. Each run is one job; the run shows pending until it ends.",
+        "description": "Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run\nwithout a judge result. Each run is one job; the run shows pending until it ends.\ncriteria_version picks the rubric: \"1\" by default, or one of the tenant's versions.",
         "operationId": "start_judge_api_v1_evaluations__eid__judge_post",
         "parameters": [
           {
@@ -4920,6 +5094,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/JudgeStart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -5529,7 +5720,7 @@
       },
       "post": {
         "summary": "Post Rule",
-        "description": "Add a rule (PL18.R1). The target is stored encrypted. Audited.",
+        "description": "Add a rule (PL18.R1). The target is stored encrypted. A webhook rule gets a signing\nsecret, returned only here (backlog B2). Audited.",
         "operationId": "post_rule_api_v1_alert_rules_post",
         "requestBody": {
           "content": {
@@ -5547,7 +5738,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AlertRule"
+                  "$ref": "#/components/schemas/AlertRuleCreated"
                 }
               }
             }
@@ -6098,7 +6289,7 @@
       },
       "put": {
         "summary": "Put Online",
-        "description": "Turn online evaluation on or off, with the tag a trace must carry (D7). Audited.",
+        "description": "Turn online evaluation on or off, with the tag a trace must carry (D7) and the\nrequest type of traces without a request_type tag (B12). Sets every field: one left\nout is cleared. Audited.",
         "operationId": "put_online_api_v1_online_settings_put",
         "requestBody": {
           "content": {
@@ -6257,6 +6448,892 @@
         },
         "x-action": "online.submit",
         "x-minimum-role": "author"
+      }
+    },
+    "/api/v1/evaluations/{eid}/export": {
+      "post": {
+        "summary": "Start Export",
+        "description": "Queue a langfuse_export job: the evaluation's datasets, dataset runs and scores\ngo to the tenant's Langfuse project, as the CLI's --langfuse sends them. Audited.",
+        "operationId": "start_export_api_v1_evaluations__eid__export_post",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "export.start",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/evaluations/{eid}/review-queue/mirror": {
+      "post": {
+        "summary": "Start Mirror",
+        "description": "Queue a langfuse_annotation job: the traces of the review queue's runs go into a\nLangfuse annotation queue (PL11.R6). Export the evaluation first. Audited.",
+        "operationId": "start_mirror_api_v1_evaluations__eid__review_queue_mirror_post",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MirrorRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "export.start",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/scim/v2/ServiceProviderConfig": {
+      "get": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Service Provider",
+        "operationId": "service_provider_api_v1_scim_v2_ServiceProviderConfig_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/scim/v2/ResourceTypes": {
+      "get": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Resource Types",
+        "operationId": "resource_types_api_v1_scim_v2_ResourceTypes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/scim/v2/Schemas": {
+      "get": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Schemas",
+        "operationId": "schemas_api_v1_scim_v2_Schemas_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/scim/v2/Users": {
+      "get": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "List Users",
+        "operationId": "list_users_api_v1_scim_v2_Users_get",
+        "parameters": [
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 500,
+              "default": "",
+              "title": "Filter"
+            }
+          },
+          {
+            "name": "startIndex",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Startindex"
+            }
+          },
+          {
+            "name": "count",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 0,
+              "default": 100,
+              "title": "Count"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      },
+      "post": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Create User",
+        "operationId": "create_user_api_v1_scim_v2_Users_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      }
+    },
+    "/api/v1/scim/v2/Users/{scim_id}": {
+      "get": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Get User",
+        "operationId": "get_user_api_v1_scim_v2_Users__scim_id__get",
+        "parameters": [
+          {
+            "name": "scim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scim Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      },
+      "put": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Replace User",
+        "operationId": "replace_user_api_v1_scim_v2_Users__scim_id__put",
+        "parameters": [
+          {
+            "name": "scim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scim Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      },
+      "patch": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Patch User",
+        "operationId": "patch_user_api_v1_scim_v2_Users__scim_id__patch",
+        "parameters": [
+          {
+            "name": "scim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scim Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
+      },
+      "delete": {
+        "tags": [
+          "scim"
+        ],
+        "summary": "Delete User",
+        "operationId": "delete_user_api_v1_scim_v2_Users__scim_id__delete",
+        "parameters": [
+          {
+            "name": "scim_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Scim Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "members.manage",
+        "x-minimum-role": "admin"
       }
     }
   },
@@ -6531,6 +7608,108 @@
           "created_at"
         ],
         "title": "AlertRule"
+      },
+      "AlertRuleCreated": {
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "title": "Rule Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "metric": {
+            "type": "string",
+            "enum": [
+              "regression",
+              "pass_rate",
+              "label_mismatch",
+              "new_cluster",
+              "judge_agreement",
+              "unknown_tool",
+              "dead_letter",
+              "online_pass_rate"
+            ],
+            "title": "Metric"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Threshold"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "email",
+              "webhook"
+            ],
+            "title": "Channel"
+          },
+          "target": {
+            "type": "string",
+            "title": "Target",
+            "description": "the address, or the webhook's host"
+          },
+          "window_minutes": {
+            "type": "integer",
+            "title": "Window Minutes"
+          },
+          "muted_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Muted Until"
+          },
+          "created_by": {
+            "type": "string",
+            "title": "Created By"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "signing_secret": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Signing Secret",
+            "description": "A webhook rule's signing secret (whsec_...), shown only in this reply. Each post carries webhook-id, webhook-timestamp and webhook-signature: v1, then base64 HMAC-SHA256 of '<id>.<timestamp>.<body>' (backlog B2)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "rule_id",
+          "name",
+          "metric",
+          "threshold",
+          "channel",
+          "target",
+          "window_minutes",
+          "muted_until",
+          "created_by",
+          "created_at",
+          "signing_secret"
+        ],
+        "title": "AlertRuleCreated"
       },
       "AlertRuleRequest": {
         "properties": {
@@ -7556,6 +8735,11 @@
       },
       "Cluster": {
         "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "16 hex characters of sha256(check id, reason); an import can take it to read live traces that failed the same way (PL28.R4)"
+          },
           "check_id": {
             "type": "string",
             "title": "Check Id"
@@ -7620,6 +8804,7 @@
         },
         "type": "object",
         "required": [
+          "key",
           "check_id",
           "reason",
           "dimension",
@@ -8683,7 +9868,8 @@
               "conflict",
               "too_large",
               "rate_limited",
-              "unavailable"
+              "unavailable",
+              "storage_full"
             ],
             "title": "Code"
           }
@@ -9157,6 +10343,29 @@
               }
             ]
           },
+          "cluster": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster",
+            "description": "PL28.R4: only live traces whose online score fell in this failure cluster (a cluster's key)"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportSample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limit": {
             "type": "integer",
             "maximum": 1000.0,
@@ -9173,6 +10382,34 @@
         ],
         "title": "ImportRequest",
         "description": "POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."
+      },
+      "ImportSample": {
+        "properties": {
+          "share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "0.05 keeps about 5%"
+          },
+          "new_tools": {
+            "type": "boolean",
+            "title": "New Tools",
+            "description": "keep traces that call a tool name the checks do not know",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ImportSample",
+        "description": "PL21.R7: keep a read trace if it calls a tool the grader does not know, or if it falls\nin the share. The share hashes the trace id, so the same traces are always kept."
       },
       "ImportScore": {
         "properties": {
@@ -9212,6 +10449,93 @@
         ],
         "title": "ImportScore",
         "description": "Only traces with this numeric score in range; user feedback is a score too."
+      },
+      "InboxItem": {
+        "properties": {
+          "evaluation_id": {
+            "type": "string",
+            "title": "Evaluation Id"
+          },
+          "dataset_id": {
+            "type": "string",
+            "title": "Dataset Id"
+          },
+          "ingested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ingested At"
+          },
+          "case_id": {
+            "type": "string",
+            "title": "Case Id"
+          },
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id",
+            "description": "null: the whole trial group"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "PASS",
+              "BORDERLINE",
+              "FAIL"
+            ],
+            "title": "Verdict"
+          },
+          "review_reason": {
+            "type": "string",
+            "title": "Review Reason"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "borderline",
+              "non_deterministic",
+              "judge_flags"
+            ],
+            "title": "Kind"
+          },
+          "reviewers": {
+            "type": "integer",
+            "title": "Reviewers"
+          },
+          "disagreement": {
+            "type": "boolean",
+            "title": "Disagreement"
+          },
+          "reviewed_by_me": {
+            "type": "boolean",
+            "title": "Reviewed By Me"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evaluation_id",
+          "dataset_id",
+          "ingested_at",
+          "case_id",
+          "version",
+          "run_id",
+          "verdict",
+          "review_reason",
+          "kind",
+          "reviewers",
+          "disagreement",
+          "reviewed_by_me"
+        ],
+        "title": "InboxItem"
       },
       "Integration": {
         "properties": {
@@ -9421,6 +10745,11 @@
             "type": "string",
             "title": "Model"
           },
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version",
+            "description": "the rubric the queued jobs score with"
+          },
           "jobs": {
             "items": {
               "type": "string"
@@ -9435,10 +10764,32 @@
           "existing",
           "provider",
           "model",
+          "criteria_version",
           "jobs"
         ],
         "title": "JudgeQueued",
         "description": "POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."
+      },
+      "JudgeStart": {
+        "properties": {
+          "criteria_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria Version",
+            "description": "the rubric: \"1\" (default) or a saved criteria version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "JudgeStart",
+        "description": "POST /evaluations/{id}/judge body, optional (backlog B11)."
       },
       "JudgedRun": {
         "properties": {
@@ -9706,6 +11057,19 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "last_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Seen At",
+            "description": "the member's last request in this tenant, to the minute; null: not since this was recorded (backlog B10)"
           }
         },
         "type": "object",
@@ -9746,41 +11110,84 @@
         ],
         "title": "MemberRequest"
       },
+      "MirrorRequest": {
+        "properties": {
+          "queue": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Queue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "queue"
+        ],
+        "title": "MirrorRequest",
+        "description": "Backlog B8.2 (PL11.R6): the Langfuse annotation queue, by name or id."
+      },
       "ModelSecret": {
         "properties": {
           "provider": {
             "type": "string",
-            "const": "anthropic",
+            "enum": [
+              "anthropic",
+              "openai",
+              "ollama"
+            ],
             "title": "Provider"
           },
           "model": {
             "anyOf": [
               {
                 "type": "string",
-                "pattern": "^[a-z0-9][a-z0-9.-]{0,99}$"
+                "pattern": "^[a-z0-9][a-z0-9._:/-]{0,99}$"
               },
               {
                 "type": "null"
               }
             ],
             "title": "Model",
-            "description": "a Claude model id, such as claude-opus-5-6; null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6)"
+            "description": "a model id, such as claude-opus-5-6, gpt-5.4 or llama3.1:8b. For anthropic, null means the service default (EVALS_SYNTH_MODEL, claude-sonnet-5-6); openai and ollama must name one"
           },
           "api_key": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 20,
-            "title": "Api Key"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "minLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key",
+            "description": "needed for anthropic and openai; an Ollama server takes none"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300,
+                "pattern": "^https?://[^\\s/?#@]+(/[^\\s?#@]*)?$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url",
+            "description": "the Ollama server, such as https://ollama.example.com; for ollama only"
           }
         },
         "additionalProperties": false,
         "type": "object",
         "required": [
-          "provider",
-          "api_key"
+          "provider"
         ],
         "title": "ModelSecret",
-        "description": "The tenant's model key: synthetic drafts (synth.py) and the judge job (judging.py).\nOnly Anthropic so far. The judge always uses EVALS_JUDGE_MODEL, not `model`."
+        "description": "The tenant's model: synthetic drafts (synth.py) and the judge job (judging.py).\nAnthropic, OpenAI or a tenant's Ollama server (backlog B4). An Anthropic judge uses\nEVALS_JUDGE_MODEL; OpenAI and Ollama use `model` for both."
       },
       "OnlineDay": {
         "properties": {
@@ -9898,6 +11305,18 @@
             ],
             "title": "Tag"
           },
+          "default_request_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Request Type",
+            "description": "the request type of a trace without a request_type tag (backlog B12)"
+          },
           "cursor": {
             "anyOf": [
               {
@@ -9949,6 +11368,7 @@
         "required": [
           "enabled",
           "tag",
+          "default_request_type",
           "cursor",
           "updated_by",
           "updated_at",
@@ -9976,6 +11396,23 @@
             ],
             "title": "Tag",
             "description": "a trace must carry this tag to be sampled; required when enabled (D7)"
+          },
+          "default_request_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "read_only",
+                  "cleanup_unconfirmed",
+                  "explanation"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Request Type",
+            "description": "the request type of a trace without a request_type:<type> tag; none leaves such traces not gradable (backlog B12)"
           }
         },
         "additionalProperties": false,
@@ -10282,6 +11719,46 @@
           "items"
         ],
         "title": "ReviewGroup"
+      },
+      "ReviewInbox": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "items that match, before the limit"
+          },
+          "evaluations": {
+            "type": "integer",
+            "title": "Evaluations",
+            "description": "evaluations read: the newest of each dataset"
+          },
+          "wanted": {
+            "type": "integer",
+            "title": "Wanted",
+            "description": "reviewers each item should have (PL11.R5)"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/InboxItem"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "evaluations",
+          "wanted",
+          "truncated",
+          "items"
+        ],
+        "title": "ReviewInbox",
+        "description": "Backlog B10: review items across the tenant's evaluations, newest first."
       },
       "ReviewItem": {
         "properties": {
@@ -10996,6 +12473,17 @@
             "type": "string",
             "title": "Time Zone",
             "default": "UTC"
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb"
           }
         },
         "type": "object",
@@ -11042,6 +12530,20 @@
             "title": "Time Zone",
             "description": "IANA name; the judge limit's day starts at its midnight",
             "default": "UTC"
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 10000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb",
+            "description": "MiB the tenant may keep; writes stop with 507 at it; null: none"
           }
         },
         "additionalProperties": false,
@@ -11135,6 +12637,42 @@
             "title": "Judge Spent Today Usd",
             "description": "since the tenant's local midnight",
             "default": 0.0
+          },
+          "storage_mb": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Mb",
+            "description": "the storage limit in MiB; null: none"
+          },
+          "storage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Bytes",
+            "description": "the last hourly measurement of the tenant's rows; null before the first"
+          },
+          "storage_measured_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Measured At"
           }
         },
         "type": "object",
@@ -11256,6 +12794,99 @@
           "model"
         ],
         "title": "VersionConflict"
+      },
+      "VersionCost": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "cost_runs": {
+            "type": "integer",
+            "title": "Cost Runs",
+            "description": "runs with a recorded cost_usd"
+          },
+          "cost_usd_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd Total"
+          },
+          "cost_usd_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd Mean"
+          },
+          "latency_runs": {
+            "type": "integer",
+            "title": "Latency Runs",
+            "description": "runs with a recorded latency_ms"
+          },
+          "latency_ms_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P50",
+            "description": "median, a recorded value (nearest rank)"
+          },
+          "latency_ms_p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P95",
+            "description": "95th percentile, a recorded value (nearest rank)"
+          },
+          "latency_ms_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "runs",
+          "cost_runs",
+          "cost_usd_total",
+          "cost_usd_mean",
+          "latency_runs",
+          "latency_ms_p50",
+          "latency_ms_p95",
+          "latency_ms_max"
+        ],
+        "title": "VersionCost",
+        "description": "PL15, backlog B9: the assistant's recorded cost and latency for one version. Shown,\nnever graded; runs without a value are left out of that value's figures."
       },
       "VersionEntry": {
         "properties": {
