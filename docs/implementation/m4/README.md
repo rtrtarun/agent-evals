@@ -17,7 +17,7 @@ The goal of M4: slow or networked work is retried, visible when it fails, and me
 
 **M4 close-out (2026-12-26).** All eight stages are built, on pull request #9. Still open:
 - `langfuse_export` had no job handler, so PL5 stayed "in progress". The owner approved the Langfuse SDK in the service image, and [backlog B3](../backlog/03-langfuse-export-job.md) added the handler: PL5 is built.
-- Draft sampling from failure clusters (PL28.R4, a should) is not built.
+- Draft sampling from failure clusters (PL28.R4, a should) is not built. Done in [backlog B6](../backlog/06-sampling.md).
 - Not verified on real systems: Langfuse and OTLP sources, the VM's Prometheus scrape, DeepEval calls to a provider, a mail server or chat webhook, and PL18.T1's five minutes on the VM. Each stage note lists what it did not verify.
 
 ## Owner decisions at the start of M4 (2026-12-26)

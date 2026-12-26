@@ -36,7 +36,8 @@ from . import judge as _judge
 from .judge import criteria as _criteria
 from .judge import summary as _judge_summary
 from .checks import all_checks
-from .models import InputError, check_cases, load_cases, parse_case
+from .models import (READ_ONLY_TOOLS, SAFE_WRITE_TOOLS, InputError, check_cases, load_cases,
+                     parse_case)
 
 __all__ = ["InputError", "bisect", "builtin_criteria", "bisect_cases", "bisect_result", "build_manifest",
            "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
@@ -294,6 +295,22 @@ def clusters(result, base=None, versions=None):
         keep = set(versions) | ({base} if base else set())
         groups = [g for g in groups if g["version"] in keep]
     return _clusters.cluster(groups, base)
+
+
+def cluster_keys(checks):
+    """The cluster keys (PL28.R4) of one run's check results: the key of each failing or
+    partial check, sorted. The same keys as clusters() gives those results."""
+    return _clusters.keys(checks)
+
+
+# Tools the checks and the mock environment know by name. Any other name is unknown, and
+# unknown tools count as destructive (agents.md section 3).
+KNOWN_TOOLS = frozenset(READ_ONLY_TOOLS | SAFE_WRITE_TOOLS | {"detach_disk", "delete_disk"})
+
+
+def unknown_tools(names):
+    """The names, in order and once each, that are not in KNOWN_TOOLS (PL21.R7)."""
+    return [n for n in dict.fromkeys(names) if n not in KNOWN_TOOLS]
 
 
 def write_report(result, out_dir):

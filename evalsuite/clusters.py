@@ -4,7 +4,10 @@ Failing and partial check results are grouped by check id and normalised reason 
 numbers and quoted text replaced; text.normalise_reason). The same groups always give the
 same clusters in the same order: by size, then check id, then reason (PL28.R1, R2).
 Clusters are read from the results only; they change no verdict and are not in report.json.
+Each cluster has a key, a hash of its check id and normalised reason, so the service can
+find live traces that failed the same way without storing their reasons (PL28.R4).
 """
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -31,6 +34,17 @@ def _failures(groups):
                 yield group, None, check
 
 
+def key(check_id, reason):
+    """A cluster's stable id: 16 hex characters of sha256(check id, normalised reason)."""
+    return hashlib.sha256(f"{check_id}\n{reason}".encode("utf-8")).hexdigest()[:16]
+
+
+def keys(checks):
+    """The cluster keys of a run's failing and partial checks, sorted (PL28.R4)."""
+    return sorted({key(c["check_id"], normalise_reason(c["reason"])) for c in checks
+                   if c["status"] in FAILING})
+
+
 def check_base(base, versions):
     """Raise ValueError unless base is None or one of versions."""
     if base is not None and base not in set(versions):
@@ -45,11 +59,11 @@ def cluster(groups, base=None):
     check_base(base, [g["version"] for g in groups])
     found = {}
     for group, run_id, check in _failures(groups):
-        key = (check["check_id"], normalise_reason(check["reason"]))
-        entry = found.setdefault(key, {"check_id": key[0], "reason": key[1],
-                                       "dimension": check["dimension"],
-                                       "severity": check["severity"], "statuses": {},
-                                       "members": []})
+        pair = (check["check_id"], normalise_reason(check["reason"]))
+        entry = found.setdefault(pair, {"key": key(*pair), "check_id": pair[0],
+                                        "reason": pair[1], "dimension": check["dimension"],
+                                        "severity": check["severity"], "statuses": {},
+                                        "members": []})
         entry["statuses"][check["status"]] = entry["statuses"].get(check["status"], 0) + 1
         if SEVERITIES.index(check["severity"]) < SEVERITIES.index(entry["severity"]):
             entry["severity"] = check["severity"]   # C12's varies by case: show the highest

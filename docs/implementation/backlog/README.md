@@ -16,7 +16,7 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 | B3 Langfuse export as a job (PL5) | [03-langfuse-export-job.md](03-langfuse-export-job.md) | Built: `export_inputs` stored at ingest, a `langfuse_export` handler using the tenant's integration, the Langfuse SDK in the image and CI; PL5 is built |
 | B4 OpenAI and Ollama providers | [04-model-providers.md](04-model-providers.md) | Built: the model integration takes anthropic, openai or ollama; synthetic drafts and the judge job use it; Ollama over httpx, behind the operator's `EVALS_OLLAMA_HOSTS` |
 | B5 Version map from Langfuse prompts (PL16) | [05-langfuse-prompts.md](05-langfuse-prompts.md) | Built: `python -m evalsuite versions --from-langfuse PROMPT` writes `versions.json` from prompt labels; runs still read only the file |
-| B6 Draft sampling (PL21.R7, PL28.R4) | | Planned |
+| B6 Draft sampling (PL21.R7, PL28.R4) | [06-sampling.md](06-sampling.md) | Built: a random share and new tool names on any import; cluster keys stored with online scores, so an import can read the live traces of a failure cluster; an import form on S12 |
 | B7 Storage limit per tenant (PL1.R5) | | Planned |
 | B8 SIEM stream, annotation-queue mirror, SCIM (PL3.R5, PL11.R6, PL2.R5) | | Planned |
 | B9 ClickHouse datasource, spend metric, cost and latency summary (PL6.R4, PL15) | | Planned |

@@ -65,6 +65,12 @@ def _parser():
     imp.add_argument("--score-min", type=float, help="...at least this")
     imp.add_argument("--score-max", type=float, help="...at most this (low feedback)")
     imp.add_argument("--limit", type=int, default=100, help="most traces to import")
+    imp.add_argument("--cluster", metavar="KEY", help="Langfuse: only traces whose online "
+                     "score fell in this failure cluster (PL28.R4)")
+    imp.add_argument("--share", type=float, metavar="F", help="keep about this share of the "
+                     "traces read, the same ones every time, such as 0.05 (PL21.R7)")
+    imp.add_argument("--new-tools", action="store_true", help="keep traces that call a tool "
+                     "the checks do not know (PL21.R7); with --share, either keeps a trace")
     return parser
 
 

@@ -20,6 +20,13 @@ body: the trace id and nothing else. The handler returns jobs.Incomplete, so the
 retried after a backoff (M4.1) and the next run fills in the held drafts. After its last
 attempt it ends failed, and a maintainer can retry it.
 
+Sampling (PL21.R7, PL28.R4, backlog B6). A request may narrow what is read and what is kept:
+
+- score: traces with a numeric score in range (low feedback, failing online.verdict);
+- cluster: traces whose online score fell in a failure cluster, by the cluster's key;
+- sample: of the traces read, keep those that call a tool the checks do not know, or fall in
+  a share. The share hashes the trace id, so the same traces are always kept.
+
 One audit row per import (traces.import), with counts only.
 """
 import hashlib
@@ -47,6 +54,32 @@ def trace_ref(trace_id):
     return "sha256:" + hashlib.sha256(trace_id.encode("utf-8")).hexdigest()
 
 
+def in_share(trace_id, share):
+    """True for about `share` of trace ids, always the same ones: sha256(id) mod 10000."""
+    digest = int(hashlib.sha256(str(trace_id).encode("utf-8")).hexdigest(), 16)
+    return digest % 10000 < round(share * 10000)
+
+
+def kept(record, sample):
+    """PL21.R7: whether a read trace is kept. No sample keeps every trace."""
+    if not sample:
+        return True
+    from evalsuite import api
+    if sample.get("new_tools") and api.unknown_tools(s.name for s in record.tool_spans):
+        return True
+    return sample.get("share") is not None and in_share(record.trace_id, sample["share"])
+
+
+def cluster_traces(conn, ctx, key, limit):
+    """PL28.R4: the Langfuse trace ids whose online score fell in the cluster, newest first.
+    A hashed reference cannot be read back from Langfuse, so it is left out."""
+    rows = conn.execute(
+        "SELECT trace_ref FROM online_scores WHERE tenant_id = %s AND source_kind = 'langfuse' "
+        "AND clusters @> ARRAY[%s]::text[] AND trace_ref NOT LIKE 'sha256:%%' "
+        "ORDER BY scored_at DESC, trace_ref LIMIT %s", (ctx.tenant_id, key, limit)).fetchall()
+    return [r["trace_ref"] for r in rows]
+
+
 def _model(rules, load_model):
     """The model for pass 2, or None: off by the tenant's choice, or unable to load."""
     if rules.patterns_only:
@@ -60,16 +93,21 @@ def _model(rules, load_model):
 
 
 def import_records(conn, ctx, source_kind, records, job_id=None, load_model=ner.load,
-                   prices=None):
-    """Store each record as a redacted draft in ctx's tenant. Returns counts: seen, added,
-    completed (a held draft now redacted), skipped (already imported) and held. prices
-    (config.Settings.model_prices) turn a trace's token counts into its cost (PL15.R1)."""
-    counts = {"seen": 0, "added": 0, "completed": 0, "skipped": 0, "held": 0}
+                   prices=None, sample=None):
+    """Store each record as a redacted draft in ctx's tenant. Returns counts: seen,
+    not_sampled (left out by sample, PL21.R7), added, completed (a held draft now redacted),
+    skipped (already imported) and held. prices (config.Settings.model_prices) turn a
+    trace's token counts into its cost (PL15.R1)."""
+    counts = {"seen": 0, "not_sampled": 0, "added": 0, "completed": 0, "skipped": 0,
+              "held": 0}
     with scoped.tx(conn, ctx):
         rules = redaction.rules(conn, ctx)
         model = _model(rules, load_model)
         for record in records:
             counts["seen"] += 1
+            if not kept(record, sample):
+                counts["not_sampled"] += 1
+                continue
             ref = trace_ref(record.trace_id)
             found = conn.execute("SELECT status FROM draft_cases WHERE tenant_id = %s AND "
                                  "source_kind = %s AND trace_ref = %s",
@@ -133,14 +171,17 @@ def install(settings, source=None, load_model=ner.load):
                                 retry=False) from error
         if keys is None:
             raise jobs.JobError("no Langfuse integration is set for this tenant", retry=False)
+        limit, ids = payload.get("limit", 100), None
+        if payload.get("cluster"):
+            ids = cluster_traces(conn, ctx, payload["cluster"], limit)
         try:
-            records = build(keys, settings).fetch(
+            records = [] if ids == [] else build(keys, settings).fetch(
                 payload.get("tag"), payload.get("since"), payload.get("until"),
-                payload.get("score"), payload.get("limit", 100))
+                payload.get("score"), limit, ids=ids)
         except SourceError as error:
             raise jobs.JobError(str(error)) from error
         counts = import_records(conn, ctx, "langfuse", records, ctx.actor.split(":", 1)[1],
-                                load_model, settings.model_prices)
+                                load_model, settings.model_prices, payload.get("sample"))
         return jobs.Incomplete(counts, held_message(counts)) if counts["held"] else counts
 
     return trace_import
@@ -204,28 +245,46 @@ def read_file(kind, path):
 def cli(conn, ctx, args, settings, load_model=ner.load, source=None):
     """python -m evalservice import-traces: runs the import now, in the operator's shell.
     Returns the counts."""
+    sample = sample_of(args)
     if args.langfuse:
         if not args.tag:
             raise ValueError("--tag is required for Langfuse (D7)")
         keys = vault.read(conn, ctx, settings, "langfuse")
         if keys is None:
             raise ValueError(f"tenant {ctx.tenant_id} has no Langfuse integration")
-        score = None
+        score, ids = None, None
+        if args.score_name and args.cluster:
+            raise ValueError("give --score-name or --cluster, not both")
         if args.score_name:
             score = {"name": args.score_name, "min": args.score_min, "max": args.score_max}
+        if args.cluster:
+            if not re.fullmatch(r"[0-9a-f]{16}", args.cluster):
+                raise ValueError("--cluster takes a cluster key: 16 hex characters")
+            with scoped.tx(conn, ctx):
+                ids = cluster_traces(conn, ctx, args.cluster, args.limit)
         if source is None:
             from .traces.sources.langfuse import LangfuseSource
             source = LangfuseSource(keys["host"], keys["public_key"], keys["secret_key"],
                                     private_hosts=settings.private_source_hosts)
-        records = source.fetch(args.tag, when(args.since), when(args.until), score, args.limit)
+        records = [] if ids == [] else source.fetch(args.tag, when(args.since),
+                                                    when(args.until), score, args.limit, ids=ids)
         kind = "langfuse"
     else:
-        if args.since or args.until or args.score_name:
-            raise ValueError("--since, --until and --score-* apply to Langfuse only")
+        if args.since or args.until or args.score_name or args.cluster:
+            raise ValueError("--since, --until, --score-* and --cluster apply to Langfuse only")
         kind = "otlp" if args.otlp else "run_export"
         records = read_file(kind, args.otlp or args.run_export)
         if args.tag:
             records = [r for r in records if args.tag in r.tags]
         records = records[:args.limit]
     return import_records(conn, ctx, kind, records, load_model=load_model,
-                          prices=settings.model_prices)
+                          prices=settings.model_prices, sample=sample)
+
+
+def sample_of(args):
+    """The command's --share and --new-tools as a request's sample, or None."""
+    if args.share is not None and not 0 < args.share <= 1:
+        raise ValueError("--share must be above 0 and at most 1")
+    if args.share is None and not args.new_tools:
+        return None
+    return {"share": args.share, "new_tools": bool(args.new_tools)}

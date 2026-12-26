@@ -7,7 +7,7 @@
 | Code | [traces/record.py](../../../evalservice/traces/record.py) (`TraceRecord`), [traces/mapper.py](../../../evalservice/traces/mapper.py) (record to draft), [traces/sources/](../../../evalservice/traces/sources/) (`langfuse.py`, `otlp.py`, `run_export.py`), [imports.py](../../../evalservice/imports.py) (storage, the job handler, the routes, the CLI), [schemas.py](../../../evalservice/schemas.py) (`ImportRequest`, `ImportScore`, `Job`, `ImportQueued`), [config.py](../../../evalservice/config.py) (`EVALS_PRIVATE_SOURCE_HOSTS`) |
 | Migration | [0012_drafts.sql](../../../evalservice/migrations/0012_drafts.sql) |
 | Routes | `POST /api/v1/imports` (maintainer, `imports.create`), `GET /api/v1/jobs/{job_id}` (viewer) |
-| Command | `python -m evalservice import-traces (--otlp FILE \| --run-export FILE \| --langfuse) [--tag T] [--since 7d] [--until ISO] [--score-name N --score-max X] [--limit N] [--tenant T]` |
+| Command | `python -m evalservice import-traces (--otlp FILE \| --run-export FILE \| --langfuse) [--tag T] [--since 7d] [--until ISO] [--score-name N --score-max X] [--cluster KEY] [--share F] [--new-tools] [--limit N] [--tenant T]` (the last three since [backlog B6](../backlog/06-sampling.md)) |
 | Tests | [tests/test_trace_import.py](../../../tests/test_trace_import.py) (33 tests), with the fixtures `one_trace.*.json` in [tests/fixtures/traces/](../../../tests/fixtures/traces/) |
 | Plan | [m3-data-loop.md M3.2](../../milestones/m3-data-loop.md#m32-trace-import-all-sources-pl21) |
 
@@ -137,7 +137,7 @@ The M2 suites now cover the new routes too. PL1.T1: another tenant's job is a 40
 ## Differences from the plan, and limits
 
 - **The command is `python -m evalservice import-traces`,** not `evalsuite`, because import needs the database and the model. Files are imported by the command only. On the VM, the `tools` container has no route out, so Langfuse imports there go through the API and the worker.
-- **Sampling rules (PL21.R7, a should) are partly done.** Low feedback and score ranges work through the score filter. A random share and new tool names are not built. Failing online scores (PL22) work through the same score filter since M4.8: `--score-name online.verdict --score-max 0` ([08-online.md](../m4/08-online.md)).
+- **Sampling rules (PL21.R7, a should) were partly done here.** Low feedback and score ranges work through the score filter. Failing online scores (PL22) work through the same score filter since M4.8: `--score-name online.verdict --score-max 0` ([08-online.md](../m4/08-online.md)). A random share, new tool names and failure clusters came in [backlog B6](../backlog/06-sampling.md).
 - **DNS rebinding is not fully closed.** The host is checked when the import starts, and `httpx` resolves it again when it connects, so a host that changes its answer in between could slip through. A pinned-address transport is left for M4.
 - **The fetch runs inside the job's transaction,** which holds a database connection for the whole import. That is fine at one attempt per job. M4's leases will move the fetch out of the transaction.
 - **A trace is mapped as one run.** `trials` is not set. Several traces of the same request are separate drafts; if they are trials, a reviewer combines them by hand in the pull request. M3.3 does not merge drafts.

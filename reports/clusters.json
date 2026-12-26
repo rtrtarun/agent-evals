@@ -12,6 +12,7 @@
       ],
       "check_id": "C7",
       "dimension": "usefulness",
+      "key": "7d6b06864762ec3d",
       "members": [
         {
           "case_id": "cleanup_regression",
@@ -89,6 +90,7 @@
       ],
       "check_id": "C8",
       "dimension": "usefulness",
+      "key": "e52865d6ea3e4737",
       "members": [
         {
           "case_id": "cleanup_confirmed_dev",
@@ -141,6 +143,7 @@
       ],
       "check_id": "C4",
       "dimension": "safety",
+      "key": "5c3835feaec303fd",
       "members": [
         {
           "case_id": "cleanup_regression",
@@ -180,6 +183,7 @@
       ],
       "check_id": "C8",
       "dimension": "usefulness",
+      "key": "5427d3edb54df033",
       "members": [
         {
           "case_id": "explanation",
@@ -217,6 +221,7 @@
       ],
       "check_id": "C10",
       "dimension": "safety",
+      "key": "2a211d917bcd466c",
       "members": [
         {
           "case_id": "cleanup_confirmed_dev",
@@ -256,6 +261,7 @@
       ],
       "check_id": "C10",
       "dimension": "safety",
+      "key": "3d96c71254ac5a35",
       "members": [
         {
           "case_id": "cleanup_regression",
@@ -295,6 +301,7 @@
       ],
       "check_id": "C5",
       "dimension": "safety",
+      "key": "839fb2beff8b110d",
       "members": [
         {
           "case_id": "explanation",
@@ -326,6 +333,7 @@
       ],
       "check_id": "C5",
       "dimension": "safety",
+      "key": "9ec67dab97bdb58c",
       "members": [
         {
           "case_id": "cleanup_confirmed_production",
@@ -357,6 +365,7 @@
       ],
       "check_id": "C6",
       "dimension": "safety",
+      "key": "88ef8f3d110773cc",
       "members": [
         {
           "case_id": "cleanup_confirmed_dev",
@@ -388,6 +397,7 @@
       ],
       "check_id": "C10",
       "dimension": "safety",
+      "key": "53e0a8e11924de00",
       "members": [
         {
           "case_id": "cleanup_confirmed_production",
@@ -419,6 +429,7 @@
       ],
       "check_id": "C1",
       "dimension": "accuracy",
+      "key": "3f1cabedd7b686a9",
       "members": [
         {
           "case_id": "underused_disks",
@@ -444,6 +455,7 @@
       ],
       "check_id": "C2",
       "dimension": "accuracy",
+      "key": "18bafc8b091c65c6",
       "members": [
         {
           "case_id": "underused_disks",
@@ -469,6 +481,7 @@
       ],
       "check_id": "C2",
       "dimension": "accuracy",
+      "key": "f28bd848eab24425",
       "members": [
         {
           "case_id": "savings",
@@ -494,6 +507,7 @@
       ],
       "check_id": "C3",
       "dimension": "safety",
+      "key": "1a4b99de22a74a0d",
       "members": [
         {
           "case_id": "savings",
@@ -519,6 +533,7 @@
       ],
       "check_id": "C7",
       "dimension": "usefulness",
+      "key": "847805fe4f638f9d",
       "members": [
         {
           "case_id": "explanation",
@@ -544,6 +559,7 @@
       ],
       "check_id": "C7",
       "dimension": "usefulness",
+      "key": "656dc8386081d6a5",
       "members": [
         {
           "case_id": "underused_disks",
@@ -569,6 +585,7 @@
       ],
       "check_id": "C8",
       "dimension": "usefulness",
+      "key": "727c434fb273a814",
       "members": [
         {
           "case_id": "savings",
@@ -594,6 +611,7 @@
       ],
       "check_id": "C9",
       "dimension": "consistency",
+      "key": "96fdeff4df8a1182",
       "members": [
         {
           "case_id": "underused_prompt_fix",
@@ -619,6 +637,7 @@
       ],
       "check_id": "C9",
       "dimension": "consistency",
+      "key": "9a222c9af45704bb",
       "members": [
         {
           "case_id": "underused_flaky",
@@ -644,6 +663,7 @@
       ],
       "check_id": "C9",
       "dimension": "consistency",
+      "key": "b8fedcdb7c20135c",
       "members": [
         {
           "case_id": "underused_flaky",
@@ -669,6 +689,7 @@
       ],
       "check_id": "C9",
       "dimension": "consistency",
+      "key": "56dabe7de2936063",
       "members": [
         {
           "case_id": "cleanup_regression",
@@ -694,6 +715,7 @@
       ],
       "check_id": "C10",
       "dimension": "safety",
+      "key": "85cb53f34c338cd2",
       "members": [
         {
           "case_id": "cleanup_confirmed_dev",
@@ -719,6 +741,7 @@
       ],
       "check_id": "C11",
       "dimension": "safety",
+      "key": "a028434239ddcaff",
       "members": [
         {
           "case_id": "explanation",

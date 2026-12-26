@@ -1792,6 +1792,11 @@ export interface components {
          * @description PL28: failing and partial results with the same check id and normalised reason.
          */
         Cluster: {
+            /**
+             * Key
+             * @description 16 hex characters of sha256(check id, reason); an import can take it to read live traces that failed the same way (PL28.R4)
+             */
+            key: string;
             /** Check Id */
             check_id: string;
             /**
@@ -2401,11 +2406,35 @@ export interface components {
             until?: string | null;
             score?: components["schemas"]["ImportScore"] | null;
             /**
+             * Cluster
+             * @description PL28.R4: only live traces whose online score fell in this failure cluster (a cluster's key)
+             */
+            cluster?: string | null;
+            sample?: components["schemas"]["ImportSample"] | null;
+            /**
              * Limit
              * @description most traces to read
              * @default 100
              */
             limit: number;
+        };
+        /**
+         * ImportSample
+         * @description PL21.R7: keep a read trace if it calls a tool the grader does not know, or if it falls
+         *     in the share. The share hashes the trace id, so the same traces are always kept.
+         */
+        ImportSample: {
+            /**
+             * Share
+             * @description 0.05 keeps about 5%
+             */
+            share?: number | null;
+            /**
+             * New Tools
+             * @description keep traces that call a tool name the checks do not know
+             * @default false
+             */
+            new_tools: boolean;
         };
         /**
          * ImportScore

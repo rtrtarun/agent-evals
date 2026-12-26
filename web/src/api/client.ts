@@ -491,6 +491,10 @@ export const useStartExport = () =>
     JOB_QUERIES,
   );
 
+// Backlog B6: a Langfuse import with sampling rules (PL21.R7, PL28.R4)
+export const useStartImport = () =>
+  useWrite((body: Schemas["ImportRequest"]) => unwrap(client.POST("/api/v1/imports", { body })), JOB_QUERIES);
+
 // M4.6 S5 judge tab (PL14): calibration over time, criteria versions and alignments
 
 export type Calibration = Schemas["Calibration"];

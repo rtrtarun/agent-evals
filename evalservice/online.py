@@ -28,13 +28,12 @@ alert (PL18, metric online_pass_rate), and the written-back online.verdict lets 
 pick failing traces as draft candidates (PL21, --score-name online.verdict --score-max 0)
 (PL22.R4).
 """
-import hashlib
 import json
 import logging
 from datetime import timedelta
 
 from . import audit, jobs, scoped, vault
-from .imports import trace_ref
+from .imports import in_share, trace_ref
 from .scoped import TenantContext
 from .traces import mapper
 from .traces.record import SourceError
@@ -63,9 +62,7 @@ LOG = logging.getLogger("evalservice.online")
 
 def sampled(trace_id, rate=None):
     """D11: the same trace ids are always picked."""
-    rate = RATE if rate is None else rate
-    digest = int(hashlib.sha256(str(trace_id).encode("utf-8")).hexdigest(), 16)
-    return digest % 10000 < round(rate * 10000)
+    return in_share(trace_id, RATE if rate is None else rate)
 
 
 def online_case(record, prices=None):
@@ -97,17 +94,20 @@ def score(record, prices=None):
     case, why = online_case(record, prices)
     if case is None:
         return {"status": "not_gradable", "version": version, "request_type": None,
-                "verdict": None, "checks": {}, "reason": REASONS[why]}
+                "verdict": None, "checks": {}, "reason": REASONS[why], "clusters": []}
     try:
         group = api.evaluate_case(case)["groups"][0]
     except api.InputError:   # its message can quote the trace: keep a fixed reason only
         return {"status": "not_gradable", "version": version,
                 "request_type": case["request_type"], "verdict": None, "checks": {},
-                "reason": REASONS["schema"]}
+                "reason": REASONS["schema"], "clusters": []}
     run = group["runs"][0]
-    checks = {c["check_id"]: c["status"] for c in run["checks"] + group["group_checks"]}
+    every = run["checks"] + group["group_checks"]
+    checks = {c["check_id"]: c["status"] for c in every}
+    # PL28.R4: hashes of the failing checks' clusters, never their reasons
     return {"status": "scored", "version": version, "request_type": case["request_type"],
-            "verdict": run["verdict"], "checks": checks, "reason": None}
+            "verdict": run["verdict"], "checks": checks, "reason": None,
+            "clusters": api.cluster_keys(every)}
 
 
 def langfuse_scores(found):
@@ -161,11 +161,11 @@ def _stored(conn, ctx, source_kind, ref):
 def _insert(conn, ctx, source_kind, ref, found, written_back=False):
     return conn.execute(
         "INSERT INTO online_scores (tenant_id, source_kind, trace_ref, status, version, "
-        "request_type, verdict, checks, reason, written_back) VALUES (%s, %s, %s, %s, %s, %s, "
-        "%s, %s, %s, %s) ON CONFLICT DO NOTHING",
+        "request_type, verdict, checks, reason, written_back, clusters) VALUES (%s, %s, %s, "
+        "%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT DO NOTHING",
         (ctx.tenant_id, source_kind, ref, found["status"], found["version"],
          found["request_type"], found["verdict"], json.dumps(found["checks"]), found["reason"],
-         written_back)).rowcount
+         written_back, found.get("clusters", []))).rowcount
 
 
 def receive(conn, ctx, settings, records):

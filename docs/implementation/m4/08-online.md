@@ -118,7 +118,7 @@ Every value comes from the API.
 
 ## Not done
 
-- **Sampling drafts from failure clusters** (PL28.R4, a should). M4.7 left it to this stage, and it is still not built. Failing online traces reach drafts through the score filter instead.
+- **Sampling drafts from failure clusters** (PL28.R4, a should). M4.7 left it to this stage, and it was not built here. Built in [backlog B6](../backlog/06-sampling.md): `online_scores.clusters` keeps the cluster keys of each scored trace.
 - **The request type from the trace's content.** A trace without a `request_type:` tag is not graded. An owner may prefer a default type, or a rule from the agent's own metadata.
 - **D11's rate and cap per tenant.** They are constants, as decided. A per-tenant setting would need a new decision.
 - **Write-back for OTLP traces.** They have no Langfuse trace. The receiver's answer carries counts only.

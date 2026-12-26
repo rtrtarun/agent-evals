@@ -356,6 +356,35 @@ describe("S12 jobs (PL5)", () => {
     expect(posted).toBe(`/api/v1/evaluations/${EID}/export`);
   });
 
+  it("queues a Langfuse import with a cluster and sampling rules (backlog B6)", async () => {
+    let sent: unknown = null;
+    fakeApi({
+      "/me": { ...MAINTAINER, actions: [...MAINTAINER.actions, "imports.create"] },
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/jobs": [],
+      [`/evaluations/${EID}/clusters`]: [
+        { key: "0123456789abcdef", check_id: "C5", reason: "proposes deleting <DISK>", dimension: "safety",
+          severity: "critical", size: 2, statuses: { FAIL: 2 }, versions: ["v2"], cases: ["a"], new: null, members: [] },
+      ],
+      "POST /imports": async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return { job: job({ job_id: "j_7", kind: "trace_import", status: "queued", attempts: 0 }), queued: true };
+      },
+    });
+    renderAt(`/jobs?e=${EID}`);
+    const form = await screen.findByRole("form", { name: "Import traces" });
+    await userEvent.type(within(form).getByLabelText("Tag"), "prod");
+    await userEvent.selectOptions(
+      within(form).getByLabelText("Failure cluster"),
+      await within(form).findByRole("option", { name: "C5: proposes deleting <DISK>" }),
+    );
+    await userEvent.type(within(form).getByLabelText("Share (%)"), "5");
+    await userEvent.click(within(form).getByLabelText(/tools the checks do not know/));
+    await userEvent.click(within(form).getByRole("button", { name: "Queue import" }));
+    expect(await within(form).findByRole("status")).toHaveTextContent("Import queued as job j_7.");
+    expect(sent).toEqual({ tag: "prod", limit: 100, cluster: "0123456789abcdef", sample: { share: 0.05, new_tools: true } });
+  });
+
   it("shows an author the jobs without retry, discard or judge buttons", async () => {
     fakeApi({ "/me": { ...ME, actions: [...ME.actions, "jobs.read"] }, "/evaluations": [EVALUATION_SUMMARY], "/jobs": [job({})] });
     renderAt(`/jobs?e=${EID}`);
@@ -363,6 +392,7 @@ describe("S12 jobs (PL5)", () => {
     expect(within(table).queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByRole("button", { name: /Judge evaluation/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /to Langfuse/ })).toBeNull();
+    expect(screen.queryByRole("form", { name: "Import traces" })).toBeNull();
     const nav = screen.getByRole("navigation", { name: "Screens" });
     expect(within(nav).getByRole("link", { name: "Jobs" })).toBeInTheDocument();
   });

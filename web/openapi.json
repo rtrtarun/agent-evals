@@ -7740,6 +7740,11 @@
       },
       "Cluster": {
         "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "16 hex characters of sha256(check id, reason); an import can take it to read live traces that failed the same way (PL28.R4)"
+          },
           "check_id": {
             "type": "string",
             "title": "Check Id"
@@ -7804,6 +7809,7 @@
         },
         "type": "object",
         "required": [
+          "key",
           "check_id",
           "reason",
           "dimension",
@@ -9341,6 +9347,29 @@
               }
             ]
           },
+          "cluster": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{16}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cluster",
+            "description": "PL28.R4: only live traces whose online score fell in this failure cluster (a cluster's key)"
+          },
+          "sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportSample"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "limit": {
             "type": "integer",
             "maximum": 1000.0,
@@ -9357,6 +9386,34 @@
         ],
         "title": "ImportRequest",
         "description": "POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."
+      },
+      "ImportSample": {
+        "properties": {
+          "share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share",
+            "description": "0.05 keeps about 5%"
+          },
+          "new_tools": {
+            "type": "boolean",
+            "title": "New Tools",
+            "description": "keep traces that call a tool name the checks do not know",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "ImportSample",
+        "description": "PL21.R7: keep a read trace if it calls a tool the grader does not know, or if it falls\nin the share. The share hashes the trace id, so the same traces are always kept."
       },
       "ImportScore": {
         "properties": {

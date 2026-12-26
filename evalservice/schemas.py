@@ -137,6 +137,8 @@ class ClusterMember(BaseModel):
 
 class Cluster(BaseModel):
     """PL28: failing and partial results with the same check id and normalised reason."""
+    key: str = Field(description="16 hex characters of sha256(check id, reason); an import "
+                     "can take it to read live traces that failed the same way (PL28.R4)")
     check_id: str
     reason: str = Field(description="disk ids as <DISK>, numbers as <N>, quoted text as <TEXT>")
     dimension: str
@@ -572,6 +574,21 @@ class ImportScore(BaseModel):
         return self
 
 
+class ImportSample(BaseModel):
+    """PL21.R7: keep a read trace if it calls a tool the grader does not know, or if it falls
+    in the share. The share hashes the trace id, so the same traces are always kept."""
+    model_config = ConfigDict(extra="forbid")
+    share: Optional[float] = Field(None, gt=0, le=1, description="0.05 keeps about 5%")
+    new_tools: bool = Field(False, description="keep traces that call a tool name the "
+                            "checks do not know")
+
+    @model_validator(mode="after")
+    def _some(self):
+        if self.share is None and not self.new_tools:
+            raise ValueError("sample: give share, new_tools or both")
+        return self
+
+
 class ImportRequest(BaseModel):
     """POST /api/v1/imports: which Langfuse traces to read. A tag is required (D7)."""
     model_config = ConfigDict(extra="forbid")
@@ -579,7 +596,17 @@ class ImportRequest(BaseModel):
     since: Optional[datetime] = Field(None, description="traces that started at or after this")
     until: Optional[datetime] = Field(None, description="and before this")
     score: Optional[ImportScore] = None
+    cluster: Optional[str] = Field(None, pattern=r"^[0-9a-f]{16}$", description="PL28.R4: "
+                                   "only live traces whose online score fell in this failure "
+                                   "cluster (a cluster's key)")
+    sample: Optional[ImportSample] = None
     limit: int = Field(100, ge=1, le=1000, description="most traces to read")
+
+    @model_validator(mode="after")
+    def _one_filter(self):
+        if self.score is not None and self.cluster is not None:
+            raise ValueError("give score or cluster, not both")
+        return self
 
 
 class JobAttemptError(BaseModel):

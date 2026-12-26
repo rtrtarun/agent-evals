@@ -1,12 +1,15 @@
+import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 import {
   can,
+  useClusters,
   useDiscardJob,
   useJob,
   useJobs,
   useMe,
   useRetryJob,
   useStartExport,
+  useStartImport,
   useStartJudge,
   type JobFilters,
   type Schemas,
@@ -114,6 +117,73 @@ function StartExport() {
   );
 }
 
+/** Queue a Langfuse import into drafts, with the sampling rules (PL21.R7, PL28.R4; backlog B6). */
+function StartImport() {
+  const { eid } = useEvaluationId();
+  const clusters = useClusters(eid);
+  const start = useStartImport();
+  const [tag, setTag] = useState("");
+  const [cluster, setCluster] = useState("");
+  const [share, setShare] = useState("");
+  const [newTools, setNewTools] = useState(false);
+  const [limit, setLimit] = useState("100");
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    const sample = share || newTools ? { ...(share ? { share: Number(share) / 100 } : {}), new_tools: newTools } : undefined;
+    start.mutate({ tag, limit: Number(limit), ...(cluster ? { cluster } : {}), ...(sample ? { sample } : {}) });
+  };
+  return (
+    <form onSubmit={submit} aria-label="Import traces">
+      <h2>Import traces from Langfuse</h2>
+      <p className="muted">
+        Traces become redacted drafts in the inbox. With no rule, every trace read is kept. A share keeps the same
+        traces every time.
+      </p>
+      <label>
+        Tag
+        <input value={tag} onChange={(e) => setTag(e.target.value)} required maxLength={200} />
+      </label>{" "}
+      <label>
+        Failure cluster
+        <select value={cluster} onChange={(e) => setCluster(e.target.value)}>
+          <option value="">any trace</option>
+          {(clusters.data ?? []).map((c) => (
+            <option key={c.key} value={c.key}>
+              {c.check_id}: {c.reason}
+            </option>
+          ))}
+        </select>
+      </label>{" "}
+      <label>
+        Share (%)
+        <input type="number" min={0.01} max={100} step="any" value={share} onChange={(e) => setShare(e.target.value)} />
+      </label>{" "}
+      <label>
+        <input type="checkbox" checked={newTools} onChange={(e) => setNewTools(e.target.checked)} /> Keep traces with
+        tools the checks do not know
+      </label>{" "}
+      <label>
+        Most traces to read
+        <input type="number" min={1} max={1000} value={limit} onChange={(e) => setLimit(e.target.value)} required />
+      </label>{" "}
+      <button type="submit" disabled={start.isPending}>
+        Queue import
+      </button>
+      {cluster && (
+        <p className="muted">
+          Reads the live traces whose online score fell in this cluster. Online evaluation must be on.
+        </p>
+      )}
+      {start.data && (
+        <p role="status">
+          {start.data.queued ? "Import queued" : "Already queued or done"} as job {start.data.job.job_id}.
+        </p>
+      )}
+      <MutationError mutation={start} />
+    </form>
+  );
+}
+
 /** S12: the tenant's jobs, the dead-letter list, and retry or discard (PL5). */
 export function Jobs() {
   const me = useMe();
@@ -141,6 +211,7 @@ export function Jobs() {
       </p>
       {can(me.data, "judge.start") && <StartJudge />}
       {can(me.data, "export.start") && <StartExport />}
+      {can(me.data, "imports.create") && <StartImport />}
       <div className="filters">
         <label>
           Kind

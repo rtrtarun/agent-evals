@@ -154,7 +154,7 @@
 
 ### M4.7 Failure clustering (PL28)
 
-**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling from clusters was left to M4.8 and is not built.
+**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling from clusters was left to M4.8 and built in [backlog B6](../implementation/backlog/06-sampling.md).
 
 **Build**
 
