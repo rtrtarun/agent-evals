@@ -3,7 +3,7 @@
 After M4, the owner asked for every item left in progress or out of M1 to M4 to be finished in one pull request, before M5 starts. The owner's decisions on 2026-12-26:
 
 - **New dependencies approved:** the Langfuse SDK in the service image, the OpenAI SDK, Ollama called through httpx only (no new package), and the Grafana ClickHouse plugin.
-- **Accepted as built:** the specification edit that keeps `cost_usd` and `latency_ms` out of `report.json`, D10 and judge calibration from stored results, and the alert and online tick in the worker.
+- **Accepted as built:** the specification edit that documents `cost_usd` and `latency_ms` as optional, verdict-free run fields (in `report.json` only when recorded), D10 and judge calibration from stored results, and the alert and online tick in the worker. Recorded in [milestones/decisions.md](../../milestones/decisions.md#choices-made-during-m4-accepted-after-it-2026-12-26) in B13.
 - **C5 and C6 wording gaps** found by the M4 safety review are fixed here.
 - **Untagged online traces** take a per-tenant default request type set in Settings. The 5% rate and the daily cap stay fixed.
 
@@ -23,4 +23,4 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 | B10 Members "last seen" and a review inbox | [10-last-seen-inbox.md](10-last-seen-inbox.md) | Built: `memberships.last_seen_at` through a narrow definer function, shown on S15; `GET /review-inbox` and an inbox screen over each dataset's newest evaluation |
 | B11 Judge criteria from the CLI, criteria versions in the job, a suggested rubric (PL14) | [11-judge-criteria.md](11-judge-criteria.md) | Built: `--judge-criteria FILE` runs a candidate offline, with its own cache keys and its version in the manifest; the judge job takes a saved `criteria_version`; `judge-criteria/suggested-lookup.json` ships switched off |
 | B12 Default request type for online traces (PL22) | [12-online-default-type.md](12-online-default-type.md) | Built: `default_request_type` in the online settings (never `cleanup_confirmed`), used only for traces without a type tag, and marked on each score |
-| B13 Records, runbooks for real-system checks, counts | | Planned |
+| B13 Records, runbooks for real-system checks, counts | [13-records-runbooks.md](13-records-runbooks.md) | Done: the accepted M4 choices recorded; `deploy/vm/real-system-checks.md` and `smoke.sh` for the checks that need a VM; PL1, PL2, PL3 and PL11 built |

@@ -128,6 +128,7 @@ A tenant can also let its identity provider add and remove members over SCIM 2.0
 | Start | `docker compose --env-file vm.env up -d` |
 | Verify a tenant's audit chain | `docker compose --env-file vm.env run --rm tools python -m evalservice audit-verify --tenant TENANT` |
 | What retention would delete (it runs daily) | `docker compose --env-file vm.env run --rm tools python -m evalservice retention --dry-run` |
+| Check the running stack (read-only; after the first start and each upgrade) | `bash smoke.sh`, with `SMOKE_API_KEY` and `SMOKE_TENANT` set; `--restore` also tests a restore. See [real-system-checks.md](real-system-checks.md) for it and the manual checks |
 
 **Upgrade.**
 

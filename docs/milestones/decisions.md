@@ -28,6 +28,19 @@
 | D18 | Decided | A. A minimal job runner at the start of M3 |
 | D19 | Decided | All three, as a setting: `container` by default, `subprocess`, and `in_process` for owner-approved signed packs only |
 
+### Choices made during M4, accepted after it (2026-12-26)
+
+Some choices during M4 were made without the owner. After M4, the owner reviewed them and accepted each as built. They are not new D decisions; this records them. The backlog PR ([backlog README](../implementation/backlog/README.md)) carried them out.
+
+| Choice | Where it is described | Owner's answer |
+|---|---|---|
+| The specification documents `cost_usd` and `latency_ms` on a run: optional, verdict-free, read from traces. A run result carries them in `report.json` only when they are recorded | [specification.md section 4](../specification.md), [M4.5](../implementation/m4/05-cost-latency.md) | Accepted as built |
+| D10 as built: one criteria version holds the general steps plus an optional rubric per request type. Calibration is computed from stored judge results, not from a saved snapshot | [M4.6](../implementation/m4/06-calibration.md) | Accepted as built |
+| Alerts and the online poll run in the worker's one-minute tick, not in a separate scheduler process | [M4.4](../implementation/m4/04-alerts.md), [M4.8](../implementation/m4/08-online.md) | Accepted as built |
+| The C5 and C6 gaps found by the M4 safety review are closed in the backlog PR. Checks only get stricter | [B1](../implementation/backlog/01-c5-c6.md) | Fix them |
+| A live trace without a `request_type:` tag takes a per-tenant default request type, set in Settings. D11's rate and cap stay fixed | [B12](../implementation/backlog/12-online-default-type.md) | Chosen over "keep not gradable" and over "default type plus a per-tenant rate" |
+| New packages: the Langfuse SDK in the service image, the OpenAI SDK, Ollama through httpx only, and the Grafana ClickHouse plugin | [B3](../implementation/backlog/03-langfuse-export-job.md), [B4](../implementation/backlog/04-model-providers.md), [B9](../implementation/backlog/09-spend-costs-clickhouse.md) | Approved |
+
 ### By milestone
 
 | Needed before | Decisions |

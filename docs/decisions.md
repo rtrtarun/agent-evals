@@ -88,6 +88,10 @@ The owner chose options for all the platform decisions, D1–D19. The log and th
 - **Personal data (D8, A and B combined).** The pattern list always runs, and a local named-entity model adds redactions on top. The draft is held back if the model cannot run. The model, chosen at M3 start: Presidio's analyzer with the spaCy model `en_core_web_sm`, pinned by version and checksum.
 - **Case fields for M3 (D3, extended).** Optional `tags` and `source` on a case, and an optional `versions.json` per case set. Existing cases are unchanged.
 
+## Backlog decisions (2026-12-26)
+
+After M4, the owner accepted three M4 choices as built: the specification's optional `cost_usd` and `latency_ms` on a run; D10 with calibration from stored results; and alerts and the online poll in the worker's tick. The owner also asked for the C5 and C6 gaps to be fixed, and for a per-tenant default request type for live traces without a type tag. The record is in [milestones/decisions.md](milestones/decisions.md#choices-made-during-m4-accepted-after-it-2026-12-26).
+
 ## Layout
 
 Keep the flat `evalsuite/` package instead of `src/eval_suite/`, so it runs without an install step. Keep `runs` as the key for trials, as in the specification.
