@@ -7,7 +7,7 @@ The goal of M4: slow or networked work is retried, visible when it fails, and me
 | Stage | Note | Status |
 |---|---|---|
 | M4.1 Job queue, retry and dead letters (PL5) | [01-job-queue.md](01-job-queue.md) | Built: leases, backoff, dead letters, retry and discard, S12, and the judge as a job |
-| M4.2 Metrics and Grafana (PL6) | | Not started |
+| M4.2 Metrics and Grafana (PL6) | [02-metrics.md](02-metrics.md) | Built: `/metrics` behind a scraper token, Prometheus and Grafana in the VM stack, three dashboards as code. ClickHouse (PL6.R4, a should) not done |
 | M4.3 OpenTelemetry tracing (PL7) | | Not started |
 | M4.4 Alerts (PL18) | | Not started |
 | M4.5 Cost and latency (PL15) | | Not started |

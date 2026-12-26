@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: in progress.** M4.1 is built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: in progress.** M4.1 and M4.2 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -69,7 +69,7 @@
 
 ### M4.2 Metrics and Grafana (PL6)
 
-**Covers** PL6.R1–R4, PL6.T1–T2. **Size** 4 days.
+**Covers** PL6.R1–R4, PL6.T1–T2. **Size** 4 days. **Status: built** ([02-metrics.md](../implementation/m4/02-metrics.md)), except R4 (should). Counts are read from the store at scrape time, through one aggregate-only function.
 
 **Build**
 

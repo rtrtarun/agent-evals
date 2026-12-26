@@ -21,6 +21,8 @@
                                 integration names none; default claude-sonnet-5-6
     EVALS_JUDGE_MODEL           the Claude model of the advisory judge job (M4.1); default
                                 claude-opus-5-6, the CLI's --judge anthropic default
+    EVALS_METRICS_TOKEN         the bearer token Prometheus sends to GET /metrics (M4.2), 24
+                                or more characters; unset, /metrics answers 404
 
 local mode serves loopback clients only, as admin of tenant 'local': a developer's laptop.
 """
@@ -47,6 +49,7 @@ class Settings:
     private_source_hosts: tuple = ()
     synth_model: str = "claude-sonnet-5-6"
     judge_model: str = "claude-opus-5-6"
+    metrics_token: Optional[str] = field(default=None, repr=False)
 
     @property
     def allowed_hosts(self):
@@ -87,6 +90,7 @@ def from_env(**overrides):
             if h.strip()),
         "synth_model": env.get("EVALS_SYNTH_MODEL") or "claude-sonnet-5-6",
         "judge_model": env.get("EVALS_JUDGE_MODEL") or "claude-opus-5-6",
+        "metrics_token": env.get("EVALS_METRICS_TOKEN") or None,
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
     if values["auth"] not in ("oidc", "local"):
@@ -95,4 +99,6 @@ def from_env(**overrides):
         raise ValueError("EVALS_SYNTH_MODEL must be a model id such as claude-sonnet-5-6")
     if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,99}", values["judge_model"]):
         raise ValueError("EVALS_JUDGE_MODEL must be a model id such as claude-opus-5-6")
+    if values["metrics_token"] is not None and len(values["metrics_token"]) < 24:
+        raise ValueError("EVALS_METRICS_TOKEN must be 24 or more characters")
     return Settings(**values)

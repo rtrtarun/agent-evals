@@ -1,8 +1,9 @@
 # The service on one Linux VM (D5, M2.7): any cloud provider or your own hardware.
 #   cp vm.env.example vm.env && cp rclone.env.example rclone.env   # then replace CHANGEME
 #   docker compose --env-file vm.env up -d --build
-# See README.md for the runbook. Only Caddy publishes ports (80, 443). Postgres sits on an
-# internal network with no route out; each container gets only the secrets it needs.
+# See README.md for the runbook. Only Caddy publishes ports (80, 443) to the world; Grafana
+# listens on 127.0.0.1:3000 (reach it over SSH). Postgres and Prometheus sit on internal
+# networks with no route out; each container gets only the secrets it needs.
 
 name: agent-evals
 
@@ -64,9 +65,11 @@ services:
       EVALS_SECRET_KEY: ${EVALS_SECRET_KEY:?set EVALS_SECRET_KEY in vm.env}
       EVALS_DEFAULT_EVALUATIONS_PER_HOUR: ${EVALS_DEFAULT_EVALUATIONS_PER_HOUR:-60}
       EVALS_JUDGE_MODEL: ${EVALS_JUDGE_MODEL:-claude-opus-5-6}       # M4.1; named in each judge job
+      EVALS_METRICS_TOKEN: ${EVALS_METRICS_TOKEN:?set EVALS_METRICS_TOKEN in vm.env}   # M4.2
+      EVALS_ALLOWED_HOSTS: service   # Prometheus scrapes service:8001 (SR-2 checks the Host)
     depends_on:
       migrate: {condition: service_completed_successfully}
-    networks: [db, web]
+    networks: [db, web, metrics]
 
   # Queued jobs (M4.1): trace imports, synthetic drafts and the judge, leased and retried with
   # backoff, as evals_service. It needs the web network for the sources it reads (Langfuse, a
@@ -102,6 +105,49 @@ services:
     depends_on:
       service: {condition: service_healthy}
     networks: [web]
+
+  # M4.2 (PL6): scrapes /metrics every 30 s; no published port, no route out.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus",
+              "--storage.tsdb.retention.time=90d"]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    secrets: [metrics_token]
+    depends_on:
+      service: {condition: service_healthy}
+    networks: [metrics]
+
+  # M4.2 (PL6.R3): the Quality, Judge and Operations dashboards, provisioned read-only.
+  # Bound to the VM's loopback: ssh -L 3000:127.0.0.1:3000 you@vm, then http://localhost:3000.
+  grafana:
+    image: grafana/grafana:13.4.1
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in vm.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ../grafana/provisioning:/etc/grafana/provisioning:ro
+      - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on: [prometheus]
+    networks: [metrics, grafana]
 
   # A nightly encrypted dump into the backups volume (pg_dump | gpg AES256).
   backup:
@@ -171,9 +217,18 @@ networks:
   db:
     internal: true    # Postgres, the jobs and the service; no route out
   web:                # Caddy, the service and offsite: outbound for TLS, sign-in, GitHub, storage
+  metrics:
+    internal: true    # the service, Prometheus and Grafana; no route out
+  grafana:            # only to publish Grafana's port on 127.0.0.1
 
 volumes:
   pgdata:
   backups:
   caddy_data:
   caddy_config:
+  prometheus_data:
+  grafana_data:
+
+secrets:
+  metrics_token:
+    environment: EVALS_METRICS_TOKEN   # the scraper token, from vm.env

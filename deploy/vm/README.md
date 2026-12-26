@@ -99,6 +99,8 @@ That person creates tenants and their first admins under Settings. Tenant admins
 
 **Synthetic drafts (M3.4).** The image includes the `anthropic` package. Nothing calls a provider until an admin sets the model integration under Settings. A tenant that names no model gets `EVALS_SYNTH_MODEL` (default `claude-sonnet-5-6`); set it in `vm.env` to change the default.
 
+**Metrics (M4.2).** Prometheus scrapes the service every 30 s with `EVALS_METRICS_TOKEN`, and Grafana shows the Quality, Judge and Operations dashboards. Grafana listens only on the VM's loopback: `ssh -L 3000:127.0.0.1:3000 you@vm`, then open http://localhost:3000 and sign in as `admin` with `GRAFANA_ADMIN_PASSWORD`. The dashboards are provisioned read-only; change them in `deploy/grafana/dashboards/`.
+
 **The judge job (M4.1).** The image also includes `requirements-judge.txt` (DeepEval), so the worker scores runs exactly as `python -m evalsuite run --judge anthropic` does. A maintainer queues it from the Jobs screen, with the tenant's model integration key. The model is `EVALS_JUDGE_MODEL` (default `claude-opus-5-6`). Failed jobs retry with backoff; after 6 attempts they wait on the Jobs screen as dead letters.
 
 ## Day to day

@@ -40,7 +40,7 @@
       "id": "PL6",
       "name": "Metrics and Grafana",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl6-metrics-and-grafana-dashboards"
     },
     {
