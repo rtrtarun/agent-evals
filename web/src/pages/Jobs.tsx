@@ -14,7 +14,7 @@ import { JobStatus } from "../components/Badges";
 import { MutationError, Query } from "../components/States";
 import { useEvaluationId } from "../evaluation";
 
-const KINDS = ["judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts"] as const;
+const KINDS = ["judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts", "alert"] as const;
 const STATUSES = ["queued", "running", "done", "failed", "dead", "discarded"] as const;
 const RETRYABLE = ["failed", "dead", "discarded"];
 const DISCARDABLE = ["queued", "failed", "dead"];

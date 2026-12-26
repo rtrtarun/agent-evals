@@ -598,13 +598,17 @@ class Storage(Database):
 
     def test_pl21_t2_drafts_are_never_graded(self):
         """Structural: only imports.py, drafts.py (the inbox, M3.3), synth.py (generated
-        drafts, M3.4) and the tenant lists name draft_cases, and evalsuite never does. An evaluation grades the cases in its
-        request and nothing else."""
+        drafts, M3.4), alerts.py (tool names only, M4.4) and the tenant lists name
+        draft_cases, and evalsuite never does. An evaluation grades the cases in its request
+        and nothing else."""
         users = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "evalservice").rglob("*.py")
                        if "draft_cases" in p.read_text(encoding="utf-8"))
-        self.assertEqual(users, ["evalservice/drafts.py", "evalservice/imports.py",
-                                 "evalservice/retention.py", "evalservice/synth.py",
-                                 "evalservice/tenants.py"])
+        self.assertEqual(users, ["evalservice/alerts.py", "evalservice/drafts.py",
+                                 "evalservice/imports.py", "evalservice/retention.py",
+                                 "evalservice/synth.py", "evalservice/tenants.py"])
+        alerts = (ROOT / "evalservice" / "alerts.py").read_text(encoding="utf-8")
+        self.assertEqual(alerts.count("FROM draft_cases"), 1)   # the unknown_tool rule:
+        self.assertIn("SELECT DISTINCT ON (c.name) c.name, d.draft_id FROM draft_cases", alerts)
         self.assertEqual([p for p in (ROOT / "evalsuite").rglob("*.py")
                           if "draft" in p.read_text(encoding="utf-8").lower()
                           and "draft_cases" in p.read_text(encoding="utf-8")], [])

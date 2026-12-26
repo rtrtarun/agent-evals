@@ -1,6 +1,6 @@
 # M4 Operations: implementation plan
 
-**Status: in progress.** M4.1, M4.2, M4.3, M4.5, M4.6 and M4.7 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
+**Status: in progress.** M4.1 to M4.7 are built; see [implementation/m4](../implementation/m4/README.md). What each feature must do is in [platform-spec.md section 8](../platform-spec.md#8-m4-operations-jobs-telemetry-alerts). This page says how to build it.
 
 | | |
 |---|---|
@@ -100,7 +100,7 @@
 
 ### M4.4 Alerts (PL18)
 
-**Covers** PL18.R1–R3, PL18.T1–T2. **Size** 4 days. **Needs** D9.
+**Covers** PL18.R1–R3, PL18.T1–T2. **Size** 4 days. **Needs** D9. **Status: built** ([04-alerts.md](../implementation/m4/04-alerts.md)). The evaluator runs in the worker rather than in a separate scheduler process, and sending is a job, so a failed send is retried and ends as a dead letter. The five-minute check on the VM is not done.
 
 **Build**
 
@@ -154,7 +154,7 @@
 
 ### M4.7 Failure clustering (PL28)
 
-**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)), except R4 (should), which M4.4 and M4.8 take up.
+**Covers** PL28.R1–R4, PL28.T1–T2. **Size** 3 days. **Status: built** ([07-clustering.md](../implementation/m4/07-clustering.md)). R4 (should): the new-cluster alert is built in M4.4; sampling is left to M4.8.
 
 **Build**
 

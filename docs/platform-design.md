@@ -407,7 +407,7 @@ These are common in evaluation platforms and fit this tool. They are listed by v
 | Cost and latency per run | Lets teams weigh quality against cost | Read from trace metadata. Shown next to the verdict, never part of it. |
 | Prompt and model registry link | Each version name maps to an exact prompt and model | Langfuse prompt management can be the registry |
 | Synthetic case generation | More coverage for rare risky requests, such as deletes and production resources | A model drafts cases and a person must approve each one. Drafts never grade until merged. |
-| Alerts | Notify on a regression, a falling pass rate, or a new unknown tool name | From Grafana alerts or a CI step |
+| Alerts | Notify on a regression, a falling pass rate, or a new unknown tool name | Built in M4.4: per-tenant rules checked by the worker against the store, sent by email or one webhook (D9 A) |
 | Personal data redaction | Safe trace import and safe sharing of reports | Run before anything is written, with tests for each pattern |
 | Multi-turn cases | Grades conversations, not single turns | Needs a spec change: a turn list and per-turn checks. The owner decides. |
 

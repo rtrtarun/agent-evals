@@ -1,6 +1,6 @@
 # M4.7 Failure clustering (PL28)
 
-**Status: built.** Failing and partial check results are grouped into clusters, found without a model, in the core, the CLI, the service and the UI. PL28.R4 (a "should": feed alerts and sampling) is left to M4.4 and M4.8, which consume clusters.
+**Status: built.** Failing and partial check results are grouped into clusters, found without a model, in the core, the CLI, the service and the UI. PL28.R4 (a "should": feed alerts and sampling): the "new cluster" alert rule is built in M4.4; sampling is left to M4.8.
 
 | | |
 |---|---|
@@ -92,5 +92,5 @@ The safety-guard subagent reviewed this stage and M4.3's hook. It found nothing 
 
 ## Not done
 
-- PL28.R4 (should): the "new cluster" alert rule is M4.4, and draft sampling from clusters goes with M4.8.
+- PL28.R4 (should): the "new cluster" alert rule is built in M4.4 ([04-alerts.md](04-alerts.md)); draft sampling from clusters goes with M4.8.
 - Clusters of different checks that share a cause are not joined; the key includes the check id, as the specification says.

@@ -401,7 +401,8 @@ def sample_request(route):
               "/api/v1/me/tenant": {"tenant_id": "acme"},
               "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"},
               "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"},
-              "/api/v1/drafts/generate": {"request_type": "read_only"}}
+              "/api/v1/drafts/generate": {"request_type": "read_only"},
+              "/api/v1/alert-rules/{rule_id}/mute": {"minutes": 5}}
     return path, bodies.get(route.path)
 
 
@@ -688,6 +689,13 @@ class AuditLog(unittest.TestCase):
             key["job"] = response.json()["jobs"][0]
             return response
         admin = self.admin
+
+        def make_rule():
+            made = admin.post("/api/v1/alert-rules", json={
+                "name": "Audited", "metric": "regression", "channel": "email",
+                "target": "ops@example.com"})
+            key["rule"] = made.json().get("rule_id")
+            return made
         return [
             ("POST", "/api/v1/evaluations", "acme", start),
             ("POST", "/api/v1/members", "acme", lambda: admin.post(
@@ -730,6 +738,11 @@ class AuditLog(unittest.TestCase):
             ("POST", "/api/v1/judge/alignments", "acme", lambda: admin.post(
                 "/api/v1/judge/alignments",
                 json={"evaluation_id": key["eid"], "criteria_versions": ["1"]})),
+            ("POST", "/api/v1/alert-rules", "acme", make_rule),
+            ("POST", "/api/v1/alert-rules/{rule_id}/mute", "acme", lambda: admin.post(
+                f"/api/v1/alert-rules/{key['rule']}/mute", json={"minutes": 5})),
+            ("DELETE", "/api/v1/alert-rules/{rule_id}", "acme",
+             lambda: admin.delete(f"/api/v1/alert-rules/{key['rule']}")),
             ("POST", "/api/v1/jobs/{job_id}/discard", "acme",
              lambda: admin.post(f"/api/v1/jobs/{key['job']}/discard")),
             ("POST", "/api/v1/jobs/{job_id}/retry", "acme",
@@ -760,12 +773,12 @@ class AuditLog(unittest.TestCase):
                 self.assertLess(response.status_code, 300, response.text)
                 self.assertEqual(self.count(tenant), before + 1)
         actions = [e["action"] for e in self.admin.get("/api/v1/audit").json()][:20]
-        self.assertEqual(actions, ["job.retry", "job.discard", "judge.align", "judge.criteria",
+        self.assertEqual(actions, ["job.retry", "job.discard", "alert.rule_delete", "alert.mute",
+                                   "alert.rule_create", "judge.align", "judge.criteria",
                                    "judge.queue", "import.queue", "redaction.set",
                                    "review.record", "integration.remove", "draft.reject",
                                    "draft.merge", "draft.approve", "draft.edit", "synth.queue",
-                                   "integration.set", "integration.set", "integration.set",
-                                   "api_key.revoke", "api_key.create", "member.remove"])
+                                   "integration.set", "integration.set", "integration.set"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
@@ -974,13 +987,17 @@ class Tenants(unittest.TestCase):
         self.assertEqual(review.status_code, 201, review.text)
         job = theirs.post("/api/v1/imports", json={"tag": "theirs"})
         self.assertEqual(job.status_code, 202, job.text)
+        rule = theirs.post("/api/v1/alert-rules", json={
+            "name": "Theirs", "metric": "regression", "channel": "email",
+            "target": "ops@theirs.test"})
+        self.assertEqual(rule.status_code, 201, rule.text)
         from .test_trace_import import seed_drafts
         draft = seed_drafts(self.team.database.url, "theirs")[0]["draft_id"]
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
                "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
                "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"],
-               "draft_id": draft, "aid": "al_000000000000"}
+               "draft_id": draft, "aid": "al_000000000000", "rule_id": rule.json()["rule_id"]}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}
@@ -1002,12 +1019,14 @@ class Tenants(unittest.TestCase):
             "evaluation_id": eid, "case_id": run["case_id"], "version": run["version"],
             "run_id": run["run_id"], "decision": "agree", "note": "probe"}).status_code, 404)
         for path in ("/api/v1/evaluations", "/api/v1/datasets", "/api/v1/api-keys",
-                     "/api/v1/members", "/api/v1/audit", "/api/v1/integrations"):
+                     "/api/v1/members", "/api/v1/audit", "/api/v1/integrations",
+                     "/api/v1/alert-rules", "/api/v1/alerts", "/api/v1/alert-mutes"):
             with self.subTest(list=path):
                 body = ours.get(path)
                 self.assertEqual(body.status_code, 200)
                 for theirs_id in (eid, "theirs-set", key["key_id"], member.user_id,
-                                  '"tenant_id":"theirs"', "langfuse.theirs.test"):
+                                  '"tenant_id":"theirs"', "langfuse.theirs.test",
+                                  "ops@theirs.test"):
                     self.assertNotIn(theirs_id, body.text)
         self.assertEqual(theirs.get(f"/api/v1/evaluations/{eid}").status_code, 200)
 

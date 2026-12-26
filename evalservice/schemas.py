@@ -852,3 +852,70 @@ class SynthRequest(BaseModel):
     batch: Optional[str] = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$", description=(
         "any id; the same brief with the same batch is queued once, so a repeat click does "
         "not generate twice. Send a new one to generate again."))
+
+
+AlertMetric = Literal["regression", "pass_rate", "label_mismatch", "new_cluster",
+                      "judge_agreement", "unknown_tool", "dead_letter"]
+
+
+class AlertRuleRequest(BaseModel):
+    """POST /alert-rules (PL18.R1). threshold: for pass_rate, alert below it; for
+    judge_agreement, alert on a drop larger than it (default 0); no other metric takes one."""
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    metric: AlertMetric
+    threshold: Optional[float] = Field(None, ge=0, le=1)
+    channel: Literal["email", "webhook"]
+    target: str = Field(min_length=3, max_length=500,
+                        description="an email address, or an https webhook URL (stored "
+                                    "encrypted; only its host is shown again)")
+    window_minutes: int = Field(60, ge=1, le=1440,
+                                description="events of one subject in this window join one "
+                                            "alert, sent once")
+
+
+class AlertMuteRequest(BaseModel):
+    """POST /alert-rules/{id}/mute (PL18.R3)."""
+    model_config = ConfigDict(extra="forbid")
+    minutes: int = Field(ge=0, le=43200, description="from now; 0 ends a mute")
+    reason: str = Field("", max_length=200)
+
+
+class AlertRule(BaseModel):
+    rule_id: str
+    name: str
+    metric: AlertMetric
+    threshold: Optional[float]
+    channel: Literal["email", "webhook"]
+    target: str = Field(description="the address, or the webhook's host")
+    window_minutes: int
+    muted_until: Optional[datetime]
+    created_by: str
+    created_at: datetime
+
+
+class Alert(BaseModel):
+    alert_id: str
+    rule_id: str
+    rule: str
+    metric: AlertMetric
+    channel: Literal["email", "webhook"]
+    subject: str
+    title: str
+    link: str = Field(description="the UI path of the screen that explains it")
+    detail: dict[str, Any]
+    events: int = Field(description="events grouped into this alert")
+    muted: bool
+    opened_at: datetime
+    last_at: datetime
+    delivery: Optional[str] = Field(description="the sending job's status; none when muted")
+    delivery_error: Optional[str]
+
+
+class AlertMute(BaseModel):
+    rule_id: str
+    name: str
+    until: datetime
+    reason: str
+    created_by: str
+    created_at: datetime

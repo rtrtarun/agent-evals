@@ -44,7 +44,8 @@ from dataclasses import dataclass
 from . import audit, scoped, tracing
 from .scoped import TenantContext
 
-KINDS = ("judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts")
+KINDS = ("judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts",
+         "alert")
 HANDLERS = {}   # kind -> handler(conn, ctx, payload) -> a small JSON-able result
 ERROR_LIMIT = 2000
 STATUSES = ("queued", "running", "done", "failed", "dead", "discarded")
@@ -63,7 +64,8 @@ class Policy:
 
 
 POLICIES = {"judge": Policy(), "langfuse_export": Policy(), "online_score": Policy(),
-            "trace_import": Policy(lease=900), "synthetic_drafts": Policy(lease=900)}
+            "trace_import": Policy(lease=900), "synthetic_drafts": Policy(lease=900),
+            "alert": Policy(lease=60, cap=600.0)}
 
 
 def backoff(policy, attempts, rand=random.random):
@@ -307,10 +309,19 @@ def _failed(conn, ctx, claimed, error, policy, rand):
                             "error": type(error).__name__, "lease_lost": not moved}))
 
 
-def work(conn, once=False, poll=5.0, handlers=None, sleep=time.sleep):
-    """Run jobs until stopped. With once, run every ready job and return how many ran."""
-    ran = 0
+def work(conn, once=False, poll=5.0, handlers=None, sleep=time.sleep, tick=None, every=60.0,
+         clock=time.monotonic):
+    """Run jobs until stopped. With once, run every ready job and return how many ran.
+    tick(conn), if given, runs first and then every `every` seconds between jobs: the alert
+    evaluator (M4.4). A tick that fails is logged by error type and tried next time."""
+    ran, due = 0, clock()
     while True:
+        if tick is not None and clock() >= due:
+            due = clock() + every
+            try:
+                tick(conn)
+            except Exception as error:   # the worker keeps running jobs
+                LOG.warning(json.dumps({"event": "tick.failed", "error": type(error).__name__}))
         job = run_one(conn, handlers)
         if job is not None:
             ran += 1

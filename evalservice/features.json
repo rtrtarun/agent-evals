@@ -124,7 +124,7 @@
       "id": "PL18",
       "name": "Alerts",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl18-alerts"
     },
     {

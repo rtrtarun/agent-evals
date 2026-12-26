@@ -87,6 +87,14 @@ services:
       EVALS_PRIVATE_SOURCE_HOSTS: ${EVALS_PRIVATE_SOURCE_HOSTS:-}   # SR-7; see vm.env.example
       EVALS_SYNTH_MODEL: ${EVALS_SYNTH_MODEL:-claude-sonnet-5-6}     # PL17; see vm.env.example
       EVALS_MODEL_PRICES: ${EVALS_MODEL_PRICES:-}   # M4.5: judge spend and trace costs
+      EVALS_PUBLIC_URL: https://${EVALS_DOMAIN:?set EVALS_DOMAIN in vm.env}   # M4.4 alert links
+      EVALS_SMTP_HOST: ${EVALS_SMTP_HOST:-}         # M4.4 email alerts; empty: email off
+      EVALS_SMTP_PORT: ${EVALS_SMTP_PORT:-587}
+      EVALS_SMTP_TLS: ${EVALS_SMTP_TLS:-starttls}
+      EVALS_SMTP_USER: ${EVALS_SMTP_USER:-}
+      EVALS_SMTP_PASSWORD: ${EVALS_SMTP_PASSWORD:-}
+      EVALS_SMTP_FROM: ${EVALS_SMTP_FROM:-}
+      EVALS_PRIVATE_WEBHOOK_HOSTS: ${EVALS_PRIVATE_WEBHOOK_HOSTS:-}   # SR-7
       OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}   # M4.3; empty: no tracing
       OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
     depends_on:

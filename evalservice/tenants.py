@@ -22,7 +22,8 @@ from .scoped import TenantContext
 # Every table that holds tenant rows. Export reads them all; delete removes all but the
 # audit tables, children before parents. A test compares both lists with the catalogue.
 KEPT_ON_DELETE = ("audit_events", "audit_heads")
-DELETE_ORDER = ("draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
+DELETE_ORDER = ("alert_events", "alerts", "alert_mutes", "alert_rules",
+                "draft_cases", "job_errors", "judge_spend", "jobs", "draft_changes", "reviews",
                 "comparisons", "alignment_results", "judge_alignments", "judge_criteria",
                 "judge_results", "judge_inputs", "check_results", "run_results", "manifests",
                 "evaluations",
@@ -34,6 +35,9 @@ EXPORT = {   # table: columns (secrets and hashes of credentials are never expor
     "judge_results": "*", "comparisons": "*", "reviews": "*", "draft_changes": "*", "jobs": "*",
     "draft_cases": "*", "job_errors": "*", "judge_inputs": "*", "judge_spend": "*",
     "judge_criteria": "*", "judge_alignments": "*", "alignment_results": "*",
+    "alert_rules": "tenant_id, rule_id, name, metric, threshold, channel, target_summary, "
+                   "window_minutes, created_by, created_at, deleted_at",
+    "alert_mutes": "*", "alerts": "*", "alert_events": "*",
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "tenant_redaction": "*", "audit_events": "*", "audit_heads": "*",
@@ -45,7 +49,9 @@ ORDER = {"audit_events": "seq", "jobs": "created_at, job_id", "reviews": "create
          "job_errors": "job_id, error_id", "judge_spend": "spend_id",
          "judge_criteria": "created_at, version", "judge_alignments": "created_at, alignment_id",
          "alignment_results": "alignment_id, criteria_version, case_id, version, run_id",
-         "judge_inputs": "evaluation_id, case_id, version, run_id"}
+         "judge_inputs": "evaluation_id, case_id, version, run_id",
+         "alert_rules": "created_at, rule_id", "alert_mutes": "mute_id",
+         "alerts": "opened_at, alert_id", "alert_events": "rule_id, event_key"}
 
 
 def _as(principal, tenant):

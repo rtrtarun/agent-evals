@@ -525,3 +525,36 @@ export const useStartAlignment = () =>
     "jobs",
     "audit",
   ]);
+
+// M4.4 S13 alerts (PL18): rules, recent alerts and mutes
+
+export type AlertRule = Schemas["AlertRule"];
+export type Alert = Schemas["Alert"];
+
+export const useAlertRules = () =>
+  useQuery({ queryKey: ["alert-rules"], queryFn: () => unwrap(client.GET("/api/v1/alert-rules")) });
+
+/** Polls: the worker opens alerts and sends them in the background. */
+export const useAlerts = () =>
+  useQuery({ queryKey: ["alerts"], refetchInterval: 15000, queryFn: () => unwrap(client.GET("/api/v1/alerts")) });
+
+export const useAlertMutes = () =>
+  useQuery({ queryKey: ["alert-mutes"], queryFn: () => unwrap(client.GET("/api/v1/alert-mutes")) });
+
+const ALERT_QUERIES = ["alert-rules", "alerts", "alert-mutes", "audit"];
+
+export const useAddAlertRule = () =>
+  useWrite((body: Schemas["AlertRuleRequest"]) => unwrap(client.POST("/api/v1/alert-rules", { body })), ALERT_QUERIES);
+
+export const useDeleteAlertRule = () =>
+  useWrite(
+    (rule_id: string) => done(client.DELETE("/api/v1/alert-rules/{rule_id}", { params: { path: { rule_id } } })),
+    ALERT_QUERIES,
+  );
+
+export const useMuteAlertRule = () =>
+  useWrite(
+    ({ rule_id, ...body }: Schemas["AlertMuteRequest"] & { rule_id: string }) =>
+      unwrap(client.POST("/api/v1/alert-rules/{rule_id}/mute", { params: { path: { rule_id } }, body })),
+    ALERT_QUERIES,
+  );

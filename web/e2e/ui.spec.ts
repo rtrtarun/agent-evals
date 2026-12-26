@@ -121,6 +121,7 @@ const SCREENS = [
   ["Judge tab", "/checks?tab=judge", "Checks and judge"],
   ["Datasets", "/datasets", "Datasets"],
   ["Status", "/status", "Platform status"],
+  ["Alerts", "/alerts", "Alerts"],
   ["Review queue", "/review", "Review queue"],
   ["Audit log", "/audit", "Audit log"],
   ["Members", "/members", "Members and roles"],

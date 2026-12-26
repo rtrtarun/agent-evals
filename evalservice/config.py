@@ -26,6 +26,14 @@
     EVALS_MODEL_PRICES          JSON, {"model": {"input": USD, "output": USD}} per million
                                 tokens (M4.5, PL15), merged over DEFAULT_PRICES. Used for
                                 judge spend and for trace token counts with no cost
+    EVALS_SMTP_HOST             the mail server for email alerts (M4.4, PL18); unset, email
+                                alerts end as dead letters saying email is off
+    EVALS_SMTP_PORT             default 587
+    EVALS_SMTP_TLS              starttls (default), ssl (port 465 style) or none
+    EVALS_SMTP_USER, EVALS_SMTP_PASSWORD   sign-in, if the server needs one
+    EVALS_SMTP_FROM             the sender address; required with EVALS_SMTP_HOST
+    EVALS_PRIVATE_WEBHOOK_HOSTS alert webhook hosts the worker may call although they
+                                resolve to a private address (SR-7); none by default
 
 local mode serves loopback clients only, as admin of tenant 'local': a developer's laptop.
 """
@@ -87,6 +95,13 @@ class Settings:
     judge_model: str = "claude-opus-5-6"
     metrics_token: Optional[str] = field(default=None, repr=False)
     model_prices: dict = field(default_factory=lambda: prices(None))
+    smtp_host: Optional[str] = None
+    smtp_port: int = 587
+    smtp_tls: str = "starttls"
+    smtp_user: Optional[str] = None
+    smtp_password: Optional[str] = field(default=None, repr=False)
+    smtp_from: Optional[str] = None
+    private_webhook_hosts: tuple = ()
 
     def price(self, model):
         """{"input", "output"} USD per million tokens for the model, or None."""
@@ -133,6 +148,15 @@ def from_env(**overrides):
         "judge_model": env.get("EVALS_JUDGE_MODEL") or "claude-opus-5-6",
         "metrics_token": env.get("EVALS_METRICS_TOKEN") or None,
         "model_prices": prices(env.get("EVALS_MODEL_PRICES")),
+        "smtp_host": env.get("EVALS_SMTP_HOST") or None,
+        "smtp_port": int(env.get("EVALS_SMTP_PORT") or 587),
+        "smtp_tls": env.get("EVALS_SMTP_TLS") or "starttls",
+        "smtp_user": env.get("EVALS_SMTP_USER") or None,
+        "smtp_password": env.get("EVALS_SMTP_PASSWORD") or None,
+        "smtp_from": env.get("EVALS_SMTP_FROM") or None,
+        "private_webhook_hosts": tuple(
+            h.strip().lower() for h in (env.get("EVALS_PRIVATE_WEBHOOK_HOSTS") or "").split(",")
+            if h.strip()),
     }
     values.update({k: v for k, v in overrides.items() if v is not None})
     if values["auth"] not in ("oidc", "local"):
@@ -143,4 +167,8 @@ def from_env(**overrides):
         raise ValueError("EVALS_JUDGE_MODEL must be a model id such as claude-opus-5-6")
     if values["metrics_token"] is not None and len(values["metrics_token"]) < 24:
         raise ValueError("EVALS_METRICS_TOKEN must be 24 or more characters")
+    if values["smtp_tls"] not in ("starttls", "ssl", "none"):
+        raise ValueError("EVALS_SMTP_TLS must be starttls, ssl or none")
+    if values["smtp_host"] and not values["smtp_from"]:
+        raise ValueError("EVALS_SMTP_FROM is required with EVALS_SMTP_HOST")
     return Settings(**values)
