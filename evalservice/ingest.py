@@ -175,7 +175,7 @@ def _insert_comparison(conn, tenant, eid, comparison):
     return cursor.rowcount == 1
 
 
-def from_cases(raw_cases, version=None, versions=None):
+def from_cases(raw_cases, version=None, versions=None, on_event=None):
     """What store() needs, graded now from case objects (POST /api/v1/evaluations).
 
     Inventories must be inline (no inventory_ref: the service reads no files). The grading
@@ -184,7 +184,7 @@ def from_cases(raw_cases, version=None, versions=None):
     cases = api.parse_cases(raw_cases)
     versions = None if versions is None else api.parse_versions(versions)
     result, manifest = api.evaluate_cases(cases, version=version, with_manifest=True,
-                                          versions=versions)
+                                          versions=versions, on_event=on_event)
     return {"report": result, "manifest": manifest, "comparison": None,
             "dataset": api.dataset_members(cases), "notes": [],
             "judge_items": api.judge_items(cases)}

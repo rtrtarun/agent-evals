@@ -67,6 +67,8 @@ services:
       EVALS_JUDGE_MODEL: ${EVALS_JUDGE_MODEL:-claude-opus-5-6}       # M4.1; named in each judge job
       EVALS_METRICS_TOKEN: ${EVALS_METRICS_TOKEN:?set EVALS_METRICS_TOKEN in vm.env}   # M4.2
       EVALS_ALLOWED_HOSTS: service   # Prometheus scrapes service:8001 (SR-2 checks the Host)
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}   # M4.3; empty: no tracing
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
     depends_on:
       migrate: {condition: service_completed_successfully}
     networks: [db, web, metrics]
@@ -84,6 +86,8 @@ services:
       EVALS_SECRET_KEY: ${EVALS_SECRET_KEY}
       EVALS_PRIVATE_SOURCE_HOSTS: ${EVALS_PRIVATE_SOURCE_HOSTS:-}   # SR-7; see vm.env.example
       EVALS_SYNTH_MODEL: ${EVALS_SYNTH_MODEL:-claude-sonnet-5-6}     # PL17; see vm.env.example
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}   # M4.3; empty: no tracing
+      OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-}
     depends_on:
       migrate: {condition: service_completed_successfully}
     networks: [db, web]

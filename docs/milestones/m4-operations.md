@@ -85,7 +85,7 @@
 
 ### M4.3 OpenTelemetry tracing (PL7)
 
-**Covers** PL7.R1–R4, PL7.T1–T2. **Size** 3 days.
+**Covers** PL7.R1–R4, PL7.T1–T2. **Size** 3 days. **Status: built** ([03-tracing.md](../implementation/m4/03-tracing.md)). A job carries the trace context of the request that queued it, so judging an evaluation is one trace.
 
 **Build**
 

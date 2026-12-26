@@ -53,18 +53,20 @@ def parse_cases(items, base_dir=None):
 
 
 def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None,
-                   with_manifest=False, versions=None):
+                   with_manifest=False, versions=None, on_event=None):
     """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory).
 
     With with_manifest=True, return (result, manifest). The manifest (PL4) is never put
     inside the result, so the result stays the same for the same input. `versions`, the
-    version map (PL16), goes into the manifest only."""
-    groups = engine.evaluate(cases, version)
+    version map (PL16), goes into the manifest only. `on_event(event, phase, info)`, if
+    given, hears the start and end of each check group and judge call, with ids and verdicts
+    only; the default does nothing, and the result is the same either way (M4.3)."""
+    groups = engine.evaluate(cases, version, on_event)
     if not groups:
         raise InputError(f"no runs for version {version!r}")
     if judge:
         _judge.apply(cases, groups, _judge.DeepEvalJudge(judge, judge_model),
-                     _judge.Cache(judge_cache))
+                     _judge.Cache(judge_cache), on_event)
     result = report.data(groups)
     result["label_mismatches"] = label_mismatches(result)
     if with_manifest:

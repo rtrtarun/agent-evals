@@ -73,14 +73,29 @@ def _evaluate_group(case, version, runs):
     }
 
 
-def evaluate(cases, version=None):
-    """Return one group per (case, version), in a stable order."""
+def _quiet(event, phase, info):
+    """The default on_event: does nothing."""
+
+
+def evaluate(cases, version=None, on_event=None):
+    """Return one group per (case, version), in a stable order.
+
+    on_event(event, phase, info), if given, is called with ("check_group", "start", ...) and
+    ("check_group", "end", ...) around each group; info holds the case id, the version and,
+    at the end, the verdict. It sees no recorded text and cannot change a result (M4.3)."""
+    emit = on_event or _quiet
     groups = []
     for case in cases:
         for name in sorted({r.version for r in case.runs}):
             if version in (None, name):
                 runs = tuple(r for r in case.runs if r.version == name)
-                groups.append(_evaluate_group(case, name, runs))
+                info = {"case.id": case.case_id, "version": name}
+                emit("check_group", "start", info)
+                group = _evaluate_group(case, name, runs)
+                worst = group["verdict"] or max((r["verdict"] for r in group["runs"]),
+                                                key=RANK.get)
+                emit("check_group", "end", {**info, "verdict": worst})
+                groups.append(group)
     return groups
 
 

@@ -140,6 +140,8 @@ def main(argv=None):
             imports.install(settings)
             synth.install(settings)
             judging.install(settings)
+            from . import tracing
+            tracing.setup("agent-evals-worker")   # only if an OTLP endpoint is set (PL7)
             if not jobs.HANDLERS:
                 print("worker: no job kinds are handled yet", file=sys.stderr)
             with db.connect() as conn:
@@ -176,6 +178,9 @@ def main(argv=None):
     from .app import create_app
     _log_to_stderr(logging)   # refused requests, one JSON line each (SR-4)
     print(f"sign-in: {settings.auth}", file=sys.stderr)
+    from . import tracing
+    if tracing.setup("agent-evals-service"):   # only if an OTLP endpoint is set (PL7)
+        print("tracing: OTLP export on", file=sys.stderr)
     uvicorn.run(create_app(web_dir=args.web, settings=settings), host=args.host, port=args.port)
     return 0
 

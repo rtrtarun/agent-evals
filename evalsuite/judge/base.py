@@ -80,8 +80,10 @@ class FakeJudge:
         return value, f"Fake score {value}."
 
 
-def apply(cases, groups, judge, cache):
-    """Add a `judge` entry to every evaluated run. Saves the cache even if a call fails."""
+def apply(cases, groups, judge, cache, on_event=None):
+    """Add a `judge` entry to every evaluated run. Saves the cache even if a call fails.
+    on_event, if given, is called with ("judge", "start" or "end", ids) around each model
+    call (a cache hit makes none)."""
     runs = {(c.case_id, r.version, r.run_id): (c, r) for c in cases for r in c.runs}
     try:
         for group in groups:
@@ -89,7 +91,15 @@ def apply(cases, groups, judge, cache):
                 item = judge_input(*runs[group["case_id"], result["version"], result["run_id"]])
                 key = cache.key(judge, item)
                 if key not in cache.data:
-                    score, reason = judge.score(item)
+                    info = {"case.id": group["case_id"], "version": result["version"],
+                            "judge.model": judge.model}
+                    if on_event:
+                        on_event("judge", "start", info)
+                    try:
+                        score, reason = judge.score(item)
+                    finally:
+                        if on_event:
+                            on_event("judge", "end", info)
                     cache.data[key] = {"score": round(float(score), 3), "reason": reason}
                 hit = cache.data[key]
                 result["judge"] = entry(judge, hit["score"], hit["reason"])

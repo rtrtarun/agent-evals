@@ -47,7 +47,7 @@
       "id": "PL7",
       "name": "OpenTelemetry",
       "milestone": "M4",
-      "status": "design",
+      "status": "built",
       "spec": "docs/platform-spec.md#pl7-opentelemetry-tracing"
     },
     {

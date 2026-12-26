@@ -22,7 +22,7 @@ import json
 from evalsuite import api
 from evalsuite.judge import base as judge_base
 
-from . import audit, jobs, scoped, vault
+from . import audit, jobs, scoped, tracing, vault
 
 PROVIDER = "anthropic"   # the only model integration so far (ModelSecret)
 _RUN = ("tenant_id = %s AND evaluation_id = %s AND case_id = %s AND version = %s "
@@ -106,7 +106,12 @@ def install(settings, make=None):
             raise jobs.JobError(str(error), retry=False) from error
         try:
             judge = build(payload["provider"], payload["model"], config["api_key"])
-            entry = api.judge_item(judge, row["item"])
+            with tracing.span("judge", {"evaluation.id": payload["evaluation_id"],
+                                        "case.id": payload["case_id"],
+                                        "version": payload["version"],
+                                        "judge.provider": payload["provider"],
+                                        "judge.model": payload["model"]}):
+                entry = api.judge_item(judge, row["item"])
         except judge_base.JudgeError as error:
             cause = error.__cause__ or error
             raise jobs.JobError(f"the {payload['provider']} judge could not score the run "
@@ -148,7 +153,8 @@ def register(app, auth, conn):
         """Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run
         without a judge result. Each run is one job; the run shows pending until it ends."""
         try:
-            found = queue(c, ctx, app.state.settings, eid)
+            with tracing.span("judge.queue", {"evaluation.id": eid, "tenant": ctx.tenant_id}):
+                found = queue(c, ctx, app.state.settings, eid)
         except NotJudgeable as error:
             raise HTTPException(409, str(error)) from error
         if found is None:

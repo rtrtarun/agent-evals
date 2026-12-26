@@ -24,7 +24,7 @@ from evalsuite import api
 from evalsuite.models import InputError
 
 from . import (accounts, audit, config, db, drafts, imports, ingest, jobs, judging, metrics,
-               redaction, reviews, schemas, store, synth, tenants, vault)
+               redaction, reviews, schemas, store, synth, tenants, tracing, vault)
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -114,20 +114,27 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
             tenants.check_limits(c, ctx, default=settings.default_evaluations_per_hour)
         except tenants.LimitReached as error:
             raise HTTPException(429, str(error), headers={"Retry-After": "3600"}) from error
+        with tracing.span("evaluation", {"tenant": ctx.tenant_id}) as current:
+            eid, outcome = _evaluate(body, c, ctx)
+            if current is not None:
+                current.set_attributes(tracing.clean({"evaluation.id": eid}))
+        return JSONResponse({"evaluation_id": eid, "outcome": outcome},
+                            201 if outcome == "stored" else 200)
+
+    def _evaluate(body, c, ctx):
         try:
             loaded = ingest.from_cases(body.cases, version=body.version,
-                                       versions=body.model_dump()["versions"])
+                                       versions=body.model_dump()["versions"],
+                                       on_event=tracing.hook())
         except (InputError, ValueError, KeyError, TypeError) as error:
             raise HTTPException(400, f"cases: {type(error).__name__}: {error}") from error
         def audited(conn, eid, outcome):
             audit.record(conn, ctx, "evaluation.start", f"evaluation:{eid}",
                          {**body.model_dump(), "outcome": outcome})
         try:
-            eid, outcome = ingest.store(c, loaded, body.dataset_id, ctx=ctx, on_stored=audited)
+            return ingest.store(c, loaded, body.dataset_id, ctx=ctx, on_stored=audited)
         except ingest.IngestError as error:
             raise HTTPException(409, str(error)) from error
-        return JSONResponse({"evaluation_id": eid, "outcome": outcome},
-                            201 if outcome == "stored" else 200)
 
     @app.get("/api/v1/evaluations/{eid}", response_model=schemas.Evaluation, **action("read"))
     def get_evaluation(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):

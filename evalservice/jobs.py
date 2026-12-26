@@ -38,7 +38,7 @@ import secrets
 import time
 from dataclasses import dataclass
 
-from . import audit, scoped
+from . import audit, scoped, tracing
 from .scoped import TenantContext
 
 KINDS = ("judge", "langfuse_export", "trace_import", "online_score", "synthetic_drafts")
@@ -125,12 +125,14 @@ def enqueue(conn, ctx, kind, payload, key=None):
     if kind not in KINDS:
         raise ValueError(f"unknown job kind {kind!r}")
     key = key or default_key(kind, payload)
+    parent = tracing.traceparent()   # outside the key, so it never splits a job (M4.3)
+    stored = {**payload, tracing.CONTEXT_KEY: parent} if parent else payload
     with scoped.tx(conn, ctx):
         made = conn.execute(
             "INSERT INTO jobs (tenant_id, job_id, kind, idempotency_key, payload, created_by, "
             "max_attempts) VALUES (%s, %s, %s, %s, %s, %s, %s) "
             "ON CONFLICT (tenant_id, kind, idempotency_key) DO NOTHING RETURNING *",
-            (ctx.tenant_id, f"j_{secrets.token_hex(8)}", kind, key, json.dumps(payload),
+            (ctx.tenant_id, f"j_{secrets.token_hex(8)}", kind, key, json.dumps(stored),
              ctx.actor, POLICIES[kind].attempts)).fetchone()
         if made:
             return made, True
@@ -208,9 +210,17 @@ def run_one(conn, handlers=None, policies=None, rand=random.random):
     if claimed is None:
         return None
     ctx = TenantContext(claimed["tenant_id"], "admin", f"job:{claimed['job_id']}")
+    payload = dict(claimed["payload"])
+    parent = payload.pop(tracing.CONTEXT_KEY, None)
+    with tracing.span(f"job {claimed['kind']}", {"job.kind": claimed["kind"],
+                      "job.id": claimed["job_id"], "tenant": ctx.tenant_id}, parent=parent):
+        return _attempt(conn, ctx, claimed, payload, handlers, policies, rand)
+
+
+def _attempt(conn, ctx, claimed, payload, handlers, policies, rand):
     try:
         with scoped.tx(conn, ctx):
-            result = handlers[claimed["kind"]](conn, ctx, claimed["payload"])
+            result = handlers[claimed["kind"]](conn, ctx, payload)
             part = isinstance(result, Incomplete)
             _finish(conn, ctx, claimed, result.result if part else result,
                     result.message if part else None, policies[claimed["kind"]], rand)

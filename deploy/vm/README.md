@@ -101,6 +101,8 @@ That person creates tenants and their first admins under Settings. Tenant admins
 
 **Metrics (M4.2).** Prometheus scrapes the service every 30 s with `EVALS_METRICS_TOKEN`, and Grafana shows the Quality, Judge and Operations dashboards. Grafana listens only on the VM's loopback: `ssh -L 3000:127.0.0.1:3000 you@vm`, then open http://localhost:3000 and sign in as `admin` with `GRAFANA_ADMIN_PASSWORD`. The dashboards are provisioned read-only; change them in `deploy/grafana/dashboards/`.
 
+**Tracing (M4.3).** Off until `OTEL_EXPORTER_OTLP_ENDPOINT` is set in `vm.env`. The service and the worker then send OpenTelemetry traces over OTLP/HTTP: one per evaluation, and one per judge request with a span for each judge call. Spans hold ids, names and verdicts, never response text or inventory. Langfuse can receive them at `https://LANGFUSE-HOST/api/public/otel`, with `OTEL_EXPORTER_OTLP_HEADERS=Authorization=Basic%20<base64 of public-key:secret-key>`.
+
 **The judge job (M4.1).** The image also includes `requirements-judge.txt` (DeepEval), so the worker scores runs exactly as `python -m evalsuite run --judge anthropic` does. A maintainer queues it from the Jobs screen, with the tenant's model integration key. The model is `EVALS_JUDGE_MODEL` (default `claude-opus-5-6`). Failed jobs retry with backoff; after 6 attempts they wait on the Jobs screen as dead letters.
 
 ## Day to day
