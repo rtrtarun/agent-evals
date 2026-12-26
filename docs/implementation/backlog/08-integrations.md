@@ -6,7 +6,7 @@ Three "should" requirements that connect the service to systems around it. Each 
 |---|---|---|
 | B8.1 SIEM stream | PL3.R5 | **Built** |
 | B8.2 Langfuse annotation-queue mirror | PL11.R6 | **Built** |
-| B8.3 SCIM provisioning | PL2.R5 | Planned |
+| B8.3 SCIM provisioning | PL2.R5 | **Built** |
 
 ## B8.1 Audit log to a SIEM (PL3.R5)
 
@@ -120,3 +120,75 @@ flowchart LR
 - Not run against a live Langfuse. The SDK calls are tested on a mock transport.
 - The evaluation must be exported first, to the same Langfuse project.
 - Dataset names hold a slash (`agent-evals/examples`), and the SDK puts the name in the path unencoded, as the B3 export already does. This is not checked against a live server.
+
+## B8.3 SCIM provisioning (PL2.R5)
+
+**Status: built.** A tenant's identity provider can add, change, deactivate and remove members through SCIM 2.0 `Users`, so a person who leaves the company loses access without an admin doing it by hand.
+
+| | |
+|---|---|
+| Code | [evalservice/scim.py](../../../evalservice/scim.py): parsing (`from_body`, `patched`), storage and memberships (`save`, `remove`, `claim`, `listing`) and the routes; the claim at sign-in in [accounts.py](../../../evalservice/accounts.py); `scim_users` in the delete and export lists of [tenants.py](../../../evalservice/tenants.py) |
+| Migration | [0028_scim.sql](../../../evalservice/migrations/0028_scim.sql): `scim_users` and `evals_scim_claim(user_id, email)` |
+| Routes | Under `/api/v1/scim/v2`: `ServiceProviderConfig`, `ResourceTypes`, `Schemas`, and `Users` (list with filter and pages, create, get, replace, patch, delete). All need `members.manage` (admin) |
+| Tests | [tests/test_scim.py](../../../tests/test_scim.py): 5 parsing tests, 7 with Postgres; the routes in the PL1.T1, PL2.T1 and PL3.T1 registries of [test_team.py](../../../tests/test_team.py) |
+
+### Setting it up
+
+1. An admin of the tenant creates an API key with the admin role (S16).
+2. In the identity provider's SCIM app, the base URL is `{EVALS_PUBLIC_URL}/api/v1/scim/v2` and the bearer token is that key.
+3. Map the user's email to `userName` or to the primary `emails` value, and the app role to `roles` (one of `viewer`, `author`, `maintainer`, `admin`). With no role, a user is a viewer.
+
+One SCIM app serves one tenant, because the key belongs to one tenant.
+
+### Design
+
+```mermaid
+flowchart LR
+    P["identity provider"] -->|"POST /Users<br/>admin API key"| S["scim_users row<br/>(tenant, email, role, active)"]
+    S -->|"account with this email exists"| M["membership with the role"]
+    S -->|"no account yet"| W["row waits"]
+    W -->|"first sign-in, same email<br/>evals_scim_claim"| M
+    P -->|"PATCH active=false, DELETE"| X["membership removed"]
+```
+
+- **Accounts still come from sign-in** (PL2.R1). SCIM never creates a user. A pushed person who has signed in before is bound at once by email. Otherwise the row waits, and the first sign-in with that email binds it and grants the role, in every tenant that pushed it. Matching is case-insensitive.
+- **The row says what the membership is.** Active gives the role; inactive or deleted gives none. A role or active change applies on the member's next request.
+- **The last-admin rule holds.** A deactivation, demotion or delete that would leave the tenant without an admin gets 409, and nothing changes.
+- **One audit row per write:** `scim.user_create`, `scim.user_replace`, `scim.user_patch`, `scim.user_delete`; and `scim.claim` in each tenant at sign-in, with the person as actor.
+- **What providers send.** PATCH accepts the forms Entra ID and Okta use: `Replace` with a capital letter, `"False"` as text, `roles[primary eq "True"].value` and `emails[type eq "work"].value` paths, and a replace with no path and an object. Attributes the service does not keep (name parts, title, phone numbers) are accepted and dropped.
+- **Filters.** `userName eq "…"` (case-insensitive) and `externalId eq "…"`, the two that providers use to find a user before creating one. Any other filter gets 400 `invalidFilter`.
+- **Errors** use the SCIM error body (`urn:ietf:params:scim:api:messages:2.0:Error`, with `scimType`), as `application/scim+json`. A missing or wrong key still gets the service's own 401 or 403.
+- **Tenant data.** `scim_users` is under RLS, is deleted with the tenant, and is in the tenant export.
+
+### Alternatives
+
+- **SCIM Groups for roles.** Not offered. Four fixed groups would need group-membership PATCH semantics for little gain: Entra ID and Okta can both send an app role as `roles`. The plan said "if D4's provider supports it".
+- **Create the user at provisioning time.** Rejected: `users.idp_subject` is the OIDC subject, which SCIM does not carry in a standard way (`externalId` is the provider's directory id, not always the `sub` of the sign-in token).
+- **Bind by `externalId` instead of email.** Same reason. Email is what M2.3 already uses to add a member, and here it comes from the same provider that signs the person in.
+- **A SCIM-only bearer token.** An admin API key already has one tenant, an expiry, revocation and an audit trail. A separate secret would add a second credential type with none of those.
+
+### Verification
+
+| Test | Shows |
+|---|---|
+| `test_pl2_r5_a_bare_user_is_an_active_viewer_with_userName_as_email` | The defaults |
+| `test_the_primary_email_and_role_win` | The primary email and role are taken; `"false"` as text works; the role is case-insensitive |
+| `test_bad_values_are_refused_with_a_scim_type` | Empty name, not an email, unknown role, a non-boolean `active` and wrong `schemas` each give 400 with the right `scimType` |
+| `test_patch_as_providers_send_it` | The Entra ID and Okta forms listed above; an unkept attribute changes nothing |
+| `test_patch_refuses_what_it_cannot_do` | An unknown op, no operations, removing `userName`, and a no-path replace without an object |
+| `test_pl2_r5_a_pushed_user_waits_for_their_first_sign_in` (Postgres) | 201 with `Location` and the SCIM media type; no member until sign-in; sign-in with the email in other case gives the pushed role; one `scim.claim` row; the row is bound to the account |
+| `test_pl2_r5_someone_who_signed_in_before_is_a_member_at_once` (Postgres) | Bound by the primary email, with the role |
+| `test_pl2_r5_deactivating_or_deleting_removes_the_member` (Postgres) | Deactivate removes the member, activate restores it, PUT changes the role, DELETE removes it, a later GET is a SCIM 404; one audit row per write |
+| `test_pl2_r5_filter_and_pages` (Postgres) | Both filters, `startIndex` and `count`, and 400 `invalidFilter` |
+| `test_pl2_r5_a_taken_userName_and_a_bad_role_are_refused` (Postgres) | 409 `uniqueness`, case-insensitive; 400 `invalidValue` |
+| `test_pl2_t1_only_an_admin_credential_may_provision` (Postgres) | A maintainer key gets 403; the discovery routes answer an admin key |
+| `test_pl2_r5_the_last_admin_cannot_be_deprovisioned` (Postgres) | Deactivating, demoting and deleting the only admin each give 409, and nothing changes |
+| PL1.T1, PL2.T1, PL3.T1 in `test_team.py` | Another tenant's SCIM user is 404 on every route and absent from the list; every role is refused or allowed as the table says; each write adds exactly one audit row |
+
+### Limits
+
+- Not tried with a real Entra ID or Okta tenant. The request shapes follow their documentation and are tested as data.
+- Binding by email trusts the sign-in provider's email, as adding a member does: a sign-in whose email is marked unverified is already refused, but one with no `email_verified` claim is accepted.
+- No Groups, no bulk operations, no ETags, and no sorting. `ServiceProviderConfig` says so.
+- Deactivating someone removes their membership, not their session. Their next request in that tenant is refused, because the role is read from the database on every request.
+- No screen. The identity provider is where these members are managed; S15 shows them as members once bound.

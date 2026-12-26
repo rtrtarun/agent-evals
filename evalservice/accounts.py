@@ -15,7 +15,7 @@ from fastapi import Depends, Query, Response
 from fastapi.responses import JSONResponse, RedirectResponse
 from starlette.exceptions import HTTPException
 
-from . import audit, schemas, scoped
+from . import audit, schemas, scim, scoped
 from .auth import api_keys, oidc, permissions, sessions
 from .auth.permissions import openapi as action
 
@@ -46,6 +46,7 @@ def register(app, auth, conn):
             return RedirectResponse(f"/signin?error={error.code}", 302)
         user_id = c.execute("SELECT evals_sign_in(%s, %s, %s) AS user_id",
                             (who["subject"], who["email"], who["name"])).fetchone()["user_id"]
+        scim.claim(c, user_id, who["email"])   # memberships the identity provider pushed
         token = sessions.create(c, user_id)
         response = RedirectResponse(who["return_to"], 302)
         response.set_cookie(sessions.cookie_name(settings), token, httponly=True,

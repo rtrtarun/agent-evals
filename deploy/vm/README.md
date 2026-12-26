@@ -95,6 +95,8 @@ docker compose --env-file vm.env run --rm tools python -m evalservice grant-serv
 
 That person creates tenants and their first admins under Settings. Tenant admins then add members, keys and the GitHub App.
 
+A tenant can also let its identity provider add and remove members over SCIM 2.0: the base URL is `https://<host>/api/v1/scim/v2` and the token is an admin API key of that tenant. See [backlog/08-integrations.md](../../docs/implementation/backlog/08-integrations.md#b83-scim-provisioning-pl2r5).
+
 **Merged drafts (M3.3, optional).** Approving a draft opens a pull request in the cases repository. For GitHub to report the merge, give the GitHub App a webhook secret of 20 or more characters, subscribe it to pull request events, and set its webhook address to `https://EVALS_DOMAIN/api/v1/github/webhook`. Enter the same secret in the integration form under Settings. Without a webhook, an author presses "Check the pull request" on the draft instead.
 
 **Audit log to a SIEM (backlog B8.1).** Set `EVALS_SIEM_URL` (and `EVALS_SIEM_AUTHORIZATION`, the whole header value) in `vm.env` to have the worker post every tenant's new audit rows, once a minute, as Splunk HEC events. Rows carry hashes, never input. Leave it empty to keep audit rows on the VM.

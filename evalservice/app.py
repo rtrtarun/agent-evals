@@ -24,8 +24,8 @@ from evalsuite import api
 from evalsuite.models import InputError
 
 from . import (accounts, alerts, alignment, audit, config, db, drafts, exports, imports,
-               ingest, jobs, judging, metrics, online, redaction, reviews, schemas, store, synth,
-               tenants, tracing, vault)
+               ingest, jobs, judging, metrics, online, redaction, reviews, schemas, scim, store,
+               synth, tenants, tracing, vault)
 from .auth import permissions
 from .auth.guard import Authenticator
 
@@ -315,7 +315,8 @@ def refused(request, status):
 _ROUTERS = [accounts.register, audit.register, tenants.register, vault.register,
             reviews.register, redaction.register, imports.register, drafts.register,
             synth.register, jobs.register, judging.register, alignment.register,
-            alerts.register, online.register, exports.register, metrics.register]
+            alerts.register, online.register, exports.register, metrics.register,
+            scim.register]
 
 
 class BodyLimit:

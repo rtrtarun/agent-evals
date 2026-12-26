@@ -29,7 +29,7 @@ DELETE_ORDER = ("alert_events", "alerts", "alert_mutes", "alert_rules", "online_
                 "comparisons", "alignment_results", "judge_alignments", "judge_criteria",
                 "judge_results", "judge_inputs", "export_inputs", "check_results", "run_results",
                 "manifests", "evaluations",
-                "dataset_versions", "datasets", "api_keys", "memberships", "tenant_secrets",
+                "dataset_versions", "datasets", "api_keys", "scim_users", "memberships", "tenant_secrets",
                 "tenant_storage", "tenant_limits", "tenant_redaction", "tenants")
 EXPORT = {   # table: columns (secrets and hashes of credentials are never exported)
     "tenants": "*", "memberships": "*", "datasets": "*", "dataset_versions": "*",
@@ -41,7 +41,7 @@ EXPORT = {   # table: columns (secrets and hashes of credentials are never expor
     "alert_rules": "tenant_id, rule_id, name, metric, threshold, channel, target_summary, "
                    "window_minutes, created_by, created_at, deleted_at",
     "alert_mutes": "*", "alerts": "*", "alert_events": "*", "online_scores": "*",
-    "online_settings": "*",
+    "online_settings": "*", "scim_users": "*",
     "api_keys": "key_id, tenant_id, name, role, created_by, created_at, expires_at, revoked_at",
     "tenant_secrets": "tenant_id, name, summary, updated_by, updated_at",
     "tenant_limits": "*", "tenant_redaction": "*", "audit_events": "*", "audit_heads": "*",

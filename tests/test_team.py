@@ -404,7 +404,11 @@ def sample_request(route):
               "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"},
               "/api/v1/drafts/generate": {"request_type": "read_only"},
               "/api/v1/alert-rules/{rule_id}/mute": {"minutes": 5},
-              "/api/v1/evaluations/{eid}/review-queue/mirror": {"queue": "probe"}}
+              "/api/v1/evaluations/{eid}/review-queue/mirror": {"queue": "probe"},
+              "/api/v1/scim/v2/Users": {"userName": "probe@example.com"},
+              "/api/v1/scim/v2/Users/{scim_id}": (
+                  {"Operations": [{"op": "replace", "path": "active", "value": True}]}
+                  if route.methods == {"PATCH"} else {"userName": "probe@example.com"})}
     return path, bodies.get(route.path)
 
 
@@ -692,6 +696,12 @@ class AuditLog(unittest.TestCase):
             return response
         admin = self.admin
 
+        def scim_create():
+            made = admin.post("/api/v1/scim/v2/Users", json={
+                "userName": "scim-audit@example.com", "roles": [{"value": "author"}]})
+            key["scim"] = made.json().get("id")
+            return made
+
         def make_rule():
             made = admin.post("/api/v1/alert-rules", json={
                 "name": "Audited", "metric": "regression", "channel": "email",
@@ -704,6 +714,15 @@ class AuditLog(unittest.TestCase):
                 "/api/v1/members", json={"email": "newcomer@example.com", "role": "viewer"})),
             ("DELETE", "/api/v1/members/{user_id}", "acme",
              lambda: admin.delete(f"/api/v1/members/{newcomer.user_id}")),
+            ("POST", "/api/v1/scim/v2/Users", "acme", scim_create),
+            ("PUT", "/api/v1/scim/v2/Users/{scim_id}", "acme", lambda: admin.put(
+                f"/api/v1/scim/v2/Users/{key['scim']}", json={
+                    "userName": "scim-audit@example.com", "displayName": "Audited"})),
+            ("PATCH", "/api/v1/scim/v2/Users/{scim_id}", "acme", lambda: admin.patch(
+                f"/api/v1/scim/v2/Users/{key['scim']}", json={
+                    "Operations": [{"op": "replace", "path": "active", "value": False}]})),
+            ("DELETE", "/api/v1/scim/v2/Users/{scim_id}", "acme",
+             lambda: admin.delete(f"/api/v1/scim/v2/Users/{key['scim']}")),
             ("POST", "/api/v1/api-keys", "acme", make_key),
             ("DELETE", "/api/v1/api-keys/{key_id}", "acme",
              lambda: admin.delete(f"/api/v1/api-keys/{key['id']}")),
@@ -1005,13 +1024,16 @@ class Tenants(unittest.TestCase):
         self.assertEqual(rule.status_code, 201, rule.text)
         self.assertEqual(theirs.put("/api/v1/online/settings", json={
             "enabled": True, "tag": "theirs-online-tag"}).status_code, 200)
+        scim = theirs.post("/api/v1/scim/v2/Users", json={"userName": "pat@theirs.test"})
+        self.assertEqual(scim.status_code, 201, scim.text)
         from .test_trace_import import seed_drafts
         draft = seed_drafts(self.team.database.url, "theirs")[0]["draft_id"]
         ids = {"eid": eid, "case_id": run["case_id"], "version": run["version"],
                "run_id": run["run_id"], "dataset_id": "theirs-set", "key_id": key["key_id"],
                "user_id": member.user_id, "tenant_id": "theirs", "name": "langfuse",
                "review_id": review.json()["review_id"], "job_id": job.json()["job"]["job_id"],
-               "draft_id": draft, "aid": "al_000000000000", "rule_id": rule.json()["rule_id"]}
+               "draft_id": draft, "aid": "al_000000000000", "rule_id": rule.json()["rule_id"],
+               "scim_id": scim.json()["id"]}
         query = {"compare": {"base": run["version"], "new": run["version"]},
                  "bisect": {"versions": f"{run['version']},{run['version']}"},
                  "diff": {"from": "x", "to": "y"}}
@@ -1035,13 +1057,15 @@ class Tenants(unittest.TestCase):
         for path in ("/api/v1/evaluations", "/api/v1/datasets", "/api/v1/api-keys",
                      "/api/v1/members", "/api/v1/audit", "/api/v1/integrations",
                      "/api/v1/alert-rules", "/api/v1/alerts", "/api/v1/alert-mutes",
-                     "/api/v1/online/settings", "/api/v1/online/summary"):
+                     "/api/v1/online/settings", "/api/v1/online/summary",
+                     "/api/v1/scim/v2/Users"):
             with self.subTest(list=path):
                 body = ours.get(path)
                 self.assertEqual(body.status_code, 200)
                 for theirs_id in (eid, "theirs-set", key["key_id"], member.user_id,
                                   '"tenant_id":"theirs"', "langfuse.theirs.test",
-                                  "ops@theirs.test", "theirs-online-tag"):
+                                  "ops@theirs.test", "theirs-online-tag",
+                                  scim.json()["id"], "pat@theirs.test"):
                     self.assertNotIn(theirs_id, body.text)
         self.assertEqual(theirs.get(f"/api/v1/evaluations/{eid}").status_code, 200)
 
