@@ -491,6 +491,14 @@ export const useStartExport = () =>
     JOB_QUERIES,
   );
 
+// Backlog B8.2: mirror the review queue into a Langfuse annotation queue (PL11.R6)
+export const useMirrorReviews = () =>
+  useWrite(
+    ({ eid, queue }: { eid: string; queue: string }) =>
+      unwrap(client.POST("/api/v1/evaluations/{eid}/review-queue/mirror", { params: { path: { eid } }, body: { queue } })),
+    JOB_QUERIES,
+  );
+
 // Backlog B6: a Langfuse import with sampling rules (PL21.R7, PL28.R4)
 export const useStartImport = () =>
   useWrite((body: Schemas["ImportRequest"]) => unwrap(client.POST("/api/v1/imports", { body })), JOB_QUERIES);

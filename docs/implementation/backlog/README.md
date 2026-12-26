@@ -18,7 +18,7 @@ Each stage is one commit with its note here, in the layout of [the implementatio
 | B5 Version map from Langfuse prompts (PL16) | [05-langfuse-prompts.md](05-langfuse-prompts.md) | Built: `python -m evalsuite versions --from-langfuse PROMPT` writes `versions.json` from prompt labels; runs still read only the file |
 | B6 Draft sampling (PL21.R7, PL28.R4) | [06-sampling.md](06-sampling.md) | Built: a random share and new tool names on any import; cluster keys stored with online scores, so an import can read the live traces of a failure cluster; an import form on S12 |
 | B7 Storage limit per tenant (PL1.R5) | [07-storage-limit.md](07-storage-limit.md) | Built: `storage_mb` with the other limits; the worker measures each tenant's rows hourly; new writes get `507 storage_full` at the limit |
-| B8 SIEM stream, annotation-queue mirror, SCIM (PL3.R5, PL11.R6, PL2.R5) | [08-integrations.md](08-integrations.md) | In progress: B8.1 SIEM stream built (audit rows as HEC events, at least once, off until `EVALS_SIEM_URL` is set) |
+| B8 SIEM stream, annotation-queue mirror, SCIM (PL3.R5, PL11.R6, PL2.R5) | [08-integrations.md](08-integrations.md) | In progress: B8.1 SIEM stream built (audit rows as HEC events, at least once, off until `EVALS_SIEM_URL` is set); B8.2 annotation-queue mirror built (a `langfuse_annotation` job adds the review queue's exported traces to a Langfuse queue) |
 | B9 ClickHouse datasource, spend metric, cost and latency summary (PL6.R4, PL15) | | Planned |
 | B10 Members "last seen" and a review inbox | | Planned |
 | B11 Judge criteria from the CLI, criteria versions in the job, a suggested rubric | | Planned |

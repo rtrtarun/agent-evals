@@ -99,6 +99,28 @@ describe("S8 review queue (PL11)", () => {
     expect(screen.getByRole("link", { name: "savings / no-next-step (examples)" })).toHaveAttribute(
       "href", `/runs/savings/examples/no-next-step?e=${EID}`);
     expect(screen.getByText(/reviewers disagree/)).toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: "Mirror to Langfuse" })).toBeNull();
+  });
+
+  it("mirrors the queue into a Langfuse annotation queue for a maintainer (backlog B8.2)", async () => {
+    let sent: unknown = null;
+    fakeApi({
+      "/me": { ...ME, role: "maintainer", actions: [...ME.actions, "export.start"] },
+      "/evaluations": [EVALUATION_SUMMARY],
+      [`/evaluations/${EID}/review-queue`]: QUEUE,
+      [`POST /evaluations/${EID}/review-queue/mirror`]: async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return { job: { job_id: "j_5", kind: "langfuse_annotation", status: "queued", attempts: 0, max_attempts: 6,
+          result: null, last_error: null, next_attempt_at: null, created_by: "user:u_ada",
+          created_at: "2026-12-26T00:00:00Z", started_at: null, finished_at: null, errors: null }, queued: true };
+      },
+    });
+    renderAt(`/review?e=${EID}`);
+    const form = await screen.findByRole("form", { name: "Mirror to Langfuse" });
+    await userEvent.type(within(form).getByLabelText(/Langfuse annotation queue/), "evals-review");
+    await userEvent.click(within(form).getByRole("button", { name: "Mirror to Langfuse" }));
+    expect(await within(form).findByRole("status")).toHaveTextContent("Mirror queued as job j_5.");
+    expect(sent).toEqual({ queue: "evals-review" });
   });
 
   it("records a disagreement with a proposed label, sends the CSRF token, and links the draft", async () => {

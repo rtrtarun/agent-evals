@@ -1,6 +1,7 @@
 """Backlog B3: the Langfuse export as a job (PL5.R1).
 
     POST /api/v1/evaluations/{id}/export    queue one langfuse_export job for the evaluation
+    POST /api/v1/evaluations/{id}/review-queue/mirror   queue a langfuse_annotation job (B8.2)
 
 The worker runs the CLI's own export (evalsuite.api.export_langfuse, as `run --langfuse`)
 with the tenant's Langfuse integration from Settings. The stored report gives the graded
@@ -13,6 +14,12 @@ answers, so the payload is the evaluation id only.
   it in EVALS_PRIVATE_SOURCE_HOSTS, as for trace imports.
 - An error from Langfuse is stored as its type name only: its text could quote a key.
 - Judge results stored by judge jobs are sent with their runs, as the CLI sends its own.
+
+The mirror (backlog B8.2, PL11.R6) adds the traces of the evaluation's review queue to a
+Langfuse annotation queue the tenant made, so reviewers can score them there too. It finds
+each run's trace through the export's stable item ids, so the evaluation must be exported
+first; runs without a trace are counted as not_exported. Reviews in the service are not
+changed, and nothing comes back from Langfuse.
 """
 import hashlib
 import json
@@ -22,6 +29,7 @@ from evalsuite import api
 from . import audit, jobs, scoped, vault
 
 KIND = "langfuse_export"
+MIRROR = "langfuse_annotation"
 
 
 class NotExportable(Exception):
@@ -58,6 +66,31 @@ def queue(conn, ctx, settings, eid):
             audit.record(conn, ctx, "export.queue", f"evaluation:{eid}",
                          {"target": "langfuse", "host": host})
     return job, queued
+
+
+def queue_mirror(conn, ctx, settings, eid, queue_name):
+    """Queue the mirror of evaluation eid's review queue into the Langfuse annotation queue
+    queue_name, and audit it. Returns (job, queued), or None. Raises NotExportable."""
+    with scoped.tx(conn, ctx):
+        if conn.execute("SELECT 1 FROM evaluations WHERE tenant_id = %s AND evaluation_id = %s",
+                        (ctx.tenant_id, eid)).fetchone() is None:
+            return None
+        host = _keys(conn, ctx, settings)["host"]
+        material = json.dumps([MIRROR, ctx.tenant_id, eid, host.rstrip("/"), queue_name])
+        job, queued = jobs.enqueue(conn, ctx, MIRROR, {"evaluation_id": eid, "queue": queue_name},
+                                   key=hashlib.sha256(material.encode("utf-8")).hexdigest())
+        if queued:
+            audit.record(conn, ctx, "review.mirror", f"evaluation:{eid}",
+                         {"target": "langfuse", "host": host, "queue": queue_name})
+    return job, queued
+
+
+def review_queue(conn, ctx, eid):
+    with scoped.tx(conn, ctx):
+        found = conn.execute("SELECT report->'human_review_queue' AS q FROM evaluations WHERE "
+                             "tenant_id = %s AND evaluation_id = %s",
+                             (ctx.tenant_id, eid)).fetchone()
+    return None if found is None else (found["q"] or [])
 
 
 def inputs(conn, ctx, eid):
@@ -128,6 +161,40 @@ def install(settings, make=None, resolve=None):
         return {"datasets": {name: {"sent": len(d["sent"]), "skipped": len(d["skipped"])}
                              for name, d in sorted(sent.items())}}
 
+    @jobs.handler(MIRROR)
+    def mirror(conn, ctx, payload):
+        eid = payload["evaluation_id"]
+        try:
+            keys = _keys(conn, ctx, settings)
+        except NotExportable as error:
+            raise jobs.JobError(str(error), retry=False) from error
+        found, items = inputs(conn, ctx, eid), review_queue(conn, ctx, eid)
+        if found is None or items is None:
+            raise jobs.JobError(f"no evaluation {eid}", retry=False)
+        cases, groups = found
+        if sorted({g["case_id"] for g in groups} - set(cases)):
+            raise jobs.JobError(f"evaluation {eid} was stored without export inputs (before "
+                                "backlog B3); ingest the same reports again to add them",
+                                retry=False)
+        try:
+            check_host(keys["host"], settings.private_source_hosts,
+                       **({"resolve": resolve} if resolve else {}))
+        except SourceError as error:
+            raise jobs.JobError(str(error), retry="does not resolve" in str(error)) from error
+        from evalsuite.langfuse_export import ExportError
+        try:
+            return api.mirror_reviews(cases, {"groups": groups, "human_review_queue": items},
+                                      payload["queue"], client=build(
+                                          keys["host"], keys["public_key"], keys["secret_key"]))
+        except ExportError as error:   # our own text: no queue, too many pages
+            raise jobs.JobError(str(error), retry=False) from error
+        except ImportError as error:
+            raise jobs.JobError("the worker has no Langfuse SDK: install "
+                                "requirements-langfuse.txt", retry=False) from error
+        except Exception as error:   # SDK and network errors; the text could quote a key
+            raise jobs.JobError(f"the annotation-queue mirror failed ({type(error).__name__})") \
+                from error
+
     return export
 
 
@@ -146,6 +213,22 @@ def register(app, auth, conn):
         go to the tenant's Langfuse project, as the CLI's --langfuse sends them. Audited."""
         try:
             found = queue(c, ctx, app.state.settings, eid)
+        except NotExportable as error:
+            raise HTTPException(409, str(error)) from error
+        if found is None:
+            raise HTTPException(404, f"no evaluation {eid}")
+        job, queued = found
+        response.headers["Location"] = f"/api/v1/jobs/{job['job_id']}"
+        return {"job": job, "queued": queued}
+
+    @app.post("/api/v1/evaluations/{eid}/review-queue/mirror",
+              response_model=schemas.ImportQueued, status_code=202, **action("export.start"))
+    def start_mirror(eid: str, body: schemas.MirrorRequest, response: Response,
+                     c=Depends(conn), ctx=Depends(auth.require("export.start"))):
+        """Queue a langfuse_annotation job: the traces of the review queue's runs go into a
+        Langfuse annotation queue (PL11.R6). Export the evaluation first. Audited."""
+        try:
+            found = queue_mirror(c, ctx, app.state.settings, eid, body.queue)
         except NotExportable as error:
             raise HTTPException(409, str(error)) from error
         if found is None:

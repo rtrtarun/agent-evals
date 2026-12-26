@@ -1227,6 +1227,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{eid}/review-queue/mirror": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Mirror
+         * @description Queue a langfuse_annotation job: the traces of the review queue's runs go into a
+         *     Langfuse annotation queue (PL11.R6). Export the evaluation first. Audited.
+         */
+        post: operations["start_mirror_api_v1_evaluations__eid__review_queue_mirror_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2666,6 +2687,14 @@ export interface components {
              * @enum {string}
              */
             role: "viewer" | "author" | "maintainer" | "admin";
+        };
+        /**
+         * MirrorRequest
+         * @description Backlog B8.2 (PL11.R6): the Langfuse annotation queue, by name or id.
+         */
+        MirrorRequest: {
+            /** Queue */
+            queue: string;
         };
         /**
          * ModelSecret
@@ -6850,7 +6879,7 @@ export interface operations {
     jobs_list_api_v1_jobs_get: {
         parameters: {
             query?: {
-                kind?: ("judge" | "langfuse_export" | "trace_import" | "online_score" | "synthetic_drafts" | "alert") | null;
+                kind?: ("judge" | "langfuse_export" | "trace_import" | "online_score" | "synthetic_drafts" | "alert" | "langfuse_annotation") | null;
                 status?: ("queued" | "running" | "done" | "failed" | "dead" | "discarded") | null;
                 limit?: number;
             };
@@ -8247,6 +8276,77 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportQueued"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_mirror_api_v1_evaluations__eid__review_queue_mirror_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MirrorRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

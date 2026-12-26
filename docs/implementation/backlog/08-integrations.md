@@ -5,7 +5,7 @@ Three "should" requirements that connect the service to systems around it. Each 
 | Part | Requirement | Status |
 |---|---|---|
 | B8.1 SIEM stream | PL3.R5 | **Built** |
-| B8.2 Langfuse annotation-queue mirror | PL11.R6 | Planned |
+| B8.2 Langfuse annotation-queue mirror | PL11.R6 | **Built** |
 | B8.3 SCIM provisioning | PL2.R5 | Planned |
 
 ## B8.1 Audit log to a SIEM (PL3.R5)
@@ -64,3 +64,59 @@ flowchart LR
 - Not sent to a live SIEM. The format follows the HEC documentation and is tested against a fake HTTP client.
 - One endpoint for every tenant.
 - DNS rebinding is not relevant: the operator sets the URL.
+
+## B8.2 Review queue to a Langfuse annotation queue (PL11.R6)
+
+**Status: built.** A maintainer can send an evaluation's review queue to an annotation queue in the tenant's Langfuse project, so reviewers who work in Langfuse see the same items.
+
+| | |
+|---|---|
+| Core | `review_targets` and `mirror` in [evalsuite/langfuse_export.py](../../../evalsuite/langfuse_export.py), `mirror_reviews` in [api.py](../../../evalsuite/api.py); the SDK is passed in, as for the export |
+| Service | `queue_mirror`, `review_queue`, the `langfuse_annotation` handler and `POST /api/v1/evaluations/{id}/review-queue/mirror` in [exports.py](../../../evalservice/exports.py); `MirrorRequest` in [schemas.py](../../../evalservice/schemas.py); the job kind in [jobs.py](../../../evalservice/jobs.py) |
+| Migration | [0027_annotation_mirror.sql](../../../evalservice/migrations/0027_annotation_mirror.sql): the job kind |
+| UI | "Mirror to Langfuse" on S8 ([ReviewQueue.tsx](../../../web/src/pages/ReviewQueue.tsx)) for roles with `export.start`; the job kind on S12 |
+| Tests | [tests/test_annotation_mirror.py](../../../tests/test_annotation_mirror.py): 5 standard library, 1 through the pinned SDK on a mock transport, 2 with Postgres; the route in the PL1.T1 and PL3.T1 registries of [test_team.py](../../../tests/test_team.py); 1 web test |
+
+### Design
+
+```mermaid
+flowchart LR
+    R["report.human_review_queue"] --> T["review_targets<br/>(dataset, run label) → item ids"]
+    T --> X["experiments.list_items<br/>item id → trace id"]
+    X --> Q["annotation_queues.create_queue_item<br/>objectType TRACE"]
+    E["B3 export (first)"] -.->|"stable item ids,<br/>run label = version + hash"| X
+```
+
+- **Finding the trace.** The B3 export gives every run a stable dataset item id (a UUID of dataset, case and run) and every version a run label (the version plus a hash of its runs). The mirror computes both from the stored report and the export inputs. It then reads the experiment's items from Langfuse to get each run's trace id. No trace id is stored in the service.
+- **What is mirrored.** One queue entry per run. An item with no run id, the non-deterministic trials of a group, names every run of that group, and each run is added once.
+- **The queue.** It is named or given by id. It must already exist: a queue in Langfuse needs the score configs its reviewers fill in, which the tenant chooses there. A missing queue is a dead letter that says so.
+- **Idempotent.** The job key is the evaluation, the host and the queue. The mirror also skips traces already in the queue, so running it again adds nothing.
+- **Counts.** The job result counts `runs`, `added`, `already` and `not_exported`. `not_exported` counts runs with no trace: export the evaluation first.
+- **One way.** Scores given in Langfuse do not come back, and reviews in the service are not changed. PL11.R3 still holds: no verdict changes.
+- **Safety.** SR-7 and error handling are the export's: a private host must be listed in `EVALS_PRIVATE_SOURCE_HOSTS`, and an SDK error is stored by type only.
+- **Permission.** `export.start` (maintainer), audited as `review.mirror`.
+
+### Alternatives
+
+- **Store trace ids at export.** The SDK's `run_experiment` does not return them per item in a form the export keeps. Reading them back by item id needs no new table and works for evaluations exported before this change.
+- **Create the queue.** Rejected: it needs score config ids, which belong to the tenant's Langfuse setup.
+- **Pull Langfuse scores back as reviews.** Not built: a review here can open a pull request (PL11.R3), and that should stay a decision made in the service.
+
+### Verification
+
+| Test | Shows |
+|---|---|
+| `test_pl11_r6_every_queued_run_has_its_export_item` | Every target is an item of the matching export run. Trials items name every run of the group, each once |
+| `test_pl11_r6_adds_each_trace_once` | Exported runs are added as `TRACE` to the right queue. One already present is skipped. Runs of an unexported dataset are `not_exported`. A second mirror adds nothing |
+| `test_pl11_r6_the_queue_must_exist_and_may_be_named_by_id` | An unknown queue is an error that names it. The id works as well as the name |
+| `test_pl11_r6_errors_other_than_not_found_are_raised` | Only a 404 means "not exported" |
+| `test_pl11_r6_through_the_sdk` | The pinned SDK's calls: list queues, list queue items, get the dataset, list experiment items by run label, post `{"objectId", "objectType": "TRACE"}` |
+| `test_pl11_r6_the_route_queues_a_mirror_job` (Postgres) | 409 without an integration, 404 for another evaluation, 400 without a queue, 202 once and then `queued: false`; the job adds the traces |
+| `test_pl11_r6_a_missing_queue_is_a_dead_letter_that_says_why` (Postgres) | The dead letter names the missing queue |
+| Web | The form posts `{queue}` and shows the job; a viewer does not see it |
+
+### Limits
+
+- Not run against a live Langfuse. The SDK calls are tested on a mock transport.
+- The evaluation must be exported first, to the same Langfuse project.
+- Dataset names hold a slash (`agent-evals/examples`), and the SDK puts the name in the path unencoded, as the B3 export already does. This is not checked against a live server.

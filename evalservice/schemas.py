@@ -767,6 +767,12 @@ class Alignment(BaseModel):
     runs: list[AlignmentRun]
 
 
+class MirrorRequest(BaseModel):
+    """Backlog B8.2 (PL11.R6): the Langfuse annotation queue, by name or id."""
+    model_config = ConfigDict(extra="forbid")
+    queue: str = Field(min_length=1, max_length=200, pattern=r"^[^\x00-\x1f]+$")
+
+
 class ImportQueued(BaseModel):
     job: Job
     queued: bool = Field(description="false: the same import is already queued, running or done")

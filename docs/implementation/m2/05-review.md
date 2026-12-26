@@ -1,6 +1,6 @@
 # M2.5 Human review and draft pull requests (PL11)
 
-**Status: built.** The S8 queue screen and the S3 review panel come with the UI stage. Mirroring to a Langfuse annotation queue (PL11.R6, a should) is not built.
+**Status: built.** The S8 queue screen and the S3 review panel come with the UI stage. Mirroring to a Langfuse annotation queue (PL11.R6, a should) is not built here. It came in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6).
 
 | | |
 |---|---|
@@ -139,7 +139,7 @@ Totals: 213 tests. Without the optional packages and a database, 79 skip: 70 of 
 
 ## Differences from the plan, and limits
 
-- **No Langfuse annotation queue (PL11.R6, a should).** The service does not call Langfuse yet (see M2.2). It fits as a second consumer of the same review rows.
+- **No Langfuse annotation queue (PL11.R6, a should).** The service does not call Langfuse yet (see M2.2). It fits as a second consumer of the same review rows. Built in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6) as a job that reads the report's queue.
 - **A `failed` draft is not retried.** The review and the proposal are kept, so a retry route or job can be added; M4's job runner is the natural place.
 - **One file per pull request.** A reviewer who wants several cases changed records several reviews.
 - **GitHub.com only.** The API host is fixed. GitHub Enterprise Server would need the host in the integration settings.

@@ -170,3 +170,92 @@ def _pass_rate(*, item_results, **_):
     rate = sum(v == "PASS" for v in verdicts) / len(verdicts) if verdicts else 0.0
     return _evaluation("pass_rate", round(rate, 3), data_type="NUMERIC",
                        comment=f"{len(verdicts)} runs")
+
+
+# Backlog B8.2 (PL11.R6): mirror the review queue into a Langfuse annotation queue.
+
+MAX_PAGES = 200   # bounds the pages one lookup reads
+
+
+def review_targets(cases, groups, queue, prefix="agent-evals"):
+    """Where each review queue item's runs went in the export: {(dataset, run label): [item
+    ids]}, sorted. An item without a run id (non-deterministic trials) names every run of its
+    group. Items whose case and version were not graded are left out."""
+    planned = plan(cases, groups, prefix)
+    labels = {(name, version): run_name(version, runs)
+              for name, content in planned.items() for version, runs in content["runs"].items()}
+    by_key = {(g["case_id"], g["version"]): g for g in groups}
+    found = defaultdict(set)
+    for entry in queue:
+        group = by_key.get((entry["case_id"], entry["version"]))
+        if group is None:
+            continue
+        name = f"{prefix}/{'trials' if group['trials'] else 'examples'}"
+        for run in group["runs"]:
+            if entry.get("run_id") in (None, run["run_id"]):
+                found[(name, labels[(name, group["version"])])].add(
+                    _item_id(name, entry["case_id"], run["run_id"]))
+    return {k: sorted(v) for k, v in sorted(found.items())}
+
+
+def _pages(fetch):
+    for page in range(1, MAX_PAGES + 1):
+        answer = fetch(page)
+        yield from answer.data
+        if page >= (getattr(answer.meta, "total_pages", None) or page):
+            return
+    raise ExportError(f"Langfuse returned more than {MAX_PAGES} pages")
+
+
+def _queue_id(client, queue):
+    """The id of the annotation queue named (or with the id) queue. Raises ExportError."""
+    for found in _pages(lambda p: client.api.annotation_queues.list_queues(page=p, limit=100)):
+        if queue in (found.name, found.id):
+            return found.id
+    raise ExportError(f"Langfuse has no annotation queue {queue!r}; create it in Langfuse "
+                      "with the score configs reviewers should fill in")
+
+
+def _traces(client, dataset, label):
+    """{dataset item id: trace id} of one exported dataset run; {} if it was not exported."""
+    try:
+        dataset_id = client.api.datasets.get(dataset).id
+    except Exception as error:   # the SDK's ApiError; only "not found" means "not exported"
+        if getattr(error, "status_code", None) == 404:
+            return {}
+        raise
+    traces, cursor = {}, None
+    for _ in range(MAX_PAGES):
+        page = client.api.experiments.list_items(
+            from_start_time=_EPOCH, experiment_name=label, dataset_id=dataset_id, limit=100,
+            **({"cursor": cursor} if cursor else {}))
+        traces.update({i.experiment_item_id: i.trace_id for i in page.data if i.trace_id})
+        cursor = getattr(page.meta, "cursor", None)
+        if not cursor or not page.data:
+            return traces
+    raise ExportError(f"Langfuse returned more than {MAX_PAGES} pages")
+
+
+def mirror(cases, groups, queue_items, client, queue, prefix="agent-evals"):
+    """Add the trace of each review queue item's runs to the Langfuse annotation queue.
+    Returns counts: runs, added, already (in the queue), not_exported (no trace: export
+    the evaluation first). Adding the same items again adds nothing."""
+    queue_id = _queue_id(client, queue)
+    present = {i.object_id for i in _pages(lambda p: client.api.annotation_queues
+                                           .list_queue_items(queue_id, page=p, limit=100))}
+    counts = {"runs": 0, "added": 0, "already": 0, "not_exported": 0}
+    for (dataset, label), item_ids in review_targets(cases, groups, queue_items, prefix).items():
+        traces = _traces(client, dataset, label)
+        for item_id in item_ids:
+            counts["runs"] += 1
+            trace = traces.get(item_id)
+            if trace is None:
+                counts["not_exported"] += 1
+            elif trace in present:
+                counts["already"] += 1
+            else:
+                client.api.annotation_queues.create_queue_item(queue_id, object_id=trace,
+                                                               object_type="TRACE")
+                present.add(trace)
+                counts["added"] += 1
+    return counts

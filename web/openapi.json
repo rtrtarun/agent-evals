@@ -4542,7 +4542,8 @@
                     "trace_import",
                     "online_score",
                     "synthetic_drafts",
-                    "alert"
+                    "alert",
+                    "langfuse_annotation"
                   ],
                   "type": "string"
                 },
@@ -6275,6 +6276,98 @@
             }
           }
         ],
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportQueued"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "export.start",
+        "x-minimum-role": "maintainer"
+      }
+    },
+    "/api/v1/evaluations/{eid}/review-queue/mirror": {
+      "post": {
+        "summary": "Start Mirror",
+        "description": "Queue a langfuse_annotation job: the traces of the review queue's runs go into a\nLangfuse annotation queue (PL11.R6). Export the evaluation first. Audited.",
+        "operationId": "start_mirror_api_v1_evaluations__eid__review_queue_mirror_post",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MirrorRequest"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -9987,6 +10080,24 @@
           "role"
         ],
         "title": "MemberRequest"
+      },
+      "MirrorRequest": {
+        "properties": {
+          "queue": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Queue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "queue"
+        ],
+        "title": "MirrorRequest",
+        "description": "Backlog B8.2 (PL11.R6): the Langfuse annotation queue, by name or id."
       },
       "ModelSecret": {
         "properties": {

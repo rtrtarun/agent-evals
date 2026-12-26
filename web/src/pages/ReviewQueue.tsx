@@ -1,9 +1,9 @@
 import { Fragment, useState } from "react";
 import { Link } from "react-router";
-import { useReviewQueue, type Schemas } from "../api/client";
+import { can, useMe, useMirrorReviews, useReviewQueue, type Schemas } from "../api/client";
 import { Verdict } from "../components/Badges";
 import { ReviewForm, ReviewList } from "../components/ReviewPanel";
-import { Empty, ErrorState, Loading, Query } from "../components/States";
+import { Empty, ErrorState, Loading, MutationError, Query } from "../components/States";
 import { useEvaluationId, withEvaluation } from "../evaluation";
 
 type Item = Schemas["ReviewItem"];
@@ -36,10 +36,43 @@ function Reviewed({ item }: { item: Item }) {
   );
 }
 
+/** Mirror the queue's runs into a Langfuse annotation queue (PL11.R6, backlog B8.2). */
+function Mirror({ eid }: { eid: string }) {
+  const mirror = useMirrorReviews();
+  const [queue, setQueue] = useState("");
+  return (
+    <form
+      className="row"
+      aria-label="Mirror to Langfuse"
+      onSubmit={(event) => {
+        event.preventDefault();
+        mirror.mutate({ eid, queue });
+      }}
+    >
+      <label>
+        Langfuse annotation queue{" "}
+        <input value={queue} onChange={(e) => setQueue(e.target.value)} required maxLength={200} placeholder="name or id" />
+      </label>{" "}
+      <button type="submit" disabled={mirror.isPending}>
+        Mirror to Langfuse
+      </button>{" "}
+      <span className="muted">Export the evaluation first. Reviews here are not changed.</span>
+      {mirror.data && (
+        <span role="status">
+          {" "}
+          {mirror.data.queued ? "Mirror queued" : "Already queued or done"} as job {mirror.data.job.job_id}.
+        </span>
+      )}
+      <MutationError mutation={mirror} />
+    </form>
+  );
+}
+
 /** S8: the evaluation's review queue, grouped by reason (PL11.R1). Counts come from the API. */
 export function ReviewQueue() {
   const { eid, isPending, error } = useEvaluationId();
   const queue = useReviewQueue(eid);
+  const me = useMe();
   const [open, setOpen] = useState<string | null>(null);
   if (error) return <ErrorState error={error} />;
   if (isPending) return <Loading what="evaluations" />;
@@ -51,6 +84,7 @@ export function ReviewQueue() {
           <h1>
             Review queue <span className="muted">· {q.total} items</span>
           </h1>
+          {can(me.data, "export.start") && q.total > 0 && <Mirror eid={eid} />}
           {q.groups.map((group) => (
             <section key={group.kind} aria-labelledby={`group-${group.kind}`}>
               <h2 id={`group-${group.kind}`}>

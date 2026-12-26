@@ -285,6 +285,14 @@ def export_langfuse(cases, result, prefix="agent-evals", client=None):
                                   prefix)
 
 
+def mirror_reviews(cases, result, queue, client=None, prefix="agent-evals"):
+    """Backlog B8.2 (PL11.R6): add the traces of the result's review queue to a Langfuse
+    annotation queue, by name or id. Needs the result exported first. Returns counts."""
+    from . import langfuse_export
+    return langfuse_export.mirror(cases, result["groups"], result["human_review_queue"],
+                                  client or langfuse_export.make_client(), queue, prefix)
+
+
 def clusters(result, base=None, versions=None):
     """Failure clusters of a result (PL28): failing and partial checks grouped by check id
     and normalised reason, largest first. With base, each says whether it is new since that

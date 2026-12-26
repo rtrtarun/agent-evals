@@ -403,7 +403,8 @@ def sample_request(route):
               "/api/v1/redaction": {}, "/api/v1/imports": {"tag": "probe"},
               "/api/v1/drafts/{draft_id}": {}, "/api/v1/drafts/{draft_id}/reject": {"reason": "x"},
               "/api/v1/drafts/generate": {"request_type": "read_only"},
-              "/api/v1/alert-rules/{rule_id}/mute": {"minutes": 5}}
+              "/api/v1/alert-rules/{rule_id}/mute": {"minutes": 5},
+              "/api/v1/evaluations/{eid}/review-queue/mirror": {"queue": "probe"}}
     return path, bodies.get(route.path)
 
 
@@ -736,6 +737,9 @@ class AuditLog(unittest.TestCase):
             ("POST", "/api/v1/evaluations/{eid}/judge", "acme", judge),
             ("POST", "/api/v1/evaluations/{eid}/export", "acme",
              lambda: admin.post(f"/api/v1/evaluations/{key['eid']}/export")),
+            ("POST", "/api/v1/evaluations/{eid}/review-queue/mirror", "acme",
+             lambda: admin.post(f"/api/v1/evaluations/{key['eid']}/review-queue/mirror",
+                                json={"queue": "evals-review"})),
             ("POST", "/api/v1/judge/criteria", "acme", lambda: admin.post(
                 "/api/v1/judge/criteria", json={"name": "Audited", "steps": ["Check facts."]})),
             ("POST", "/api/v1/judge/alignments", "acme", lambda: admin.post(
@@ -783,10 +787,10 @@ class AuditLog(unittest.TestCase):
         self.assertEqual(actions, ["job.retry", "job.discard", "online.receive",
                                    "online.settings", "alert.rule_delete", "alert.mute",
                                    "alert.rule_create", "judge.align", "judge.criteria",
-                                   "export.queue", "judge.queue", "import.queue",
-                                   "redaction.set", "review.record", "integration.remove",
-                                   "draft.reject", "draft.merge", "draft.approve", "draft.edit",
-                                   "synth.queue"])
+                                   "review.mirror", "export.queue", "judge.queue",
+                                   "import.queue", "redaction.set", "review.record",
+                                   "integration.remove", "draft.reject", "draft.merge",
+                                   "draft.approve", "draft.edit"])
         audited = [r["action"] for r in self.team.owner(
             "SELECT action FROM audit_events WHERE tenant_id = 'audited' ORDER BY seq")]
         self.assertEqual(audited, ["tenant.create", "tenant.limits", "tenant.delete"])
