@@ -191,6 +191,13 @@ def create_app(database_url=None, migrate_on_start=True, web_dir=None, settings=
         evaluation_or_404(c, ctx, eid)
         return store.check_stats(c, ctx, eid)
 
+    @app.get("/api/v1/evaluations/{eid}/costs", response_model=list[schemas.VersionCost],
+             **action("read"))
+    def get_costs(eid: str, c=Depends(conn), ctx=Depends(auth.require("read"))):
+        """PL15: the assistant's recorded cost and latency per version (backlog B9)."""
+        evaluation_or_404(c, ctx, eid)
+        return store.cost_summary(c, ctx, eid)
+
     @app.get("/api/v1/evaluations/{eid}/compare", response_model=schemas.Comparison,
              **action("read"))
     def compare(eid: str, base: str, new: str,

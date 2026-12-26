@@ -1,0 +1,239 @@
+{
+  "uid": "evals-langfuse-scores",
+  "title": "Agent evals: Langfuse score trends",
+  "description": "Score trends from Langfuse's ClickHouse (PL6.R4, backlog B9): what the export and reviewers wrote, by the time each score reached Langfuse. Read-only user, scores table only.",
+  "tags": [
+    "agent-evals"
+  ],
+  "editable": false,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5m",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "timezone": "utc",
+  "templating": {
+    "list": [
+      {
+        "name": "project",
+        "label": "Langfuse project",
+        "type": "query",
+        "datasource": {
+          "type": "grafana-clickhouse-datasource",
+          "uid": "langfuse-clickhouse"
+        },
+        "definition": "SELECT DISTINCT project_id FROM scores ORDER BY project_id",
+        "query": {
+          "refId": "project",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "langfuse-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "table",
+          "format": 1,
+          "rawSql": "SELECT DISTINCT project_id FROM scores ORDER BY project_id"
+        },
+        "refresh": 1,
+        "sort": 1,
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "annotations": {
+    "list": []
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Run verdicts",
+      "description": "The verdict score of each exported run, counted per interval.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "langfuse-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "langfuse-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "timeseries",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(timestamp) AS time, string_value AS verdict, count() AS runs FROM scores FINAL WHERE project_id = ${project:sqlstring} AND is_deleted = 0 AND $__timeFilter(timestamp) AND name = 'verdict' GROUP BY time, verdict ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 80
+          }
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Label match rate",
+      "description": "Share of labelled runs whose verdict matched the label.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "langfuse-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "langfuse-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "timeseries",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(timestamp) AS time, avg(value) AS label_match FROM scores FINAL WHERE project_id = ${project:sqlstring} AND is_deleted = 0 AND $__timeFilter(timestamp) AND name = 'label_match' GROUP BY time ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percentunit",
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Check scores",
+      "description": "Mean score per check (C1 to C12): 1 pass, 0.5 partial, 0 fail. Not applicable checks send no score.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "langfuse-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "langfuse-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "timeseries",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(timestamp) AS time, name AS check, avg(value) AS score FROM scores FINAL WHERE project_id = ${project:sqlstring} AND is_deleted = 0 AND $__timeFilter(timestamp) AND match(name, '^C[0-9]+$') GROUP BY time, check ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Advisory judge score",
+      "description": "Mean J1 judge score, when the judge ran. Advisory: it never changes a verdict.",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "langfuse-clickhouse"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "langfuse-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "timeseries",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(timestamp) AS time, avg(value) AS judge FROM scores FINAL WHERE project_id = ${project:sqlstring} AND is_deleted = 0 AND $__timeFilter(timestamp) AND name = 'J1 judge' GROUP BY time ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "max": 1
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Reviewer scores from annotation queues",
+      "description": "Mean of each numeric or boolean score that reviewers gave in Langfuse annotation queues (B8.2 sends the review queue there).",
+      "datasource": {
+        "type": "grafana-clickhouse-datasource",
+        "uid": "langfuse-clickhouse"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-clickhouse-datasource",
+            "uid": "langfuse-clickhouse"
+          },
+          "editorType": "sql",
+          "queryType": "timeseries",
+          "format": 0,
+          "rawSql": "SELECT $__timeInterval(timestamp) AS time, name AS score, avg(value) AS mean FROM scores FINAL WHERE project_id = ${project:sqlstring} AND is_deleted = 0 AND $__timeFilter(timestamp) AND source = 'ANNOTATION' AND data_type IN ('NUMERIC', 'BOOLEAN') GROUP BY time, score ORDER BY time"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {}
+    }
+  ]
+}

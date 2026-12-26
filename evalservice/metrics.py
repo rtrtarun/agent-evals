@@ -54,6 +54,15 @@ def families(rows):
                                   labels=["kind", "status"]),
         "dead": GaugeMetricFamily("evals_dead_letters", "Dead jobs waiting for a maintainer",
                                   labels=["kind"]),
+        "judge_spend": CounterMetricFamily(
+            "evals_judge_spend_usd", "Judge spend in USD of the stored judge calls (B9)",
+            labels=["tenant", "model"]),
+        "judge_spend_today": GaugeMetricFamily(
+            "evals_judge_spend_today_usd", "Judge spend in USD since the tenant's local "
+            "midnight, as the daily limit counts it", labels=["tenant"]),
+        "judge_limit": GaugeMetricFamily(
+            "evals_judge_limit_usd", "The tenant's daily judge limit in USD, where set",
+            labels=["tenant"]),
     }
     for row in rows:
         values = {"runs": (row["tenant_id"], row["a"], row["b"]),
@@ -62,7 +71,10 @@ def families(rows):
                   "regressions": (row["tenant_id"], row["a"], row["b"]),
                   "judge_agreement": (row["tenant_id"], row["a"] or "unknown"),
                   "judge_flags": (row["tenant_id"], row["a"] or "unknown"),
-                  "jobs": (row["a"], row["b"])}[row["metric"]]
+                  "jobs": (row["a"], row["b"]),
+                  "judge_spend": (row["tenant_id"], row["a"] or "unknown"),
+                  "judge_spend_today": (row["tenant_id"],),
+                  "judge_limit": (row["tenant_id"],)}[row["metric"]]
         made[row["metric"]].add_metric(list(values), row["value"])
         if row["metric"] == "jobs" and row["b"] == "dead":
             made["dead"].add_metric([row["a"]], row["value"])

@@ -130,6 +130,16 @@ export const useChecks = (eid?: string) =>
     queryFn: () => unwrap(client.GET("/api/v1/evaluations/{eid}/checks", { params: { path: { eid: eid! } } })),
   });
 
+export type VersionCost = Schemas["VersionCost"];
+
+/** PL15, backlog B9: recorded cost and latency per version. Shown, never graded. */
+export const useCosts = (eid?: string) =>
+  useQuery({
+    queryKey: ["costs", eid],
+    enabled: !!eid,
+    queryFn: () => unwrap(client.GET("/api/v1/evaluations/{eid}/costs", { params: { path: { eid: eid! } } })),
+  });
+
 export type Cluster = Schemas["Cluster"];
 export type ClusterQuery = NonNullable<paths["/api/v1/evaluations/{eid}/clusters"]["get"]["parameters"]["query"]>;
 

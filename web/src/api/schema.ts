@@ -148,6 +148,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/evaluations/{eid}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Costs
+         * @description PL15: the assistant's recorded cost and latency per version (backlog B9).
+         */
+        get: operations["get_costs_api_v1_evaluations__eid__costs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/evaluations/{eid}/compare": {
         parameters: {
             query?: never;
@@ -3421,6 +3441,43 @@ export interface components {
             model: string;
         };
         /**
+         * VersionCost
+         * @description PL15, backlog B9: the assistant's recorded cost and latency for one version. Shown,
+         *     never graded; runs without a value are left out of that value's figures.
+         */
+        VersionCost: {
+            /** Version */
+            version: string;
+            /** Runs */
+            runs: number;
+            /**
+             * Cost Runs
+             * @description runs with a recorded cost_usd
+             */
+            cost_runs: number;
+            /** Cost Usd Total */
+            cost_usd_total: number | null;
+            /** Cost Usd Mean */
+            cost_usd_mean: number | null;
+            /**
+             * Latency Runs
+             * @description runs with a recorded latency_ms
+             */
+            latency_runs: number;
+            /**
+             * Latency Ms P50
+             * @description median, a recorded value (nearest rank)
+             */
+            latency_ms_p50: number | null;
+            /**
+             * Latency Ms P95
+             * @description 95th percentile, a recorded value (nearest rank)
+             */
+            latency_ms_p95: number | null;
+            /** Latency Ms Max */
+            latency_ms_max: number | null;
+        };
+        /**
          * VersionEntry
          * @description PL16: the prompt version and model behind one version name (versions.json).
          */
@@ -4029,6 +4086,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CheckStat"][];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_costs_api_v1_evaluations__eid__costs_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VersionCost"][];
                 };
             };
             /** @description Bad Request */

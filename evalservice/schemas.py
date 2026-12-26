@@ -196,6 +196,22 @@ class CheckStat(BaseModel):
     failure_rate: Optional[float] = Field(description="(fail + partial) / applicable results")
 
 
+class VersionCost(BaseModel):
+    """PL15, backlog B9: the assistant's recorded cost and latency for one version. Shown,
+    never graded; runs without a value are left out of that value's figures."""
+    version: str
+    runs: int
+    cost_runs: int = Field(description="runs with a recorded cost_usd")
+    cost_usd_total: Optional[float]
+    cost_usd_mean: Optional[float]
+    latency_runs: int = Field(description="runs with a recorded latency_ms")
+    latency_ms_p50: Optional[float] = Field(description="median, a recorded value "
+                                            "(nearest rank)")
+    latency_ms_p95: Optional[float] = Field(description="95th percentile, a recorded value "
+                                            "(nearest rank)")
+    latency_ms_max: Optional[float]
+
+
 class Comparison(BaseModel):
     model_config = ConfigDict(extra="allow")
     base: str

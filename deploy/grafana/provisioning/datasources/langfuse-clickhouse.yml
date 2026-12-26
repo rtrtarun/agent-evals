@@ -1,0 +1,20 @@
+# Backlog B9 (PL6.R4): Langfuse's ClickHouse as a second data source, for score trends.
+# Needs the grafana-clickhouse-datasource plugin (pinned in deploy/vm/docker-compose.yml) and
+# a read-only ClickHouse user (deploy/langfuse/clickhouse-grafana-user.xml). Until the
+# LANGFUSE_CLICKHOUSE_* variables point at a server, the source exists and its panels say
+# they cannot connect; the Prometheus dashboards are not affected.
+apiVersion: 1
+datasources:
+  - name: Langfuse ClickHouse
+    uid: langfuse-clickhouse
+    type: grafana-clickhouse-datasource
+    editable: false
+    jsonData:
+      host: ${LANGFUSE_CLICKHOUSE_HOST}
+      port: ${LANGFUSE_CLICKHOUSE_PORT}
+      protocol: http
+      secure: false
+      username: ${LANGFUSE_CLICKHOUSE_USER}
+      defaultDatabase: default
+    secureJsonData:
+      password: ${LANGFUSE_CLICKHOUSE_PASSWORD}

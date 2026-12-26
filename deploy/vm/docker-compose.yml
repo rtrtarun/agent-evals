@@ -158,13 +158,21 @@ services:
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
-      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      # Backlog B9 (PL6.R4): only the ClickHouse plugin, pinned, none of Grafana's defaults.
+      # It is downloaded from grafana.com on the first start, into grafana_data.
+      GF_PLUGINS_PREINSTALL: ""
+      GF_PLUGINS_PREINSTALL_SYNC: grafana-clickhouse-datasource@4.26.0
+      GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
+      LANGFUSE_CLICKHOUSE_HOST: ${LANGFUSE_CLICKHOUSE_HOST:-clickhouse}
+      LANGFUSE_CLICKHOUSE_PORT: ${LANGFUSE_CLICKHOUSE_PORT:-8123}
+      LANGFUSE_CLICKHOUSE_USER: ${LANGFUSE_CLICKHOUSE_USER:-grafana}
+      LANGFUSE_CLICKHOUSE_PASSWORD: ${LANGFUSE_CLICKHOUSE_PASSWORD:-}
     volumes:
       - ../grafana/provisioning:/etc/grafana/provisioning:ro
       - ../grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana_data:/var/lib/grafana
     depends_on: [prometheus]
-    networks: [metrics, grafana]
+    networks: [metrics, grafana, langfuse]
 
   # A nightly encrypted dump into the backups volume (pg_dump | gpg AES256).
   backup:
@@ -236,7 +244,9 @@ networks:
   web:                # Caddy, the service and offsite: outbound for TLS, sign-in, GitHub, storage
   metrics:
     internal: true    # the service, Prometheus and Grafana; no route out
-  grafana:            # only to publish Grafana's port on 127.0.0.1
+  grafana:            # to publish Grafana's port on 127.0.0.1, and the plugin download
+  langfuse:           # Grafana and Langfuse's ClickHouse (deploy/langfuse/docker-compose.grafana.yml)
+    name: agent-evals-langfuse
 
 volumes:
   pgdata:

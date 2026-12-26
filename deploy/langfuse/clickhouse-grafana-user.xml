@@ -1,0 +1,28 @@
+<!-- Backlog B9 (PL6.R4): a read-only ClickHouse user for Grafana's score-trend dashboard.
+     It may read one table, scores, with a time and row limit per query. The password comes
+     from the GRAFANA_CLICKHOUSE_PASSWORD variable of the clickhouse container
+     (docker-compose.grafana.yml). readonly 2 lets the Grafana plugin set query settings,
+     and still refuses every write and DDL statement. -->
+<clickhouse>
+    <profiles>
+        <grafana_readonly>
+            <readonly>2</readonly>
+            <max_execution_time>30</max_execution_time>
+            <max_result_rows>100000</max_result_rows>
+            <result_overflow_mode>break</result_overflow_mode>
+        </grafana_readonly>
+    </profiles>
+    <users>
+        <grafana>
+            <password from_env="GRAFANA_CLICKHOUSE_PASSWORD"/>
+            <profile>grafana_readonly</profile>
+            <quota>default</quota>
+            <networks>
+                <ip>::/0</ip>
+            </networks>
+            <grants>
+                <query>GRANT SELECT ON default.scores</query>
+            </grants>
+        </grafana>
+    </users>
+</clickhouse>

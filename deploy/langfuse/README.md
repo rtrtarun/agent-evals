@@ -48,6 +48,20 @@ The suffix is a hash of that version's graded runs. Running the export again wit
 | Dataset runs | `examples-…`, `v1-…`, `v2-…`, one per version |
 | Scores | 535: `verdict` (55), `label_match` (55), one per applicable check (C1–C11), and `pass_rate` per run (3). With the judge, also `J1 judge`. |
 
+## Score trends in the VM stack's Grafana (optional)
+
+`docker-compose.grafana.yml` lets the VM stack's Grafana read the scores (backlog B9, PL6.R4):
+
+```bash
+# in langfuse.env: GRAFANA_CLICKHOUSE_PASSWORD=<the same as LANGFUSE_CLICKHOUSE_PASSWORD in vm.env>
+docker compose -p agent-evals-langfuse --env-file langfuse.env -f docker-compose.yml \
+  -f docker-compose.override.yml -f docker-compose.grafana.yml up -d
+```
+
+- **The user.** It adds a ClickHouse user, `grafana`, that may only read the `scores` table ([clickhouse-grafana-user.xml](clickhouse-grafana-user.xml)).
+- **The network.** It joins ClickHouse to the network `agent-evals-langfuse`, so start the VM stack first. Nothing is published on the host.
+- **The dashboard** is "Agent evals: Langfuse score trends".
+
 ## Stop or remove it
 
 ```bash

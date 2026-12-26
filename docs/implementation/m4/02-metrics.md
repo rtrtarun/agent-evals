@@ -1,6 +1,6 @@
 # M4.2 Metrics and Grafana (PL6)
 
-**Status: built.** The service serves Prometheus metrics on `/metrics`, behind a scraper token. The VM stack runs Prometheus and Grafana, with three dashboards shipped as code. PL6.R4, Langfuse's ClickHouse as a second data source, is a "should" and is not done.
+**Status: built.** The service serves Prometheus metrics on `/metrics`, behind a scraper token. The VM stack runs Prometheus and Grafana, with three dashboards shipped as code. PL6.R4, Langfuse's ClickHouse as a second data source, was a "should" left out here; backlog B9 built it ([09-spend-costs-clickhouse.md](../backlog/09-spend-costs-clickhouse.md)).
 
 | | |
 |---|---|
@@ -94,6 +94,6 @@ Quality and Judge have a tenant variable. Every panel names the data source by i
 
 ## Not done
 
-- PL6.R4 (should): Langfuse's ClickHouse as a second data source. It needs a Grafana plugin and access to Langfuse's database, which the VM stack does not run.
+- PL6.R4 (should): Langfuse's ClickHouse as a second data source. It needs a Grafana plugin and access to Langfuse's database, which the VM stack does not run. Built later in backlog B9, with a read-only ClickHouse user ([09-spend-costs-clickhouse.md](../backlog/09-spend-costs-clickhouse.md)).
 - Grafana alerting: alerts are M4.4, in the service (PL18).
 - No screenshot from a real VM yet; the exit checklist asks for one.

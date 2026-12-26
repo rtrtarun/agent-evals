@@ -122,5 +122,5 @@ The check comes before the call, so the last call of a day can take spend past t
 
 ## Not done
 
-- No cost or latency summary per version in `report.json`. The plan asks for per-run display only, and a summary would change the report's shape.
-- No spend metric in `/metrics`. The admin list shows today's spend per tenant.
+- No cost or latency summary per version in `report.json`. The plan asks for per-run display only, and a summary would change the report's shape. Backlog B9 adds one in the API instead (`GET /evaluations/{id}/costs`), computed from stored runs ([09-spend-costs-clickhouse.md](../backlog/09-spend-costs-clickhouse.md)).
+- No spend metric in `/metrics` in M4.5. Backlog B9 adds `evals_judge_spend_usd_total`, `evals_judge_spend_today_usd` and `evals_judge_limit_usd`.

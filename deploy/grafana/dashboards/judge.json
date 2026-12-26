@@ -173,6 +173,83 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Judge spend today and the daily limit",
+      "description": "USD since each tenant's local midnight, as the daily limit counts it, and the limit where one is set (B9).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "evals_judge_spend_today_usd{tenant=~\"$tenant\"}",
+          "legendFormat": "{{tenant}} spent"
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "evals_judge_limit_usd{tenant=~\"$tenant\"}",
+          "legendFormat": "{{tenant}} limit"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Judge spend per day by model",
+      "description": "USD of stored judge calls over the last 24 hours, by tenant and model (B9). Retention deletes old calls; Prometheus reads that as a counter reset.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (tenant, model) (increase(evals_judge_spend_usd_total{tenant=~\"$tenant\"}[1d]))",
+          "legendFormat": "{{tenant}} {{model}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

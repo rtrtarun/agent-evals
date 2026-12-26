@@ -127,6 +127,42 @@ class TenantScoping(unittest.TestCase):
         self.assertEqual((detail["cost_usd"], detail["latency_ms"]),
                          (first["cost_usd"], first["latency_ms"]))
 
+    def test_pl15_b9_cost_and_latency_per_version(self):
+        import math
+        from .test_cost import with_cost
+        cases = with_cost(inline_cases())
+        del cases[0]["runs"][0]["cost_usd"]   # one run without a cost
+        posted = self.client.post("/api/v1/evaluations", json={"cases": cases})
+        self.assertEqual(posted.status_code, 201, posted.text)
+        eid = posted.json()["evaluation_id"]
+        runs = self.client.get(f"/api/v1/evaluations/{eid}/runs").json()
+        found = self.client.get(f"/api/v1/evaluations/{eid}/costs").json()
+        self.assertEqual([v["version"] for v in found], sorted({r["version"] for r in runs}))
+        self.assertEqual(sum(v["cost_runs"] for v in found), len(runs) - 1)
+
+        def nearest(values, share):   # what percentile_disc returns
+            return sorted(values)[max(math.ceil(share * len(values)) - 1, 0)]
+        for summary in found:
+            mine = [r for r in runs if r["version"] == summary["version"]]
+            costs = [r["cost_usd"] for r in mine if r["cost_usd"] is not None]
+            latencies = [r["latency_ms"] for r in mine]
+            with self.subTest(version=summary["version"]):
+                self.assertEqual((summary["runs"], summary["latency_runs"]),
+                                 (len(mine), len(mine)))
+                self.assertAlmostEqual(summary["cost_usd_total"], sum(costs), places=6)
+                self.assertAlmostEqual(summary["cost_usd_mean"], sum(costs) / len(costs),
+                                       places=6)
+                self.assertEqual((summary["latency_ms_p50"], summary["latency_ms_p95"],
+                                  summary["latency_ms_max"]),
+                                 (nearest(latencies, 0.5), nearest(latencies, 0.95),
+                                  max(latencies)))
+        self.assertEqual(self.client.get("/api/v1/evaluations/nope/costs").status_code, 404)
+        plain = self.client.post("/api/v1/evaluations",   # one case: its own evaluation
+                                 json={"cases": inline_cases()[:1]})
+        none = self.client.get(f"/api/v1/evaluations/{plain.json()['evaluation_id']}/costs")
+        self.assertTrue(all((v["cost_runs"], v["cost_usd_total"], v["latency_ms_p50"]) ==
+                            (0, None, None) for v in none.json()), "nothing recorded")
+
     def test_bad_cases_are_a_400_and_a_file_reference_is_refused(self):
         bad = self.client.post("/api/v1/evaluations", json={"cases": [{"case_id": "x"}]})
         self.assertEqual((bad.status_code, bad.json()["code"]), (400, "invalid"))

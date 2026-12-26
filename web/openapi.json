@@ -902,6 +902,92 @@
         "x-minimum-role": "viewer"
       }
     },
+    "/api/v1/evaluations/{eid}/costs": {
+      "get": {
+        "summary": "Get Costs",
+        "description": "PL15: the assistant's recorded cost and latency per version (backlog B9).",
+        "operationId": "get_costs_api_v1_evaluations__eid__costs_get",
+        "parameters": [
+          {
+            "name": "eid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Eid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VersionCost"
+                  },
+                  "title": "Response Get Costs Api V1 Evaluations  Eid  Costs Get"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-action": "read",
+        "x-minimum-role": "viewer"
+      }
+    },
     "/api/v1/evaluations/{eid}/compare": {
       "get": {
         "summary": "Compare",
@@ -12407,6 +12493,99 @@
           "model"
         ],
         "title": "VersionConflict"
+      },
+      "VersionCost": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "runs": {
+            "type": "integer",
+            "title": "Runs"
+          },
+          "cost_runs": {
+            "type": "integer",
+            "title": "Cost Runs",
+            "description": "runs with a recorded cost_usd"
+          },
+          "cost_usd_total": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd Total"
+          },
+          "cost_usd_mean": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd Mean"
+          },
+          "latency_runs": {
+            "type": "integer",
+            "title": "Latency Runs",
+            "description": "runs with a recorded latency_ms"
+          },
+          "latency_ms_p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P50",
+            "description": "median, a recorded value (nearest rank)"
+          },
+          "latency_ms_p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms P95",
+            "description": "95th percentile, a recorded value (nearest rank)"
+          },
+          "latency_ms_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "runs",
+          "cost_runs",
+          "cost_usd_total",
+          "cost_usd_mean",
+          "latency_runs",
+          "latency_ms_p50",
+          "latency_ms_p95",
+          "latency_ms_max"
+        ],
+        "title": "VersionCost",
+        "description": "PL15, backlog B9: the assistant's recorded cost and latency for one version. Shown,\nnever graded; runs without a value are left out of that value's figures."
       },
       "VersionEntry": {
         "properties": {
