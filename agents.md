@@ -31,7 +31,7 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 ## 4. Standards
 
 - Plan before code, and wait for approval for a new phase.
-- Python 3.10+. `evalsuite/` is standard library only, with three optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`), the Langfuse export (`requirements-langfuse.txt`, `--langfuse`, Python 3.11+) and the pytest plugin (`requirements-pytest.txt`, `-p evalsuite.pytest_plugin`).
+- Python 3.10+. `evalsuite/` is standard library only, with three optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`), Langfuse (`requirements-langfuse.txt`, `--langfuse` and `versions --from-langfuse`, Python 3.11+) and the pytest plugin (`requirements-pytest.txt`, `-p evalsuite.pytest_plugin`).
 - `evalservice/` is the optional service (D17): FastAPI and psycopg 3, pinned in `requirements-service.txt`. It calls only `evalsuite.api`, and `evalsuite` never imports it. Stored results are insert-only; schema changes are new files in `evalservice/migrations/`, never edits.
 - `web/` is the React UI (D1). It shows only what `/api/v1` returns and computes no verdict or count. Recorded text is always text, never HTML; ESLint bans the HTML-injection APIs. Dependencies are exact pins in `package-lock.json`, installed with `npm ci`. After an API change, regenerate `web/openapi.json` and `src/api/schema.ts` (`python -m evalservice openapi`, `npm run types`).
 - One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
@@ -48,12 +48,13 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 508 tests (238 skip without the optional packages and a test database)
+python -m unittest                  # 521 tests (239 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail   # PL29 attack templates
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
+python -m evalsuite versions --from-langfuse PROMPT --out cases/versions.json   # PL16 map from Langfuse prompt labels
 python -m evalsuite run --judge anthropic   # optional advisory judge; see requirements-judge.txt
 python -m evalsuite serve           # HTTP API on 127.0.0.1:8000
 python -m evalsuite openapi         # print the HTTP API's OpenAPI 3.1 description

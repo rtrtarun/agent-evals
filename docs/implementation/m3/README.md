@@ -12,7 +12,7 @@ The goal of M3: real assistant traffic becomes new test cases, with personal dat
 | M3.3 Drafts inbox and approval (S10, S11) | [04-drafts.md](04-drafts.md) | Built: the inbox and draft screens, approval by pull request, the signed webhook and sync |
 | M3.4 Synthetic case drafts (PL17) | [05-synthetic.md](05-synthetic.md) | Built for Anthropic models: the brief, holdout-free examples, the model integration, the job and the S10 form |
 | M3.5 Adversarial cases (PL29) | [06-adversarial.md](06-adversarial.md) | Built: five attack templates graded in CI, case `tags` through to S2's tag filter, adversarial variants from the generator |
-| M3.6 Prompt and model registry link (PL16) | [07-registry.md](07-registry.md) | Built from `versions.json`: the map in the manifest and comparison, S3 and S4, `GET /versions/{name}/prompt` with conflicts. Langfuse prompt management is not read |
+| M3.6 Prompt and model registry link (PL16) | [07-registry.md](07-registry.md) | Built from `versions.json`: the map in the manifest and comparison, S3 and S4, `GET /versions/{name}/prompt` with conflicts. Reading the map from Langfuse came in [backlog B5](../backlog/05-langfuse-prompts.md) |
 
 ## How the stages fit
 
@@ -48,7 +48,7 @@ All seven stages are built on branch `feat/m3-data-loop` (pull request #8). Merg
 **Left for later, by decision or by plan:**
 
 - PL19 stays "in progress": automatic retries of held imports (PL19.R8) come with M4's job queue. Done in [M4.1](../m4/01-job-queue.md); PL19 is now built.
-- Synthetic drafts use Anthropic models only; OpenAI and Ollama are deferred to M4, with Ollama limited to one operator-configured endpoint (owner decision).
-- Langfuse prompt management is not read for the version map; deferred to the M4 backlog (owner decision).
+- Synthetic drafts use Anthropic models only; OpenAI and Ollama are deferred to M4, with Ollama limited to one operator-configured endpoint (owner decision). Done in [backlog B4](../backlog/04-model-providers.md).
+- Langfuse prompt management is not read for the version map; deferred to the M4 backlog (owner decision). Done in [backlog B5](../backlog/05-langfuse-prompts.md).
 
 **Owner decisions at the close-out (2026-12-25):** the service image installs `anthropic`; the default generation model is `claude-sonnet-5-6` (`EVALS_SYNTH_MODEL`); runs get no prompt or model fields, and PL16.R3 now describes the cross-evaluation warning; CI runs `pip-audit` on every requirement file.

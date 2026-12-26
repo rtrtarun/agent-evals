@@ -1,4 +1,4 @@
-"""Command line: python -m evalsuite {run,compare,bisect,dataset,serve,mcp,openapi}"""
+"""Command line: python -m evalsuite {run,compare,bisect,dataset,versions,serve,mcp,openapi}"""
 import argparse
 import json
 import sys
@@ -49,6 +49,13 @@ def _parser():
     dif = actions.add_parser("diff", help="cases added, removed or changed")
     dif.add_argument("old", help="a folder, or REV:FOLDER, for example main:cases")
     dif.add_argument("new", help="a folder, or REV:FOLDER")
+    vers = commands.add_parser("versions", help="write versions.json from Langfuse prompt "
+                               "management (PL16.R1); needs requirements-langfuse.txt")
+    vers.add_argument("--from-langfuse", required=True, metavar="PROMPT",
+                      help="the Langfuse prompt whose version labels name the versions")
+    vers.add_argument("--label", action="append",
+                      help="keep only this label (repeatable); each must exist")
+    vers.add_argument("--out", help="write here, such as cases/versions.json; default: print")
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -80,6 +87,22 @@ def main(argv=None):
             print(f"error: {error}", file=sys.stderr)
             return 2
         print(json.dumps(found, indent=2) if args.json else "\n".join(_bisect.lines(found)))
+        return 0
+    if args.command == "versions":
+        from . import langfuse_export, langfuse_prompts
+        from .models import InputError
+        try:
+            found = langfuse_prompts.version_map(langfuse_export.make_client(),
+                                                 args.from_langfuse, args.label)
+        except (InputError, ExportError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 2
+        text = json.dumps(found, indent=2, sort_keys=True) + "\n"
+        if args.out:
+            Path(args.out).write_text(text, encoding="utf-8", newline="\n")
+            print(f"Wrote {len(found)} versions to {args.out}")
+        else:
+            sys.stdout.write(text)
         return 0
     if args.command == "dataset":
         try:

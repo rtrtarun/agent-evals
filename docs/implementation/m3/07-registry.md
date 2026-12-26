@@ -1,6 +1,6 @@
 # M3.6 Prompt and model registry link (PL16)
 
-**Status: built, from `versions.json`.** A case folder may hold `versions.json`, which maps each version name to the prompt version and the model behind its runs. The map goes into the run manifest and into `comparison.json`. The service shows it on every run (S3) and comparison (S4). `GET /api/v1/versions/{name}/prompt` returns it and warns when stored evaluations map one name two ways. Reading the map from Langfuse prompt management is not built.
+**Status: built, from `versions.json`.** A case folder may hold `versions.json`, which maps each version name to the prompt version and the model behind its runs. The map goes into the run manifest and into `comparison.json`. The service shows it on every run (S3) and comparison (S4). `GET /api/v1/versions/{name}/prompt` returns it and warns when stored evaluations map one name two ways. Since [backlog B5](../backlog/05-langfuse-prompts.md), `python -m evalsuite versions --from-langfuse PROMPT` writes the map from Langfuse prompt labels.
 
 | | |
 |---|---|
@@ -63,6 +63,6 @@ flowchart LR
 
 ## Differences from the plan, and limits
 
-- **Langfuse prompt management is not read.** PL16.R1 allows the map to be declared in the case set or read from Langfuse; only the first is built. The owner deferred Langfuse to the M4 backlog.
+- **Langfuse prompt management is read into the file, not at run time.** PL16.R1 allows the map to be declared in the case set or read from Langfuse. M3 built the first. [Backlog B5](../backlog/05-langfuse-prompts.md) adds a command that writes `versions.json` from Langfuse prompt labels, so runs still read only the file.
 - **Conflicts are found across evaluations.** The plan's first wording of R3 compared "trace metadata" of runs under one name. Runs carry no prompt or model fields, and the owner decided they should not: `versions.json` is the only source. PL16.R3 and T2 now say so. Comparing stored evaluations catches the case that matters: the same name used for two prompts or models over time.
 - **The sample map is illustrative.** The sample runs are hand-written, so `examples` maps to `hand-written`, and `v1` and `v2` name a made-up prompt and model.
