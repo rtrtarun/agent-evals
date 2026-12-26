@@ -57,8 +57,8 @@ class Cache:
         self.data = json.loads(self.path.read_text(encoding="utf-8")) if exists else {}
 
     @staticmethod
-    def key(judge, item):
-        material = json.dumps([CRITERIA_VERSION, judge.provider, judge.model, item], sort_keys=True)
+    def key(judge, item, version=CRITERIA_VERSION):
+        material = json.dumps([version, judge.provider, judge.model, item], sort_keys=True)
         return hashlib.sha256(material.encode("utf-8")).hexdigest()
 
     def save(self):
@@ -82,23 +82,29 @@ class FakeJudge:
         return value, f"Fake score {value}."
 
 
-def apply(cases, groups, judge, cache, on_event=None):
+def apply(cases, groups, judge, cache, on_event=None, rubric=None):
     """Add a `judge` entry to every evaluated run. Saves the cache even if a call fails.
     on_event, if given, is called with ("judge", "start" or "end", ids) around each model
-    call (a cache hit makes none)."""
+    call (a cache hit makes none). `rubric` is a criteria version (criteria.py); None is
+    the J1 rubric, version "1". A candidate scores each run with its steps for the run's
+    request type, and its results are cached under its own version (backlog B11)."""
+    version = (rubric or criteria.BUILTIN[CRITERIA_VERSION])["version"]
     runs = {(c.case_id, r.version, r.run_id): (c, r) for c in cases for r in c.runs}
     try:
         for group in groups:
             for result in group["runs"]:
-                item = judge_input(*runs[group["case_id"], result["version"], result["run_id"]])
-                key = cache.key(judge, item)
+                case, run = runs[group["case_id"], result["version"], result["run_id"]]
+                item = judge_input(case, run)
+                key = cache.key(judge, item, version)
                 if key not in cache.data:
                     info = {"case.id": group["case_id"], "version": result["version"],
                             "judge.model": judge.model}
                     if on_event:
                         on_event("judge", "start", info)
                     try:
-                        score, reason = judge.score(item)
+                        score, reason = (judge.score(item) if version == CRITERIA_VERSION
+                                         else judge.score(item, criteria.steps_for(
+                                             rubric, case.request_type)))
                     finally:
                         if on_event:
                             on_event("judge", "end", info)

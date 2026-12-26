@@ -431,11 +431,46 @@ describe("S12 jobs (PL5)", () => {
       "/me": MAINTAINER,
       "/evaluations": [EVALUATION_SUMMARY],
       "/jobs": [],
-      [`POST /evaluations/${EID}/judge`]: { queued: 55, existing: 0, provider: "anthropic", model: "claude-opus-5-6", jobs: [] },
+      [`POST /evaluations/${EID}/judge`]: {
+        queued: 55,
+        existing: 0,
+        provider: "anthropic",
+        model: "claude-opus-5-6",
+        criteria_version: "1",
+        jobs: [],
+      },
     });
     renderAt(`/jobs?e=${EID}`);
     await userEvent.click(await screen.findByRole("button", { name: `Judge evaluation ${EID}` }));
-    expect(await screen.findByRole("status")).toHaveTextContent("55 jobs queued, 0 already there (anthropic claude-opus-5-6)");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "55 jobs queued, 0 already there (anthropic claude-opus-5-6), rubric 1.",
+    );
+    expect(screen.queryByLabelText("Rubric")).toBeNull();
+  });
+
+  it("queues the judge with a saved criteria version (backlog B11)", async () => {
+    let sent: unknown = null;
+    fakeApi({
+      "/me": { ...MAINTAINER, actions: [...MAINTAINER.actions, "judge.align"] },
+      "/evaluations": [EVALUATION_SUMMARY],
+      "/jobs": [],
+      "/judge/criteria": [
+        { version: "1", name: "J1 general rubric", steps: ["a"], by_request_type: {}, builtin: true },
+        { version: "c20c06dd2bfad", name: "J1 with short answers to questions", steps: ["a"], by_request_type: {}, builtin: false },
+      ],
+      [`POST /evaluations/${EID}/judge`]: async (_url: URL, request: Request) => {
+        sent = await request.json();
+        return { queued: 55, existing: 0, provider: "anthropic", model: "m", criteria_version: "c20c06dd2bfad", jobs: [] };
+      },
+    });
+    renderAt(`/jobs?e=${EID}`);
+    await userEvent.selectOptions(
+      await screen.findByLabelText("Rubric"),
+      await screen.findByRole("option", { name: "c20c06dd2bfad: J1 with short answers to questions" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: `Judge evaluation ${EID}` }));
+    expect(await screen.findByRole("status")).toHaveTextContent("rubric c20c06dd2bfad.");
+    expect(sent).toEqual({ criteria_version: "c20c06dd2bfad" });
   });
 
   it("queues a Langfuse export of the chosen evaluation (backlog B3)", async () => {

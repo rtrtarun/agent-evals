@@ -986,6 +986,7 @@ export interface paths {
          * Start Judge
          * @description Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run
          *     without a judge result. Each run is one job; the run shows pending until it ends.
+         *     criteria_version picks the rubric: "1" by default, or one of the tenant's versions.
          */
         post: operations["start_judge_api_v1_evaluations__eid__judge_post"];
         delete?: never;
@@ -2741,8 +2742,24 @@ export interface components {
             provider: string;
             /** Model */
             model: string;
+            /**
+             * Criteria Version
+             * @description the rubric the queued jobs score with
+             */
+            criteria_version: string;
             /** Jobs */
             jobs: string[];
+        };
+        /**
+         * JudgeStart
+         * @description POST /evaluations/{id}/judge body, optional (backlog B11).
+         */
+        JudgeStart: {
+            /**
+             * Criteria Version
+             * @description the rubric: "1" (default) or a saved criteria version
+             */
+            criteria_version?: string | null;
         };
         /**
          * JudgedRun
@@ -7525,7 +7542,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["JudgeStart"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             202: {

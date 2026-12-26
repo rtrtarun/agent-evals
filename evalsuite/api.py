@@ -22,6 +22,7 @@
     api.holdout_ids(cases)                                     # PL12.R4: never as examples
     api.parse_versions(raw); api.version_pair(versions, "v1", "v2")   # PL16
     api.judge_criteria(name, steps); api.judge_agreement(rows)  # PL14 alignment
+    api.load_judge_criteria(path)                             # a candidate for judge_criteria=
     api.replay_judged(cases, report, cache)                   # a judged report, no model call
 
 Errors in the input raise evalsuite.models.InputError (a ValueError).
@@ -43,7 +44,7 @@ __all__ = ["InputError", "bisect", "builtin_criteria", "bisect_cases", "bisect_r
            "check_comparable", "compare", "compare_cases", "compare_results", "dataset_members",
            "diff_members", "evaluate", "evaluate_case", "evaluate_cases", "export_langfuse",
            "holdout_ids", "judge_agreement", "judge_criteria", "judge_item", "judge_items",
-           "judge_steps", "label_mismatches", "list_checks", "load",
+           "judge_steps", "label_mismatches", "list_checks", "load", "load_judge_criteria",
            "load_versions", "make_judge", "parse_cases", "parse_versions", "replay_judged",
            "version_pair", "write_report"]
 
@@ -62,8 +63,10 @@ def parse_cases(items, base_dir=None):
 
 
 def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cache=None,
-                   with_manifest=False, versions=None, on_event=None):
+                   with_manifest=False, versions=None, on_event=None, judge_criteria=None):
     """Evaluate Case records. `judge` is "anthropic", "openai" or "ollama" (advisory).
+    `judge_criteria` is the judge's criteria version (load_judge_criteria, judge_criteria);
+    None is the J1 rubric, version "1". The manifest names the version used.
 
     With with_manifest=True, return (result, manifest). The manifest (PL4) is never put
     inside the result, so the result stays the same for the same input. `versions`, the
@@ -75,11 +78,12 @@ def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cach
         raise InputError(f"no runs for version {version!r}")
     if judge:
         _judge.apply(cases, groups, _judge.DeepEvalJudge(judge, judge_model),
-                     _judge.Cache(judge_cache), on_event)
+                     _judge.Cache(judge_cache), on_event, judge_criteria)
     result = report.data(groups)
     result["label_mismatches"] = label_mismatches(result)
     if with_manifest:
-        return result, build_manifest(cases, judge=judge, version=version, versions=versions)
+        return result, build_manifest(cases, judge=judge, version=version, versions=versions,
+                                      criteria_version=_version_of(judge_criteria))
     return result
 
 
@@ -109,6 +113,17 @@ def judge_item(judge, item, steps=None):
     judge.JudgeError when the judge cannot run."""
     score, reason = judge.score(item) if steps is None else judge.score(item, steps)
     return _judge.entry(judge, score, reason)
+
+
+def _version_of(criteria):
+    return criteria["version"] if criteria else None
+
+
+def load_judge_criteria(path):
+    """A criteria version from a JSON file {name, steps, by_request_type}, such as
+    judge-criteria/suggested-lookup.json, for evaluate_cases(judge_criteria=...). A stated
+    "version" must match the text. Raises ValueError."""
+    return _criteria.load(path)
 
 
 def judge_criteria(name, steps, by_request_type=None):
@@ -145,10 +160,11 @@ class _CacheOnly:
         raise _judge.JudgeError("a run's judge result is not in the cache")
 
 
-def replay_judged(cases, report_data, cache_data, versions=None):
+def replay_judged(cases, report_data, cache_data, versions=None, criteria=None):
     """Grade the cases again with a committed judge cache and no model call. Returns the
     manifest when the result equals report_data (a judged report.json), else raises
-    InputError; judge.JudgeError when a result is not in the cache."""
+    InputError; judge.JudgeError when a result is not in the cache. `criteria` is the
+    criteria version the report was judged with; None is version "1"."""
     first = next((r["judge"] for g in report_data.get("groups", []) for r in g["runs"]
                   if r.get("judge")), None)
     if first is None:
@@ -156,16 +172,19 @@ def replay_judged(cases, report_data, cache_data, versions=None):
     groups = engine.evaluate(cases)
     cache = _judge.Cache()
     cache.data = dict(cache_data)
-    _judge.apply(cases, groups, _CacheOnly(first["provider"], first["model"]), cache)
+    _judge.apply(cases, groups, _CacheOnly(first["provider"], first["model"]), cache,
+                 rubric=criteria)
     if json.loads(json.dumps(report.data(groups))) != report_data:
         raise InputError("the cases and the judge cache do not give this report")
-    return build_manifest(cases, judge=first["provider"], versions=versions)
+    return build_manifest(cases, judge=first["provider"], versions=versions,
+                          criteria_version=_version_of(criteria))
 
 
-def build_manifest(cases, judge=None, version=None, versions=None):
+def build_manifest(cases, judge=None, version=None, versions=None, criteria_version=None):
     """What would produce a result for these cases: code, checks, case set, judge criteria,
     and the version map when there is one."""
-    return manifest.build(cases, judge=judge, version=version, versions=versions)
+    return manifest.build(cases, judge=judge, version=version, versions=versions,
+                          criteria_version=criteria_version)
 
 
 def evaluate(cases_dir="cases", **options):

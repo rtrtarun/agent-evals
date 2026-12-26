@@ -497,9 +497,16 @@ export const useDiscardJob = () =>
     JOB_QUERIES,
   );
 
+// Backlog B11: criteria_version picks a saved rubric; left out, the J1 rubric "1"
 export const useStartJudge = () =>
   useWrite(
-    (eid: string) => unwrap(client.POST("/api/v1/evaluations/{eid}/judge", { params: { path: { eid } } })),
+    ({ eid, criteria_version }: { eid: string; criteria_version?: string }) =>
+      unwrap(
+        client.POST("/api/v1/evaluations/{eid}/judge", {
+          params: { path: { eid } },
+          ...(criteria_version ? { body: { criteria_version } } : {}),
+        }),
+      ),
     JOB_QUERIES,
   );
 

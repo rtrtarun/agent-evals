@@ -685,12 +685,20 @@ class Job(BaseModel):
         None, description="every error, oldest first; only on GET /jobs/{id} and the actions")
 
 
+class JudgeStart(BaseModel):
+    """POST /evaluations/{id}/judge body, optional (backlog B11)."""
+    model_config = ConfigDict(extra="forbid")
+    criteria_version: Optional[str] = Field(
+        None, max_length=40, description='the rubric: "1" (default) or a saved criteria version')
+
+
 class JudgeQueued(BaseModel):
     """POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."""
     queued: int = Field(description="jobs queued now, including ones queued again")
     existing: int = Field(description="runs whose job is already queued, running or done")
     provider: str
     model: str
+    criteria_version: str = Field(description="the rubric the queued jobs score with")
     jobs: list[str]
 
 

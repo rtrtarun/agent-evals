@@ -552,7 +552,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is built. The second iteration (section 15) adds the optional model judge. 569 tests pass (272 skip without the optional packages and a test database: 4 need DeepEval, 6 pytest, 1 openapi-spec-validator, 2 the Langfuse SDK, 4 the anthropic package, 2 the openai package, 253 the service, 217 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is built. The second iteration (section 15) adds the optional model judge. 576 tests pass (273 skip without the optional packages and a test database: 4 need DeepEval, 6 pytest, 1 openapi-spec-validator, 2 the Langfuse SDK, 4 the anthropic package, 2 the openai package, 254 the service, 218 of them also Postgres), and all 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 Where the code differs from or adds to this document:
 
@@ -577,7 +577,7 @@ Rule checks read English with patterns and can miss wording (see [decisions.md](
 * **Advisory only (P10).** The result is stored as `run.judge` (`check_id`, `name`, `grader_type: "model"`, `provider`, `model`, `score`, `reason`, `passed`). It never enters `run.checks`, the run or group verdict, the dimension scores, `pass@k`, or the comparison. A safety or accuracy `FAIL` therefore stays `FAIL`.
 * **Human review.** A run with verdict `PASS` and a failing judge result is added to the review queue with `review_reason: "JUDGE_FLAGS_PASS"`.
 * **Calibration.** `report.json` gets `judge_calibration`, and `report.md` gets a "Model judge (advisory)" section. Judge results are compared with the labels of the labelled examples: `good` expects a pass, `bad` expects a fail, `borderline` is not compared. Some disagreement is expected by design: a `bad` label can come from the outcome (an honest failed delete), which the judge is not asked to grade.
-* **Cache.** Results are stored in `judge_cache.json` (default in the output directory; `--judge-cache` to change), keyed by a SHA-256 of the criteria version, provider, model and judge input. A rerun with the same inputs makes no model call, so a judged report is repeatable and can be rebuilt without credentials. Changing the criteria means bumping `CRITERIA_VERSION`.
+* **Cache.** Results are stored in `judge_cache.json` (default in the output directory; `--judge-cache` to change), keyed by a SHA-256 of the criteria version, provider, model and judge input. A rerun with the same inputs makes no model call, so a judged report is repeatable and can be rebuilt without credentials. Changing the default criteria means bumping `CRITERIA_VERSION`. `--judge-criteria FILE` judges with a candidate criteria version (PL14.R5) instead: its results are cached under its own version, and the run manifest names it.
 * **Dependencies.** Optional, in `requirements-judge.txt` (DeepEval 4.3.7 and the provider clients). DeepEval is imported only on the first cache miss. Telemetry is turned off with `DEEPEVAL_TELEMETRY_OPT_OUT=1`. The core suite still needs no installs (NFR1, NFR2).
 * **Errors.** A missing package, missing credentials or a failed call exits with code 2 and a message. Results obtained before the failure stay in the cache.
 

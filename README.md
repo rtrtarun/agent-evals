@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 569 tests (272 skip without the optional packages and a test database)
+python -m unittest                  # 576 tests (273 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -171,7 +171,7 @@ python -m evalsuite run --judge openai                         # default gpt-5.4
 python -m evalsuite run --judge ollama --judge-model qwen2.5:7b  # local, free; needs a running Ollama server
 ```
 
-Results are cached in `judge_cache.json` by input, so a rerun makes no model call and gives the same report. Without `--judge`, nothing is imported or sent anywhere.
+Results are cached in `judge_cache.json` by input, so a rerun makes no model call and gives the same report. Without `--judge`, nothing is imported or sent anywhere. `--judge-criteria FILE` scores with a candidate rubric instead of the default, such as the suggested [judge-criteria/suggested-lookup.json](judge-criteria/suggested-lookup.json), which is not switched on; the run manifest names its version.
 
 The optional service runs the same judge as a job for a stored evaluation (M4.1): `POST /api/v1/evaluations/{id}/judge`, or the Jobs screen. A run whose judge job failed shows the judge as `missing`, never as a pass or a fail. See [M4.1](docs/implementation/m4/01-job-queue.md).
 

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import {
   can,
   useClusters,
+  useCriteria,
   useDiscardJob,
   useJob,
   useJobs,
@@ -80,22 +81,45 @@ function Actions({ job, act }: { job: Schemas["Job"]; act: boolean }) {
   );
 }
 
-/** Queue the advisory judge for every run of the chosen evaluation without a result. */
+/** Queue the advisory judge for every run of the chosen evaluation without a result,
+ * with the J1 rubric or a saved criteria version (backlog B11). */
 function StartJudge() {
   const { eid } = useEvaluationId();
+  const me = useMe();
+  const criteria = useCriteria(can(me.data, "judge.align"));
   const start = useStartJudge();
+  const [version, setVersion] = useState("1");
   if (!eid) return null;
+  const choices = criteria.data ?? [];
   return (
     <p>
-      <button type="button" onClick={() => start.mutate(eid)} disabled={start.isPending}>
+      {choices.length > 1 && (
+        <>
+          <label>
+            Rubric{" "}
+            <select value={version} onChange={(event) => setVersion(event.target.value)}>
+              {choices.map((c) => (
+                <option key={c.version} value={c.version}>
+                  {c.version}: {c.name}
+                </option>
+              ))}
+            </select>
+          </label>{" "}
+        </>
+      )}
+      <button
+        type="button"
+        onClick={() => start.mutate({ eid, criteria_version: version === "1" ? undefined : version })}
+        disabled={start.isPending}
+      >
         Judge evaluation {eid}
       </button>{" "}
-      <span className="muted">Advisory: the judge never changes a verdict.</span>
+      <span className="muted">Advisory: the judge never changes a verdict. A judged run keeps its result.</span>
       {start.data && (
         <span role="status">
           {" "}
           {start.data.queued} jobs queued, {start.data.existing} already there ({start.data.provider}{" "}
-          {start.data.model}).
+          {start.data.model}), rubric {start.data.criteria_version}.
         </span>
       )}
       <MutationError mutation={start} />

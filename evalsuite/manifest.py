@@ -107,9 +107,10 @@ def git_state(cwd=None):
     return sha, bool(_git(["status", "--porcelain"], cwd))
 
 
-def build(cases, judge=None, version=None, cwd=None, versions=None):
+def build(cases, judge=None, version=None, cwd=None, versions=None, criteria_version=None):
     """The manifest for grading `cases` (Case records) with this code. `versions` is the
-    case folder's version map (PL16); the manifest has it only when there is one."""
+    case folder's version map (PL16); the manifest has it only when there is one.
+    `criteria_version` is the judge's, when it is not the J1 rubric (backlog B11)."""
     sha, dirty = git_state(cwd)
     built = {
         "manifest_version": MANIFEST_VERSION,
@@ -117,7 +118,7 @@ def build(cases, judge=None, version=None, cwd=None, versions=None):
         "dirty": dirty,
         "checks_version": checks_version(),
         "case_set_hash": case_set_hash(cases),
-        "judge_criteria_version": CRITERIA_VERSION if judge else None,
+        "judge_criteria_version": (criteria_version or CRITERIA_VERSION) if judge else None,
         "version": version,
     }
     if versions is not None:

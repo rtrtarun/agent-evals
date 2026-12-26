@@ -30,6 +30,9 @@ def _parser():
                      help="add the advisory model judge (needs requirements-judge.txt)")
     run.add_argument("--judge-model", help="judge model name (default per provider)")
     run.add_argument("--judge-cache", help="judge result cache (default: OUT/judge_cache.json)")
+    run.add_argument("--judge-criteria", metavar="FILE",
+                     help="judge with this criteria version, a JSON file of name, steps and "
+                     "by_request_type (default: the J1 rubric, version 1)")
     run.add_argument("--langfuse", action="store_true",
                      help="also export datasets, runs and scores to Langfuse (LANGFUSE_* env)")
     run.add_argument("--langfuse-prefix", default="agent-evals", help="Langfuse dataset prefix")
@@ -124,12 +127,19 @@ def main(argv=None):
             print(compare.markdown(result))
             return 1 if args.fail_on_regression and result["regressions"] else 0
         cache = args.judge_cache or Path(args.out) / "judge_cache.json"
+        rubric = None
+        if args.judge_criteria:
+            if not args.judge:
+                raise ValueError("--judge-criteria needs --judge")
+            rubric = api.load_judge_criteria(args.judge_criteria)
+            print(f"Judge criteria {rubric['version']}: {rubric['name']}")
         evaluated = {r.version for c in cases for r in c.runs}
         if args.version:
             evaluated &= {args.version}
         clusters.check_base(args.base, evaluated)   # before grading or any judge call
         result, man = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache,
-                                         with_manifest=True, versions=versions)
+                                         with_manifest=True, versions=versions,
+                                         judge_criteria=rubric)
         failures = clusters.data(result["groups"], args.base)
         if args.langfuse:
             sent = api.export_langfuse(cases, result, prefix=args.langfuse_prefix)

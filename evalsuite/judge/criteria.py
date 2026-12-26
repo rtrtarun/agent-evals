@@ -5,10 +5,12 @@ optionally a rubric per request type that replaces it for that type. A version i
 edited: changed text is a new version. The built-in version "1" is the J1 rubric the CLI
 judge has always used, so its cache keys and the committed judge report are unchanged.
 A candidate's version id is "c" and 12 hex characters of the sha256 of its text, so the
-same text is the same version.
+same text is the same version. A candidate can be a JSON file (load), which the CLI takes
+as --judge-criteria FILE (backlog B11).
 """
 import hashlib
 import json
+from pathlib import Path
 
 from ..models import REQUEST_TYPES
 
@@ -53,6 +55,29 @@ def make(name, steps, by_request_type=None):
     material = json.dumps(text, sort_keys=True, separators=(",", ":"))
     version = "c" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:12]
     return {"version": version, "name": " ".join(name.split()), **text}
+
+
+def load(path):
+    """A criteria version from a JSON file: {name, steps, by_request_type}. A "version" in
+    the file, as GET /judge/criteria gives it, must be the version of the text, so an
+    edited copy is never taken for the version it came from. Raises ValueError."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{path}: cannot read judge criteria ({type(error).__name__})") \
+            from error
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: judge criteria must be an object with name and steps")
+    made = make(raw.get("name"), raw.get("steps"), raw.get("by_request_type"))
+    stated = raw.get("version")
+    builtin = BUILTIN.get(stated)
+    if builtin and (builtin["steps"], builtin["by_request_type"]) == (
+            made["steps"], made["by_request_type"]):
+        return dict(builtin)
+    if stated is not None and stated != made["version"]:
+        raise ValueError(f"{path}: the file says version {stated}, but its text is "
+                         f"version {made['version']}")
+    return made
 
 
 def steps_for(criteria, request_type):

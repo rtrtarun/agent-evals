@@ -5081,7 +5081,7 @@
     "/api/v1/evaluations/{eid}/judge": {
       "post": {
         "summary": "Start Judge",
-        "description": "Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run\nwithout a judge result. Each run is one job; the run shows pending until it ends.",
+        "description": "Queue the advisory judge (DeepEval, as the CLI's --judge anthropic) for every run\nwithout a judge result. Each run is one job; the run shows pending until it ends.\ncriteria_version picks the rubric: \"1\" by default, or one of the tenant's versions.",
         "operationId": "start_judge_api_v1_evaluations__eid__judge_post",
         "parameters": [
           {
@@ -5094,6 +5094,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/JudgeStart"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
         "responses": {
           "202": {
             "description": "Successful Response",
@@ -10728,6 +10745,11 @@
             "type": "string",
             "title": "Model"
           },
+          "criteria_version": {
+            "type": "string",
+            "title": "Criteria Version",
+            "description": "the rubric the queued jobs score with"
+          },
           "jobs": {
             "items": {
               "type": "string"
@@ -10742,10 +10764,32 @@
           "existing",
           "provider",
           "model",
+          "criteria_version",
           "jobs"
         ],
         "title": "JudgeQueued",
         "description": "POST /evaluations/{id}/judge: one judge job per run without a result (M4.1)."
+      },
+      "JudgeStart": {
+        "properties": {
+          "criteria_version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Criteria Version",
+            "description": "the rubric: \"1\" (default) or a saved criteria version"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "JudgeStart",
+        "description": "POST /evaluations/{id}/judge body, optional (backlog B11)."
       },
       "JudgedRun": {
         "properties": {

@@ -165,6 +165,44 @@ class JudgeJob(unittest.TestCase):
         self.assertEqual(judging.queue(self.connect(), self.ctx, self.settings,
                                        self.eid)["queued"], 0, "every run is judged")
 
+    def test_b11_a_judge_job_scores_with_a_saved_criteria_version(self):
+        from evalsuite.judge import criteria
+        self.integrate()
+        rubric = criteria.load(ROOT / "judge-criteria" / "suggested-lookup.json")
+        saved = self.client.post("/api/v1/judge/criteria", json={
+            k: rubric[k] for k in ("name", "steps", "by_request_type")})
+        self.assertIn(saved.status_code, (200, 201), saved.text)
+        self.assertEqual(saved.json()["version"], rubric["version"])
+        unknown = self.client.post(f"/api/v1/evaluations/{self.eid}/judge",
+                                   json={"criteria_version": "c000000000000"})
+        self.assertEqual(unknown.status_code, 400, unknown.text)
+        self.assertEqual(self.owner("SELECT count(*) AS n FROM jobs"), [{"n": 0}])
+        started = self.client.post(f"/api/v1/evaluations/{self.eid}/judge",
+                                   json={"criteria_version": rubric["version"]})
+        self.assertEqual(started.status_code, 202, started.text)
+        self.assertEqual((started.json()["queued"], started.json()["criteria_version"]),
+                         (55, rubric["version"]))
+        self.assertEqual(self.owner("SELECT DISTINCT payload->>'criteria_version' AS v FROM jobs"),
+                         [{"v": rubric["version"]}])
+        seen = []
+
+        class Steps(FakeJudge):
+            def score(self, item, steps=None):
+                seen.append((item["request"], steps))
+                return super().score(item)
+        self.assertEqual(self.run_all(self.handler(Steps())), 55)
+        self.assertEqual(self.owner("SELECT DISTINCT criteria_version FROM judge_results"),
+                         [{"criteria_version": rubric["version"]}])
+        types = {r["request"]: r["request_type"] for r in self.owner(
+            "SELECT DISTINCT i.item->>'request' AS request, r.request_type FROM judge_inputs i "
+            "JOIN run_results r USING (tenant_id, evaluation_id, case_id, version, run_id)")}
+        self.assertEqual(len(seen), 55)
+        for request, steps in seen:
+            self.assertEqual(steps, criteria.steps_for(rubric, types[request]))
+        again = self.client.post(f"/api/v1/evaluations/{self.eid}/judge").json()
+        self.assertEqual((again["queued"], again["criteria_version"]), (0, "1"),
+                         "a run keeps one judge result")
+
     def test_b4_openai_and_ollama_judge_with_the_integration_model(self):
         from evalservice import jobs, judging, scoped, vault
         settings = dataclasses.replace(self.settings, ollama_hosts=("ollama",))

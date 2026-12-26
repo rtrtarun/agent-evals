@@ -97,7 +97,7 @@ The judge key adds the evaluation and the provider to the plan's "case, run, mod
 | `GET /api/v1/jobs/{id}` | viewer (`read`) | One job with `errors`, oldest first. Moved here from `imports.py` |
 | `POST /api/v1/jobs/{id}/retry` | maintainer (`jobs.act`) | A `failed`, `dead` or `discarded` job back to `queued`, attempts reset. Audited `job.retry`. Other statuses get 409 |
 | `POST /api/v1/jobs/{id}/discard` | maintainer (`jobs.act`) | A `queued`, `failed` or `dead` job to `discarded`. Audited `job.discard`. A running job cannot be discarded |
-| `POST /api/v1/evaluations/{id}/judge` | maintainer (`judge.start`) | One judge job per run that has a judge input and no result. Audited `judge.queue` once, with counts. 409 without a model integration, or for an evaluation stored before M4.1 |
+| `POST /api/v1/evaluations/{id}/judge` | maintainer (`judge.start`) | One judge job per run that has a judge input and no result. Audited `judge.queue` once, with counts. 409 without a model integration, or for an evaluation stored before M4.1. Since backlog B11, an optional body `{"criteria_version"}` picks a saved rubric; an unknown one is 400 ([11-judge-criteria.md](../backlog/11-judge-criteria.md)) |
 
 ### The judge as a job (PL5.R6)
 
