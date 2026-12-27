@@ -1,11 +1,11 @@
 # M2 security review
 
-A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4.0.3, level 2. It covers the areas the M2 plan names: authentication, sessions, access control, input handling and logging. It also covers the parts M2 added: the database roles, secrets and the GitHub App.
+A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4.0.3, level 2. It covers the areas that the M2 plan names: authentication, sessions, access control, input validation and logs. It also covers the parts M2 added: the database roles, secrets and the GitHub App.
 
 | | |
 |---|---|
 | Scope | Branch `feat/m2-team` up to M2.7: migrations 0003–0009, `evalservice/`, `web/src/`, `deploy/vm/` |
-| Method | Code reading against the ASVS chapters below, then a test for each finding that could be fixed. Two findings came from writing those tests. No external scanner, fuzzer or penetration test was run |
+| Method | A code review against the ASVS chapters below, then a test for each finding that we can fix. Two findings came from those tests. No external scanner, fuzzer or penetration test was run |
 | Not yet covered | A real VM: Let's Encrypt on a public name, the provider's firewall, a real identity provider and object storage. The `deploy/vm` stack ran as a trial on the developer's machine (see the last section). The plan asks for the cross-tenant suite (PL1.T1) and the role suite (PL2.T1) to run again on the VM |
 | Result | **No open high findings.** SR-1 (high) and SR-2 (medium) were fixed in M2.6. SR-4 and SR-5 were fixed in M2.7, and SR-3 got its default limit. What stays open: rate limits at the proxy, `pip-audit`, and the accepted SR-6. SR-7 was addressed in M3.2 |
 
@@ -14,26 +14,26 @@ A review of the M2 service (`evalservice/`) and UI (`web/`) against OWASP ASVS 4
 | ID | Severity | Status | Finding |
 |---|---|---|---|
 | SR-1 | High | **Fixed** (migration 0008, `db.start`) | The service logged in to Postgres as the database owner |
-| SR-2 | Medium | **Fixed** (`app.KnownHost`) | No check of the Host header: DNS rebinding could reach a local-mode service through the developer's browser |
+| SR-2 | Medium | **Fixed** (`app.KnownHost`) | No check of the Host header: DNS rebinding can reach a local-mode service through the developer's browser |
 | SR-3 | Medium | **Mitigated** (M2.7: a default hourly limit); the rest waits for M4 | `POST /evaluations` grades in the request; one call can hold a worker for seconds |
 | SR-4 | Low | **Fixed** (M2.7: `app.refused`) | Failed sign-ins and refused requests are not recorded beyond the web server's access log |
 | SR-5 | Low | **Fixed** (M2.7: migration 0009, `retention`) | Unauthenticated `GET /auth/login` writes a row; abandoned sessions are deleted only when presented |
-| SR-6 | Low | Accepted | `evals_service` may become `evals_platform`, so a SQL injection, if one existed, could reach every tenant |
+| SR-6 | Low | Accepted | `evals_service` can become `evals_platform`. Because of this, a SQL injection, if one existed, can reach all tenants |
 | SR-7 | Info | Addressed in M3.2 | The Langfuse host is stored but never called. When it is, block private addresses (SSRF) |
 
 ### SR-1 High, fixed: the service logged in as the database owner
 
-**What.** `db.connect` connected with `EVALS_DATABASE_URL`, the owner's login, and ran `SET ROLE evals_app`. `SET ROLE` limits a session but does not lock it. Any SQL that reached the server could run `RESET ROLE` and act as the owner:
+**What.** `db.connect` connected with `EVALS_DATABASE_URL`, the owner's login, and ran `SET ROLE evals_app`. `SET ROLE` limits a session but does not lock it. Any SQL that reached the server can run `RESET ROLE` and act as the owner:
 
-- The owner owns every table, so row-level security does not apply to it. Every tenant's rows could be read.
-- It could update or delete stored results and audit rows, and run DDL.
+- The owner owns every table, so row-level security does not apply to it. An attacker can read the rows of all tenants.
+- It can update or delete stored results and audit rows, and run DDL.
 
-No injection path was found (see V5), so this was a missing second line of defence, not an open door. It was rated high because one mistake would expose every tenant.
+We found no injection path (see V5). Because of this, this was an absent second line of defence, not an open door. We rated it high because one mistake can expose all tenants.
 
 **Fix.** Migration `0008_service_login.sql` adds `evals_service`:
 
-- It is created `NOLOGIN NOINHERIT` and holds no privilege of its own. It may only `SET ROLE` to `evals_app` (requests) or `evals_platform` (tenant administration).
-- `python -m evalservice service-login` gives it a login. It reads the password from `EVALS_SERVICE_PASSWORD`, never the command line, and requires at least 16 characters.
+- It is created `NOLOGIN NOINHERIT` and holds no privilege of its own. It can only `SET ROLE` to `evals_app` (requests) or `evals_platform` (tenant administration).
+- `python -m evalservice service-login` gives it a login. It reads the password from `EVALS_SERVICE_PASSWORD`, never the command line. The password must have at least 16 characters.
 - On start, the service migrates if it owns the schema. As `evals_service`, it only checks that every migration is applied (`db.start`), and refuses to start otherwise.
 - Operator commands (`migrate`, `ingest`, `retention`, `grant-service-admin`) keep the owner's login. They are not reachable over HTTP.
 
@@ -41,19 +41,21 @@ No injection path was found (see V5), so this was a missing second line of defen
 
 - The service starts and stores an evaluation as `evals_service`.
 - With that login, each of these is refused with `InsufficientPrivilege`:
-  - after `RESET ROLE`, reading `run_results` or `audit_events`, `CREATE TABLE`, and writing `schema_migrations`;
+  - after `RESET ROLE`: a read of `run_results` or `audit_events`, `CREATE TABLE`, and a write to `schema_migrations`;
   - `SET ROLE evals_retention`;
-  - updating results as `evals_app`;
-  - updating audit rows or dropping a table as `evals_platform`;
+  - an update to results as `evals_app`;
+  - an update to audit rows, or a dropped table, as `evals_platform`;
   - `ALTER ROLE … SUPERUSER`.
-- A schema with a missing migration stops the start.
+- If a schema does not have a migration, the service does not start.
 - A short password is refused.
 
 **Deploy (M2.7).** The VM must run `serve` with the `evals_service` URL. The owner's password stays with the operator.
 
 ### SR-2 Medium, fixed: no Host check (DNS rebinding)
 
-**What.** Local mode trusts any loopback client as the admin of tenant `local`, and it serves only 127.0.0.1. But a web page on `evil.test` can make its own name resolve to 127.0.0.1 (DNS rebinding). The developer's browser then sends that page's requests to the local service. Same-origin rules allow the page to read the answers, including `/me` with the local CSRF token, and so to write. The service never looked at the Host header, which in such a request still says `evil.test`.
+**What.** Local mode trusts any loopback client as the admin of tenant `local`, and it serves only 127.0.0.1. But a web page on `evil.test` can make its own name resolve to 127.0.0.1 (DNS rebinding). The developer's browser then sends that page's requests to the local service.
+
+Same-origin rules let the page read the answers, also `/me` with the local CSRF token. Because of this, the page can also write. The service never looked at the Host header, which in such a request still says `evil.test`.
 
 **Fix.** The `KnownHost` middleware answers 400 to a Host that is not the service's own:
 
@@ -87,7 +89,7 @@ The 400 carries the usual security headers. **Test:** `WebServing.test_sr2_only_
 
 **What.**
 
-- The audit log records every change (PL3), but not refused requests: a bad API key (401), a missing CSRF token (403) or a role refusal (403).
+- The audit log records each change (PL3), but not refused requests. Examples are a bad API key (401), an absent CSRF token (403) or a role refusal (403).
 - uvicorn's access log has the status code and path, but no actor. ASVS 7.1.3 and 7.2.1 ask for authentication decisions to be logged.
 
 **Done in M2.7.**
@@ -99,28 +101,28 @@ The 400 carries the usual security headers. **Test:** `WebServing.test_sr2_only_
   - `session cookie`;
   - `none`.
 - `serve` prints these lines to stderr, so `docker compose logs service` shows them next to Caddy's JSON access log.
-- **Test:** `Accounts.test_sr4_a_refused_request_is_logged_without_its_secret`. It covers a revoked key, no credential, and a role refusal, and checks that the key's secret is in no line.
+- **Test:** `Accounts.test_sr4_a_refused_request_is_logged_without_its_secret`. It covers a revoked key, no credential, and a role refusal. It checks that no line holds the key's secret.
 
 ### SR-5 Low, open: rows that grow without a sign-in
 
 **What.**
 
-- Each unauthenticated `GET /auth/login` stores one sign-in attempt. Each call first deletes attempts older than 10 minutes, but a flood can still add rows faster.
+- Each unauthenticated `GET /auth/login` stores one sign-in try. Each call first deletes tries older than 10 minutes, but a flood can still add rows more quickly.
 - A session that is never presented again is not deleted until someone presents it.
 
 **Done in M2.7.**
 
 - Migration 0009 gives `evals_retention` policies on `sessions` and `oidc_logins` that match only dead rows:
   - sessions idle for 8 hours or older than 7 days;
-  - sign-in attempts older than 10 minutes.
+  - sign-in tries older than 10 minutes.
 - `retention` sweeps both, and `deploy/vm` runs it daily.
-- **Test:** `AuditLog.test_sr5_retention_sweeps_dead_sessions_and_sign_in_attempts`. Old and idle sessions and a stale attempt go; a live session and a fresh attempt stay.
+- **Test:** `AuditLog.test_sr5_retention_sweeps_dead_sessions_and_sign_in_attempts`. Old and idle sessions and a stale try go; a live session and a new try stay.
 
 **Still open:** a rate limit on `/api/v1/auth/` at the proxy, as for SR-3. Between sweeps, a flood can still add rows.
 
 ### SR-6 Low, accepted: `evals_service` can become `evals_platform`
 
-Tenant administration needs `evals_platform`, and it runs in the same process. So a SQL injection, if one existed, could still `SET ROLE evals_platform` and read or delete any tenant's rows. Even then it could not:
+Tenant administration needs `evals_platform`, and it runs in the same process. Because of this, a SQL injection, if one existed, can still `SET ROLE evals_platform` and read or delete any tenant's rows. But it cannot:
 
 - change stored results;
 - change or delete audit rows;
@@ -130,15 +132,17 @@ Tenant administration needs `evals_platform`, and it runs in the same process. S
 **Why it is accepted:**
 
 - All SQL takes parameters.
-- Dynamic SQL text comes only from constants in code: the table lists in `tenants.py` and `retention.py`, the column lists in `audit.py`, and the filter clauses built in `store.py`, `audit.py` and `reviews.py` from fixed column names. Values always go in as parameters.
+- Dynamic SQL text comes only from constants in code. These are the table lists in `tenants.py` and `retention.py`, and the column lists in `audit.py`. Also the filter clauses that `store.py`, `audit.py` and `reviews.py` make from fixed column names. Values always go in as parameters.
 
-A separate process with its own login for tenant administration would remove this, at the cost of a second deployable.
+A separate process with its own login for tenant administration can remove this. The cost is a second deployable.
 
 ### SR-7 Info: SSRF when Langfuse export moves to the service
 
 Tenant admins store a Langfuse host (https only). The service does not call it yet. When it does, resolve the host and refuse private, loopback and link-local addresses, so a tenant cannot make the service call the VM's own network. The GitHub API host is fixed, and the OIDC issuer is operator configuration, so neither is affected.
 
-**Addressed in M3.2** ([03-trace-import.md](implementation/m3/03-trace-import.md)). The trace import resolves the host before any request and refuses every non-public address, unless the operator names the host in `EVALS_PRIVATE_SOURCE_HOSTS`. It does not follow redirects. What remains: `httpx` resolves the name again to connect, so DNS rebinding between the check and the connection is not closed. M4.4 applies the same check to alert webhooks, with their own allow list `EVALS_PRIVATE_WEBHOOK_HOSTS` ([04-alerts.md](implementation/m4/04-alerts.md)); the same rebinding gap remains. M4.8's online poll, trace reads and score write-back go through the same Langfuse client, so they make the same check on every call ([08-online.md](implementation/m4/08-online.md)).
+**Addressed in M3.2** ([03-trace-import.md](implementation/m3/03-trace-import.md)). The trace import resolves the host before any request and refuses every non-public address, unless the operator names the host in `EVALS_PRIVATE_SOURCE_HOSTS`. It does not follow redirects. What remains: `httpx` resolves the name again to connect. Because of this, the DNS rebinding gap between the check and the connection is still open.
+
+M4.4 applies the same check to alert webhooks ([04-alerts.md](implementation/m4/04-alerts.md)). They have their own allow list, `EVALS_PRIVATE_WEBHOOK_HOSTS`. The same rebinding gap remains. M4.8's online poll, trace reads and score write-back go through the same Langfuse client, so they make the same check on every call ([08-online.md](implementation/m4/08-online.md)).
 
 ## Checked and found sound
 
@@ -150,11 +154,11 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 
 ### V2 Authentication
 
-- **OIDC:** authorization code with PKCE (S256). `state` and `nonce` are random, stored as a hash, used once and expire after 10 minutes.
-- **ID token:** checked for signature (RS256, PS256 or ES256 from the provider's keys), issuer (taken from discovery and compared), audience, expiry with 60 s leeway, and nonce. Unverified email addresses are refused.
+- **OIDC:** authorization code with PKCE (S256). `state` and `nonce` are random. The service stores them as a hash and uses each one time. They expire after 10 minutes.
+- **ID token:** the service checks the signature and the issuer. The signature is RS256, PS256 or ES256 from the provider's keys. The issuer comes from discovery. It also checks the audience, the expiry with 60 s leeway, and the nonce. It refuses email addresses that the provider did not confirm.
 - **No passwords.** The service stores none.
 - **API keys:**
-  - 256 bits of randomness, prefixed for secret scanners (`evk_`), shown once.
+  - 256 random bits, with the prefix `evk_` for secret scanners. The service shows the key one time.
   - Stored as SHA-256 and compared in constant time.
   - Can expire (at most 366 days); revocation applies on the next request (PL2.T2).
 
@@ -171,7 +175,7 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 ### V4 Access control
 
 - **The permission table is data:** `x-action` and `x-minimum-role` on each route. Every route is tested by every role, through both a session and a key (PL2.T1).
-- **Another tenant's ids give 404, never 403,** on every route with an id (PL1.T1, now including reviews).
+- **Another tenant's ids give 404, never 403,** on each route with an id (PL1.T1, now also reviews).
 - **No route can change a stored result:** grants and a code scan check this (PL2.T3).
 - **Writes are limited:** reviews and their draft changes are insert-only, except four status columns.
 - **Service admin** is a database flag set only by an operator command. API keys never have it.
@@ -180,8 +184,8 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 ### V5 Validation, sanitising and encoding
 
 - **Request models** are pydantic with `extra="forbid"`, with lengths, patterns and enums.
-- **SQL** always uses parameters (psycopg 3). The few f-string identifiers are constants.
-- **Recorded text and review notes** are shown as text: React escaping, an ESLint ban on the HTML-injection APIs, and the CSP `script-src 'self'` with no inline code (M1, PL23.R2).
+- **SQL** always uses parameters (psycopg 3). The few identifiers in f-strings are constants.
+- **Recorded text and review notes** show as text. React escapes them, and ESLint bans the HTML-injection APIs. The CSP is `script-src 'self'` with no inline code (M1, PL23.R2).
 - **Links the service stored** (pull request URLs) are links only if they are `https://`.
 - **GitHub:**
   - A `case_id` must be a plain file name before it becomes a repository path.
@@ -199,10 +203,10 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 ### V7 Errors and logging
 
 - **Errors** have one JSON shape and no stack traces.
-- **Every change** writes an audit row in the same transaction, in a hash chain per tenant that detects changed, removed and truncated rows (PL3).
-- **Secret fields** are masked before hashing.
+- **Each change** writes an audit row in the same transaction. Each tenant has a hash chain that finds changed, removed and truncated rows (PL3).
+- **Secret fields** are masked before the hash.
 - **Retention** is enforced by Postgres policies (D6).
-- **Refused requests** are logged since M2.7 (SR-4).
+- **Refused requests** go into the log from M2.7 (SR-4).
 
 ### V8 Data protection
 
@@ -231,7 +235,7 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 
 - **Headers:** CSP with `default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'` and `form-action 'none'`; `nosniff`; `Referrer-Policy: no-referrer`.
 - **Local mode** refuses to listen on anything but loopback.
-- **Dependencies:** exact pins in `requirements-service.txt` and `package-lock.json`. CI runs `npm audit --audit-level=high`. **No Python dependency audit (`pip-audit`) was run.** It is still open: adding it to CI is a new tool for the owner to approve.
+- **Dependencies:** exact pins in `requirements-service.txt` and `package-lock.json`. CI runs `npm audit --audit-level=high`. **No Python dependency audit (`pip-audit`) was run.** It is still open: it is a new tool in CI, and the owner must approve it.
 
 ## Deployment (M2.7)
 
