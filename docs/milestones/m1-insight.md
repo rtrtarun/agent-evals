@@ -1,6 +1,6 @@
 # M1 Insight: implementation plan
 
-**Status: built** (merged in PRs #4 and #5); see [docs/implementation/m1/](../implementation/m1/). What each feature must do is in [platform-spec.md section 5](../platform-spec.md#5-m1-insight-read-only-ui-and-versioning). This page says how to build it: in what order, in which files, with which tests, and how to prove the milestone is done.
+**Status: built** (merged in PRs #4 and #5); see [docs/implementation/m1/](../implementation/m1/). What each feature must do is in [platform-spec.md section 5](../platform-spec.md#5-m1-insight-read-only-ui-and-versions). This page says how to build it: in what order, in which files, with which tests, and how to prove the milestone is done.
 
 | | |
 |---|---|
@@ -303,7 +303,7 @@ Every PR runs the [verify skill](../../.claude/skills/verify/SKILL.md) steps, an
 
 ## 5. Exit checklist
 
-| Exit criterion ([spec](../platform-spec.md#5-m1-insight-read-only-ui-and-versioning)) | How it is shown |
+| Exit criterion ([spec](../platform-spec.md#5-m1-insight-read-only-ui-and-versions)) | How it is shown |
 |---|---|
 | 1. S1–S7 and S17 match `report.json` and `comparison.json` | Playwright end-to-end tests, plus a manual walk through each screen |
 | 2. Every evaluation shows its manifest; the same manifest gives a byte-identical report | PL4.T1 and the CI determinism step |
