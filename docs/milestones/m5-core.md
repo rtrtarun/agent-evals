@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Goal | The core stops knowing about disks. Evals are written against requirements and capabilities, any agent is reached through an adapter, and the disk cleanup agent becomes the first pack, with no verdict change. |
-| Features | PL31 (catalogs and G-checks), PL32 (policies), PL42 (requirements), PL43 (adapters), PL44 (grader library), PL46 (lint), PL48 (dataset validity) |
+| Features | PL31 (catalogs and G-checks), PL32 (policies), PL42 (requirements), PL43 (adapters), PL44 (grader library), PL46 (lint), PL48 (dataset validity), PL50 (case and dataset registration, core part) |
 | Runs where | `evalsuite/` only. No service, UI or deployment change. |
 | New runtime dependencies | None. Everything is standard library. |
-| Rough size | 7 engineer-weeks (35 days) |
+| Rough size | 8 engineer-weeks (40 days) |
 | The one gate | `reports/report.json` for `cases/` stays byte-identical at every pull request of this milestone |
 
 ---
@@ -22,6 +22,7 @@
 | D25 Case schema v2, a change to the frozen specification | M5.1 and everything after it | Open. This page assumes A |
 | D21 Policy language | M5.7 | Open. This page assumes C: our JSON rules now, export in M8 |
 | D27 How strict G11 is | M5.5 (G11 only) | Open. This page assumes C: a reported metric first |
+| D31 May generated cases count in a release gate? | M5.10 (split rule) | Open. This page assumes C: generated cases in `dev` only |
 | A reviewer for the disk pack's requirements | M5.4 | The owner, since the disk agent has no other team |
 
 ---
@@ -47,6 +48,8 @@ packs/<pack>/recordings/          adapter fixture recordings (M5.3)
 requirements/<team>/*.json        requirements (PL42), one file per requirement
 standards/*.json                  named, versioned bundles of requirements
 adapters/<system>.json            one adapter per system (PL43)
+packs/<pack>/templates/*.json     scenario templates for case drafts (PL50)
+datasets/<name>/<version>.json    registered dataset versions and their cards (PL50)
 ```
 
 ---
@@ -243,14 +246,39 @@ adapters/<system>.json            one adapter per system (PL43)
 - PL48.T2: a planted case whose expectation is empty is reported broken.
 - PL48.T3: the empty-target property test covers every registered check.
 
-### M5.10 Scope, documents and close-out
+### M5.10 Case admission and dataset registration (PL50)
+
+**Covers** PL50.R1–R6. **Size** 5 days. **Builds on** M5.1, M5.4, M5.8, M5.9. **Research** [5.3 Testing the tests](../research/evals-landscape.md#53-testing-the-tests) and [5.6 Generating tests](../research/evals-landscape.md#56-generating-tests): broken and duplicated cases are common in agent test sets, and generated tests are only useful once each one is checked and traced to a rule. The process is described in [generalization.md 3.5](generalization.md#35-case-and-dataset-registration-pl50-needs-d31).
+
+**Build**
+
+1. `evalsuite/admission.py` runs checks A1 to A10 on one draft against a dataset and returns an admission report: each check's id, pass or fail, and reason. It reuses the loader (A1), `evalsuite/patterns.py` (A2), requirements (A3), the pack (A4), lint (A5), validity (A6), `manifest.case_hash` and the PL28 normaliser (A7), the provenance record (A8), the engine and `label_mismatches` (A9), and the coverage cell, when M8 has built it (A10). The report is canonical JSON, so its hash can go in the case's provenance.
+2. `python -m evalsuite cases admit FILE… --dataset NAME` prints the report and exits non-zero on any blocking failure. CI runs it on every case file a pull request adds or changes.
+3. `Case` gains an optional `provenance` field (source, reference, generator, examples, author, reviewers, admission hash). It is written only when set, so v1 case hashes do not change.
+4. **Split assignment:** `datasets.assign_split(case_id, holdout_share)` returns `holdout` when `sha256(case_id) mod 100 < holdout_share`. `cases admit` fills in the split when a draft has none, and refuses a split that differs from the computed one. Under D31 C, a case whose provenance source is `generated` or `simulated` is always `dev`.
+5. `python -m evalsuite cases new --pack PACK --template T` writes a draft from a pack template, with the fields to fill marked.
+6. **Template expansion.** `python -m evalsuite cases generate --template T` expands a pack's scenario template (`packs/<pack>/templates/*.json`) over its slot values. Each slot combination states its expected outcome. The output is deterministic, sorted by slot values, and never needs a model. Every generated file is a draft that must still pass `cases admit`.
+7. **Dataset registration.** `python -m evalsuite dataset register NAME` builds a dataset version from a selection (pack, split and tags) and writes `datasets/NAME/<version>.json`, the version id and its card. It refuses unless every case passes admission, validity and lint pass on the whole set, the holdout share is within the pack's bounds, and every requirement of the dataset's standards has a case. The card holds counts by source, intent and split, label agreement, coverage gaps and the diff from the previous version (PL12.R5).
+8. A dataset version is `candidate` until the pack's owner marks it `ready` by pull request. `run --fail-on-fail --dataset NAME@VERSION` refuses a version that is not `ready`.
+9. **The disk dataset** is registered as the first dataset. Its cases get provenance `hand-written`, with today's author.
+
+**Tests**
+
+- PL50.T1: each of A1 to A9 blocks a fixture draft built to fail it, with its reason; A10 never blocks.
+- PL50.T2: an exact duplicate is blocked; a near-duplicate with different ids and numbers is listed and not blocked.
+- PL50.T3: split assignment gives the same split on every run, and a generated draft is always `dev`.
+- PL50.T4: template expansion gives byte-identical drafts on two runs.
+- PL50.T5: `dataset register` refuses a set with a case that fails validity, and records the disk dataset with its card when it is clean.
+- PL50.T6: every case in `cases/` passes `cases admit`, and their case hashes are unchanged.
+
+### M5.11 Scope, documents and close-out
 
 **Size** 1 day.
 
 1. `agents.md` section 2 says the repository evaluates any agent or orchestration the team builds (D28). Section 6 lists the new commands.
 2. `docs/specification.md` gets the v2 schema and G-checks after D25, with the parity results.
-3. `docs/platform-spec.md` gets full entries for PL31, PL32, PL42, PL43, PL44, PL46 and PL48, with requirement and test ids.
-4. `docs/writing-evaluations.md` gains "Writing a pack": pack layout, capabilities, an adapter, requirements, ten cases, and lint and validity before review.
+3. `docs/platform-spec.md` gets full entries for PL31, PL32, PL42, PL43, PL44, PL46, PL48 and PL50, with requirement and test ids.
+4. `docs/writing-evaluations.md` gains "Writing a pack": pack layout, capabilities, an adapter, requirements, ten cases, and lint and validity before review. It also gains "Adding a case": the registration process, admission checks and dataset registration.
 5. `docs/implementation/m5/` gets one page per work package, as M1 to M4 have.
 
 ---
@@ -267,7 +295,8 @@ adapters/<system>.json            one adapter per system (PL43)
 | 6 | M5.6 grader library | PR 5 |
 | 7 | M5.7 policies and the change-safety standard | PR 3 |
 | 8 | M5.8 lint and M5.9 validity | PRs 4 to 7 |
-| 9 | M5.10 documents and close-out | All |
+| 9 | M5.10 case admission, templates and dataset registration | PR 8, D31 |
+| 10 | M5.11 documents and close-out | All |
 
 Each pull request keeps `report.json` byte-identical and runs the safety-guard subagent if it touches `evalsuite/checks/`, `text.py`, the environment or verdict logic.
 
@@ -281,6 +310,7 @@ Each pull request keeps `report.json` byte-identical and runs the safety-guard s
 | Do-nothing fails and known-good passes every disk case that expects them to | PL48.T1 |
 | G-checks agree with C1 to C12 on every disk run, or each difference is approved | PL31.T5 |
 | A support-desk case with an unconfirmed close fails | PL31.T6 |
+| Every disk case passes admission, and the disk dataset is registered with its card | PL50.T5, PL50.T6 |
 | No new runtime dependency | `requirements*.txt` unchanged |
 
 ## 6. Risks
@@ -292,6 +322,7 @@ Each pull request keeps `report.json` byte-identical and runs the safety-guard s
 | `text.py` parameters drift from today's constants | Disk text checks change | The disk parameters are the current constants, tested equal |
 | An adapter maps a destructive tool as safe | A destructive call is not checked | Unmapped means destructive; lint flags lower-than-name mappings; adapters get safety-guard review |
 | Requirements become paperwork | Nothing is verified | Lint fails on a requirement with no case; the report flags requirements never passed |
+| Admission is so strict that nobody adds cases | Coverage stalls | Each blocking check says exactly what to fix; `cases new` and templates fill most fields |
 | Schema v2 grows without limit | Packs become hard to write | Five generic intents; transitions limited to `set` and `delete`; new fields need an owner decision |
 
 ## 7. Not in M5

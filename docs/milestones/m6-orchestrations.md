@@ -5,10 +5,10 @@
 | | |
 |---|---|
 | Goal | Grade multi-agent orchestrations at their seams (routing, handoffs, least privilege, delegation, aggregation), say which agent failed first, and ship packs for the first two agents the team ships. Everything grades recordings (L1). |
-| Features | PL41 (multi-agent recordings and attribution), PL47 (topology, O1 to O8, component tests, topology comparison), two domain packs (D23) |
+| Features | PL41 (multi-agent recordings and attribution), PL47 (topology, O1 to O8, component tests, topology comparison), PL50 (the registration workflow in the service), two domain packs (D23) |
 | Runs where | `evalsuite/` for grading. `evalservice/` for trace mapping and storage. `web/` for the agent tree on S3. |
 | New runtime dependencies | None |
-| Rough size | 7 engineer-weeks (35 days), plus reviewer time from the two owning teams |
+| Rough size | About 8 engineer-weeks (38 days), plus reviewer time from the two owning teams |
 
 ---
 
@@ -198,13 +198,34 @@ Which domains is D23. The worked example throughout is a support desk, because i
 | Adversarial templates | 5, filed under the OWASP agentic categories used in M7.10 |
 | Fixture recordings for the adapter | One per tool |
 | Lint, validity and safety-guard review | All pass |
+| Registration | Every case entered through PL50 admission and labelling; the pack's dataset registered with its card |
 
 **Tests**
 
 - Each pack's labelled cases match their labels (the M6 exit criterion).
 - Each pack's holdout cases stay out of synthetic examples, as PL12 requires.
 
-### M6.9 Documents and close-out
+### M6.9 The registration workflow in the service (PL50)
+
+**Covers** PL50.R7–R10. **Size** 3 days. **Builds on** M5.10 and M3.3's drafts inbox.
+
+**Build**
+
+1. Migration `evalservice/migrations/0023_case_registration.sql` adds the states `needs_changes`, `checked`, `labelled`, `registered` and `retired` to drafts, as a new constraint in a new file, and `dataset_versions` (name, version id, status `candidate` or `ready`, card, registered by and when). Both are insert-only, except a draft's status, as today.
+2. Every draft change runs `evalsuite.api.admit_case` and stores the admission report. A draft moves to `checked` or `needs_changes` automatically. Any edit sends it back to `draft`.
+3. S10 Drafts inbox shows the admission report check by check, the near-duplicates found, the coverage cell, and the provenance.
+4. Labelling is a reviewer action from the owning team (PL2 roles). A case verifying a `critical` requirement needs a second reviewer before it can reach `labelled`. A disagreement sends it to the review queue (PL11).
+5. Approval opens the pull request only from `labelled`, as today's approval needs an empty "to confirm" list.
+6. S7 Datasets shows each dataset version's card and status. Marking a version `ready` is a maintainer action, done by pull request and audited.
+7. Every move between states writes one audit row, in the same transaction.
+
+**Tests**
+
+- PL50.T7: a draft that fails A6 shows `needs_changes` with the reason; fixing it moves it to `checked`.
+- PL50.T8: a critical-requirement case cannot reach `labelled` with one reviewer.
+- PL50.T9: editing a `labelled` draft returns it to `draft`.
+
+### M6.10 Documents and close-out
 
 **Size** 1 day. `docs/platform-spec.md` gets full entries for PL41 and PL47. `docs/writing-evaluations.md` gains "Evaluating an orchestration": declaring a topology, `carries`, limits and component tests. `docs/implementation/m6/` gets one page per work package.
 
@@ -223,7 +244,8 @@ Which domains is D23. The worked example throughout is a support desk, because i
 | 7 | M6.6 topology comparison | PR 1 |
 | 8 | M6.7 first pack | PRs 3 to 6, D23 |
 | 9 | M6.8 second pack | PRs 3 to 6, D23 |
-| 10 | M6.9 documents and close-out | All |
+| 10 | M6.9 registration workflow in the service | M5.10 |
+| 11 | M6.10 documents and close-out | All |
 
 ## 5. Exit checklist
 
@@ -235,6 +257,7 @@ Which domains is D23. The worked example throughout is a support desk, because i
 | The report names the first failing step and its agent | PL41.T5 |
 | Each new pack's labelled cases match their labels | M6.7 and M6.8 tests |
 | Safety-guard review passes on every pack and adapter | Review notes in each pull request |
+| A draft moves through admission, labelling and a pull request to `registered` in the service | PL50.T7 to PL50.T9 |
 | `report.json` for `cases/` is byte-identical | The existing CI step |
 
 ## 6. Risks

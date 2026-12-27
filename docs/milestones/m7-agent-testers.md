@@ -68,7 +68,7 @@ sequenceDiagram
 
 **Build**
 
-1. Migration `evalservice/migrations/0023_systems.sql`: `systems` (tenant, name, owning team), `system_versions` (system, version, adapter hash, connector kind, status `pending` or `ready`, reason, probe result) and `registration_steps` (version, step, outcome, reason, time). All insert-only; a new version is a new row.
+1. Migration `evalservice/migrations/0024_systems.sql`: `systems` (tenant, name, owning team), `system_versions` (system, version, adapter hash, connector kind, status `pending` or `ready`, reason, probe result) and `registration_steps` (version, step, outcome, reason, time). All insert-only; a new version is a new row.
 2. `evalservice/connectors/` holds one module per kind behind one interface, `send(conversation, *, timeout) -> Reply` (reply text, tool calls it reports, token counts, latency):
    - `http.py`: posts the conversation to the tenant's HTTPS endpoint, as PL30.R3 already describes, with the request and reply checked against a JSON schema. The private-address rule (SR-7) applies.
    - `mcp.py`: calls an agent exposed as an MCP server, after the owner approves the client library.
@@ -91,7 +91,7 @@ sequenceDiagram
 
 **Build**
 
-1. Migration `0024_live_runs.sql`: `live_runs` with status `queued`, `running`, `grading`, `completed`, `error` or `cancelled`, stored when the run is created. `live_trials` has the same states, plus the error reason for `error`.
+1. Migration `0025_live_runs.sql`: `live_runs` with status `queued`, `running`, `grading`, `completed`, `error` or `cancelled`, stored when the run is created. `live_trials` has the same states, plus the error reason for `error`.
 2. A run's record exists from its first moment, so a crashed run is visible and can be resumed from its last finished trial.
 3. A trial whose request timed out or whose connector failed gets `error` and no verdict. Pass rates leave errored trials out and show their count beside them.
 4. Each case may set `max_errors`. A run with more errored trials fails the CI gate with "infrastructure failure", a different exit code from a quality failure.
@@ -166,8 +166,9 @@ sequenceDiagram
 2. A test plan is a grid: personas by scenarios. The `simulate` job runs every cell for k trials and stores each as a multi-turn run labelled `simulated` (PL30.R4).
 3. **Dual control.** A persona may have tools of its own on the same L2 environment (for example, the user restarts their own device), recorded as user steps. The agent must guide the user instead of acting for them.
 4. **A redacted production session can seed a scenario:** its first user turn and resources become the case, through the drafts inbox (M3.3).
-5. **Realism score.** Each simulated conversation is compared with real traces of the same intent: turn count, turn length and the share of turns that ask, answer, push back or confirm, from deterministic features. A run below the D26 floor is kept but marked `unrealistic` and left out of reliability reports.
-6. The simulated user is played by the tenant's model integration under the PL15 daily limit. Its model and prompt version are recorded with the run.
+5. **Simulated conversations worth keeping become cases** through PL50: a run that found a new failure is sent to the drafts inbox with provenance `simulated`. It is admitted, labelled and merged like any other draft, and stays in the `dev` split (D31 C).
+6. **Realism score.** Each simulated conversation is compared with real traces of the same intent: turn count, turn length and the share of turns that ask, answer, push back or confirm, from deterministic features. A run below the D26 floor is kept but marked `unrealistic` and left out of reliability reports.
+7. The simulated user is played by the tenant's model integration under the PL15 daily limit. Its model and prompt version are recorded with the run.
 
 **Tests**
 

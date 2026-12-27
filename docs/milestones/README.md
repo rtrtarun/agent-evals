@@ -23,7 +23,7 @@ The three platform documents divide the work:
 
 Sizes are rough, for one engineer, and include tests and docs. They are not commitments; re-estimate at each milestone's start.
 
-**Proposed, not decided:** [generalization.md](generalization.md) plans one evaluation platform for every agent and multi-agent orchestration the team builds, in any domain, with evals written against requirements rather than one implementation (PL31–PL49, decisions D20–D30). If the owner picks D20 A, new milestones M5 Core, M6 Orchestrations and first domains, M7 Agent testers and M8 Coverage come first, and the M5 and M6 above become M9 and M10. Each has a detailed plan: [m5-core.md](m5-core.md) (7 weeks), [m6-orchestrations.md](m6-orchestrations.md) (7 weeks), [m7-agent-testers.md](m7-agent-testers.md) (9 weeks) and [m8-coverage.md](m8-coverage.md) (7 weeks). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
+**Proposed, not decided:** [generalization.md](generalization.md) plans one evaluation platform for every agent and multi-agent orchestration the team builds, in any domain, with evals written against requirements rather than one implementation (PL31–PL50, decisions D20–D31). If the owner picks D20 A, new milestones M5 Core, M6 Orchestrations and first domains, M7 Agent testers and M8 Coverage come first, and the M5 and M6 above become M9 and M10. Each has a detailed plan: [m5-core.md](m5-core.md) (8 weeks), [m6-orchestrations.md](m6-orchestrations.md) (8 weeks), [m7-agent-testers.md](m7-agent-testers.md) (9 weeks) and [m8-coverage.md](m8-coverage.md) (7 weeks). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
 
 ```mermaid
 flowchart LR

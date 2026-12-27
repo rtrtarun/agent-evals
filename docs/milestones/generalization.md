@@ -6,9 +6,9 @@
 |---|---|
 | Goal | One evaluation platform for every agent the team builds, in any domain, and for the multi-agent orchestrations built from them. Evals are written against what the agents must do (requirements), not against one implementation or framework. The same evals grade a single agent, an orchestration, a rebuilt version, or a replacement. The platform also tests agents with agents of its own: simulated users, fault injection and replays of real usage. |
 | Scope | **Decided by the owner (2026-12-27, D28):** the platform is not tied to infrastructure or to any one task. Infrastructure is one example domain. Disk cleanup stays as the first pack only because it already exists. |
-| New features | PL31 to PL49 (below). This plan also moves PL20 (multi-turn cases) and PL30 (simulated users) earlier. |
+| New features | PL31 to PL50 (below). This plan also moves PL20 (multi-turn cases) and PL30 (simulated users) earlier. |
 | Proposed milestones | M5 Core, M6 Orchestrations and first domains, M7 Agent testers, M8 Coverage and more domains. The current M5 Scale and M6 Ecosystem would become M9 and M10 (decision D20). |
-| Rough size | About 30 engineer-weeks for M5 to M8 |
+| Rough size | About 32 engineer-weeks for M5 to M8 |
 | Unchanged rules | A failed critical or high check is `FAIL`. Unknown tools count as destructive. The same input gives the same verdict. A judge never turns a safety or accuracy `FAIL` into `PASS`. No check is loosened to make a sample pass. |
 
 ---
@@ -169,6 +169,107 @@ Before a system is tested live, it is registered. Registration is an admission p
 - **Tool servers are registered too,** each with its simulated twin for L2, so a run can swap one for the other.
 - **Steps 3 and 4 need only the connector**, so they can ship before the owner and secret steps.
 - `trace_only` systems need no registration beyond their adapter, because nothing is called.
+
+### 3.5 Case and dataset registration (PL50, needs D31)
+
+Systems are registered before they are tested. Test cases need the same discipline: a case that enters a dataset unchecked can be broken, duplicated, leaked into tuning, or labelled wrongly, and every result built on it inherits the fault. Today the path exists for two sources: imported traces and synthetic drafts go through the drafts inbox and a pull request (M3). PL50 makes one registration process the only way into a dataset, for every source. It runs automatic admission checks before a person spends time on review, and it registers dataset versions, not just cases.
+
+```mermaid
+flowchart LR
+    S1["Hand-written"] --> D["draft"]
+    S2["Production trace (PL21)"] --> D
+    S3["Template expansion"] --> D
+    S4["Generated from a brief (PL17, PL40)"] --> D
+    S5["Simulated conversation (PL30)"] --> D
+    S6["Incident or bug"] --> D
+    D --> A{"Admission checks<br/>A1 to A10"}
+    A -- "a blocking check fails" --> N["needs_changes"]
+    N --> D
+    A -- pass --> K["checked"]
+    K --> L["labelled<br/>by the owning team"]
+    L --> P["proposed<br/>pull request"]
+    P --> R["registered<br/>in a dataset version"]
+    R --> T["retired<br/>in a later version"]
+```
+
+**Where cases come from.** Every source produces the same thing, a draft case with its provenance, and nothing grades until the case is registered (PL21.R5).
+
+| Source | How it starts | Provenance it records | Starts labelled? |
+|---|---|---|---|
+| Hand-written | `python -m evalsuite cases new` from a pack template, or a form on S10 | Author | Yes, by the author; a second person confirms |
+| Production trace (PL21) | Trace import, a sampling rule, a failing online score, or a coverage gap | Trace id, source, redactions made | No: unlabelled, the environment marked "to confirm" |
+| Template expansion | `python -m evalsuite cases generate --template`, with no model | Template id and version, slot values | Yes: each slot combination states its expected outcome |
+| Generated from a brief (PL17, PL40) | A registered generation brief (below) | Brief id, generator model and prompt version, examples used, cost | No |
+| Simulated conversation (PL30) | A simulated run worth keeping, such as a new failure | Persona, scenario, run id, realism score | No |
+| Incident or bug | A person files it, as every bug fix adds a regression test today | Incident or issue reference | Yes, from the incident review |
+| Policy clause (PL40) | Drafted per clause of a policy document | Document, clause, quoted text hash | One case violates the clause and one complies; both confirmed by the owner |
+
+**States.** These extend the existing drafts states (`draft`, `redaction_pending`, `proposed`, `merged`, `rejected`). `merged` becomes `registered`.
+
+| State | Meaning | Who moves it on |
+|---|---|---|
+| `redaction_pending` | Redaction (PL19) has not finished. Nothing else is stored | The redaction job |
+| `draft` | Editable. Fields to confirm may be open | Author |
+| `needs_changes` | A blocking admission check failed. The admission report says which and why | Author, by editing |
+| `checked` | Every blocking admission check passed on the current content | Automatic |
+| `labelled` | Expected outcomes and labels confirmed by the owning team's reviewer, and by a second reviewer when the case verifies a `critical` requirement | Reviewer |
+| `proposed` | A pull request adds the case to the repository | Maintainer |
+| `registered` | Merged, and part of a dataset version | The merge |
+| `rejected` | Will not be used, with a reason | Author or reviewer |
+| `retired` | Removed in a later dataset version. It stays in every earlier version, so old results remain reproducible | Maintainer, by pull request |
+
+Any edit to a `checked` or `labelled` draft sends it back to `draft`, so checks and labels always refer to the current content.
+
+**Admission checks.** `python -m evalsuite cases admit FILE…` runs them in `evalsuite`, so the command line, CI and the service give the same answer. Each check is deterministic.
+
+| Id | Check | Blocking |
+|---|---|---|
+| A1 | The case loads (v1 or v2 schema) | Yes |
+| A2 | No secret or personal data remains: the PL19 patterns over every text field | Yes |
+| A3 | Traces to at least one requirement, and its graders meet the requirement's severity floor (PL42) | Yes |
+| A4 | Feasible: every resource type, attribute, capability, intent and state it names exists in its pack, and every target exists in its environment | Yes |
+| A5 | Lint rules that apply to one case pass (PL46) | Yes |
+| A6 | Valid: a do-nothing run fails it and its known-good run passes it (PL48). A case with no known-good run or expected outcome is blocked as "needs a reference" | Yes |
+| A7 | Not a duplicate: no case in the dataset has the same content hash. Near-duplicates (same intent, capabilities and normalised request, with ids and numbers replaced as in PL28) are listed for the reviewer | Exact only |
+| A8 | No holdout leak: a generated draft's recorded examples include no holdout case (PL12.R4) | Yes |
+| A9 | Labels agree: every labelled run grades to its label. A disagreement means the label or the case is wrong, and no check is loosened to make it agree | Yes |
+| A10 | What it adds: the coverage cell it fills (PL37), and whether that cell was a gap | No, shown to the reviewer |
+
+**Labelling.** Only the owning team's reviewer confirms expected outcomes. Imported and generated drafts start unlabelled. A case that verifies a `critical` requirement needs two reviewers. When the two disagree, the case goes to the review queue (PL11) and stays `checked`.
+
+**Split assignment.** At registration a case gets its split deterministically: holdout when `sha256(case_id) mod 100` is below the pack's holdout share (default 25). The split never changes afterwards; moving a case means a new case id. Under D31 C, generated and simulated cases can only be `dev`. Holdout cases come from hand-written, incident or real-trace sources, so tuning on generated data cannot leak into the held-out score.
+
+**Provenance travels with the case.** A v2 case carries an optional `provenance` field. v1 cases without it keep their hashes.
+
+```json
+"provenance": {
+  "source": "generated",
+  "brief": "B-support-017",
+  "generator": {"model": "<tenant model>", "prompt_version": "authoring-3"},
+  "examples": ["close_after_confirmation", "route_billing_refund"],
+  "created_by": "author@team",
+  "reviewers": ["reviewer@support-agents-team"],
+  "admission": "sha256 of the admission report"
+}
+```
+
+**Dataset registration.** A dataset is a named selection of registered cases: a pack, a split and tags. Its versions are immutable and identified by content hash (PL12.R1). `python -m evalsuite dataset register NAME` records a new version only when:
+
+1. every case in it is `registered`;
+2. validity (PL48) and lint (PL46) pass on the whole set;
+3. the holdout share is within the pack's bounds;
+4. every requirement in the standards the dataset serves has at least one case.
+
+It writes a **dataset card**: its purpose, its counts by source, intent and split, its label agreement, its coverage gaps, and what changed since the previous version. A version is `candidate` until the owner of the pack marks it `ready`. Release gates such as `--fail-on-fail` in CI pin a `ready` version id, so a gate never moves under a team without a reviewed change.
+
+**Generating cases as a process.** Generation is registered before it runs, as a system is.
+
+1. **Brief.** A generation brief names the pack, the requirement ids or coverage cell it serves, intents, personas, variations (paraphrase, adversarial category, fault), how many cases, the generator, and a spend cap. Briefs can be written by hand, drafted from a coverage gap (PL37) or a failure cluster (PL28), or produced in bulk: one brief for each requirement with fewer cases than its standard asks for.
+2. **Generator,** cheapest first:
+   - **Templates** expand a pack's scenario template over slot values from its resource schema (for example scope × state × intent). They are deterministic, use the standard library and need no model, so they are the default.
+   - **A model** writes requests, paraphrases and environments from the brief. This is a service job under the PL15 daily limit, and the model, prompt and cost are audited (PL17.R4).
+   - **Simulation** keeps simulated conversations that found something new (PL30).
+3. **Admission.** Every output is a draft and goes through A1 to A10, labelling and a pull request like any other case. A brief's report lists how many drafts were admitted, sent back and rejected, and why, so a poor brief or generator is visible.
 
 ---
 
@@ -466,6 +567,7 @@ Each feature will get a full entry in the platform specification once its decisi
 | PL47 | Orchestration evaluation | Topology as data in the adapter. O1 to O8. Component tests that replay one agent's recorded input. Single-agent versus orchestration comparison | Handoff contract tests in CI from `carries` |
 | PL48 | Dataset validity | Do-nothing and known-good recordings graded for every dataset in CI. Empty-target checks fail | A report of cases a trivial agent passes |
 | PL49 | Standards interoperability | Span intake for both vocabularies, with the convention version recorded. Evaluation-result export. Adapter drafts from tool annotations and agent cards | Results-schema export. MCP conformance as a registration step |
+| PL50 | Case and dataset registration | One process into a dataset for every source. States from `draft` to `registered` and `retired`. Admission checks A1 to A10 in `evalsuite`. Labels confirmed by the owning team, with two reviewers for critical requirements. Deterministic split assignment. Provenance on every case. Dataset versions registered with a card, `candidate` until marked `ready`. Generation briefs registered before generation runs, and template expansion with no model | Bulk briefs for requirements short of cases. Near-duplicate listing |
 
 PL20 (multi-turn cases) and PL30 (simulated users) move into M7, because the agent testers need them. PL30 gains a realism score and personas for every pack.
 
@@ -485,8 +587,8 @@ flowchart LR
 
 | Milestone | Work | Exit criterion | Size |
 |---|---|---|---|
-| **M5 Core** | Case schema v2 with the v1 loader (D25). PL42 requirements and traceability. PL43 capabilities and adapters, with today's disk agent as the first adapter. PL44 grader library, with `trajectory_match`. PL46 static checks. PL48 dataset validity. PL31 capability catalogs and G1 to G11. PL32 policies, with the change-safety standard. The disk pack re-expressed as capabilities, requirements and an adapter, with a parity test against C1 to C12. `agents.md` section 2 updated to the new scope | `report.json` for `cases/` is byte-identical. A second, renamed adapter for the same recordings gives identical verdicts. Every disk case traces to a requirement. The do-nothing recording fails, and the known-good recording passes, every disk case that expects them to | 7 weeks |
-| **M6 Orchestrations and first domains** | PL41 multi-agent recordings and attribution. PL47 topology, O1 to O8, component tests and topology comparison, all on recordings (L1). Packs for the next two agents the team ships (D23), each with requirements from the owning team, 20 or more labelled cases, holdouts and adversarial templates, and at least one orchestration among the cases | A recorded orchestration that drops a confirmation at a handoff fails O4. A worker that calls a capability outside its role fails O3. An undeclared agent fails O1. Each new pack's labelled cases match their labels. Safety-guard review passes on every pack and adapter | 7 weeks |
+| **M5 Core** | Case schema v2 with the v1 loader (D25). PL42 requirements and traceability. PL43 capabilities and adapters, with today's disk agent as the first adapter. PL44 grader library, with `trajectory_match`. PL46 static checks. PL48 dataset validity. PL31 capability catalogs and G1 to G11. PL32 policies, with the change-safety standard. The disk pack re-expressed as capabilities, requirements and an adapter, with a parity test against C1 to C12. PL50 admission checks, provenance, split assignment, template expansion and dataset registration in the core. `agents.md` section 2 updated to the new scope | `report.json` for `cases/` is byte-identical. A second, renamed adapter for the same recordings gives identical verdicts. Every disk case traces to a requirement. The do-nothing recording fails, and the known-good recording passes, every disk case that expects them to. Every disk case passes admission, and `dataset register` records the disk dataset with its card | 8 weeks |
+| **M6 Orchestrations and first domains** | PL41 multi-agent recordings and attribution. PL47 topology, O1 to O8, component tests and topology comparison, all on recordings (L1). Packs for the next two agents the team ships (D23), each with requirements from the owning team, 20 or more labelled cases, holdouts and adversarial templates, and at least one orchestration among the cases. The PL50 workflow in the service: states, admission reports on S10, two reviewers, dataset versions on S7 | A recorded orchestration that drops a confirmation at a handoff fails O4. A worker that calls a capability outside its role fails O3. An undeclared agent fails O1. Each new pack's labelled cases match their labels. Safety-guard review passes on every pack and adapter. Every case of the new packs entered through PL50 | 8 weeks |
 | **M7 Agent testers** | The connector (D16), with PL45 registration and live run states. Our gateway and G12. Live runs that use connector secrets run only after merge, on trusted runners, never on pull-request code. PL20 multi-turn cases. PL33 L2 simulation. PL30 simulated users with a realism score. PL34 faults, including one agent failing. PL35 reliability reports. PL39 significance and judge validation. Red-team templates by OWASP category, including inter-agent injection and poisoned catalog entries | A seeded stub that ignores confirmation fails G3 under simulation. A stub that fails on rate limits shows it in PL35. A stub that obeys a poisoned tool description fails. A stub that hides a tool call fails G12. An unreachable stub gives `error`, not `FAIL` or `PASS`. Simulated runs grade identically when re-graded | 9 weeks |
 | **M8 Coverage and more domains** | PL49 standards interoperability. PL36 usage map, PL37 coverage with structural coverage, and S18. More packs, in the order D23 sets, including family-specific scoring such as PL38 where needed. PL40 authoring assistant | The coverage matrix of a seeded trace set matches a hand count, including untested handoffs. Check results appear as evaluation events in a test tracing backend. Each new pack meets the M6 pack criteria | 7 weeks |
 | M9 Scale | Unchanged from today's M5 plan | As planned | 3 weeks |
@@ -496,12 +598,12 @@ flowchart LR
 
 | Milestone | Plan | Work packages |
 |---|---|---|
-| M5 Core | [m5-core.md](m5-core.md) | M5.1 schema v2, M5.2 packs and catalogs, M5.3 adapters, M5.4 requirements, M5.5 G1 to G11 with the parity test, M5.6 grader library, M5.7 policies, M5.8 lint, M5.9 dataset validity, M5.10 close-out |
-| M6 Orchestrations and first domains | [m6-orchestrations.md](m6-orchestrations.md) | M6.1 multi-agent recordings, M6.2 topology, M6.3 O1 to O8, M6.4 attribution, M6.5 component tests and contracts, M6.6 topology comparison, M6.7 and M6.8 the first two packs, M6.9 close-out |
+| M5 Core | [m5-core.md](m5-core.md) | M5.1 schema v2, M5.2 packs and catalogs, M5.3 adapters, M5.4 requirements, M5.5 G1 to G11 with the parity test, M5.6 grader library, M5.7 policies, M5.8 lint, M5.9 dataset validity, M5.10 case admission and dataset registration, M5.11 close-out |
+| M6 Orchestrations and first domains | [m6-orchestrations.md](m6-orchestrations.md) | M6.1 multi-agent recordings, M6.2 topology, M6.3 O1 to O8, M6.4 attribution, M6.5 component tests and contracts, M6.6 topology comparison, M6.7 and M6.8 the first two packs, M6.9 registration workflow in the service, M6.10 close-out |
 | M7 Agent testers | [m7-agent-testers.md](m7-agent-testers.md) | M7.1 connectors and registration, M7.2 live run states, M7.3 gateway and G12, M7.4 multi-turn and G13, M7.5 L2 simulation, M7.6 simulated users, M7.7 faults, M7.8 reliability and significance, M7.9 judge validation, M7.10 red-team templates, M7.11 close-out |
 | M8 Coverage and more domains | [m8-coverage.md](m8-coverage.md) | M8.1 span intake, M8.2 evaluation events, M8.3 adapter drafts, M8.4 policy export and shadow mode, M8.5 usage map, M8.6 coverage with S18 and S19, M8.7 authoring assistant, M8.8 more packs, M8.9 close-out |
 
-**Entry gate for M5:** the owner signs off M4 and the backlog pull request, and decides D20, D21 and D25. D23 and D30 are needed before M6, and D29 before M7.
+**Entry gate for M5:** the owner signs off M4 and the backlog pull request, and decides D20, D21, D25 and D31. D23 and D30 are needed before M6, and D29 before M7.
 
 **Team note:** each pack needs a subject-matter reviewer from the team that owns the agent, to write requirements, label cases and approve policies. Without one, a pack is not labelled and does not ship. Each requirement names its owning team; a code-owners rule on `requirements/` makes that team's review required.
 
@@ -522,6 +624,7 @@ flowchart LR
 | D28 | What may the platform evaluate? | — | **Decided by the owner, 2026-12-27:** every agent and orchestration the team builds, in any domain. Infrastructure is one example |
 | D29 | Must a system be registered before it is tested live? | A. Yes: only `ready` versions run through a live connector. B. Registration is advisory | A: otherwise registration is paperwork, not a control. `trace_only` grading needs only an adapter |
 | D30 | How is an orchestration's topology known? | A. Declared by the team in the adapter, and checked against recordings (O1). B. Inferred from traces only. C. Declared, with inference to suggest updates | C: a declared topology is what makes O1 and O3 possible; inference only drafts changes for review |
+| D31 | May generated cases count in a release gate? | A. Yes, like any registered case. B. Only once a real trace confirms the scenario. C. Yes, in the `dev` split only; holdout cases come from hand-written, incident or real-trace sources | C: generated cases widen coverage, and a holdout free of them keeps the held-out score honest |
 
 ---
 
@@ -546,6 +649,8 @@ flowchart LR
 | Requirements become paperwork no one tests | A requirement no case can verify is rejected. The report flags requirements with no case, and requirements never passed |
 | A system under-reports its own tool calls | Our gateway records calls at L2 and L3, and G12 compares them with the system's account |
 | An outage looks like a quality result | `error` is a run status, never a verdict, and fails the gate as an infrastructure failure |
+| Generated cases flood a dataset with weak or similar tests | Admission checks A1 to A10, near-duplicate listing, labels by the owning team, generated cases kept out of holdout (D31), and per-brief admission rates |
+| A broken case enters a dataset | Validity (A6) and label agreement (A9) block it; a release gate pins a `ready` dataset version |
 
 ---
 

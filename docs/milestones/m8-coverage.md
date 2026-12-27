@@ -5,7 +5,7 @@
 | | |
 |---|---|
 | Goal | Answer "how are our agents actually used, and are we testing that?", speak the open standards in both directions, help teams write evals from their own policies, and add the next packs. |
-| Features | PL49 (standards interoperability), policy export (D21, D24), PL36 (usage map), PL37 (coverage, with structural coverage), PL40 (authoring assistant), PL38 where the infrastructure family is next, more packs (D23) |
+| Features | PL49 (standards interoperability), policy export (D21, D24), PL36 (usage map), PL37 (coverage, with structural coverage), PL40 (authoring assistant, with PL50 generation briefs), PL38 where the infrastructure family is next, more packs (D23) |
 | Runs where | `evalsuite/` for coverage, export and drafting rules. `evalservice/` for usage counts, export jobs and drafts. `web/` for S18 Coverage and S19 Requirements. |
 | New runtime dependencies | None in `evalsuite/`. The OpenTelemetry SDK is already pinned in the service. A Cedar or Rego engine, if wanted, is a CI-only check that needs owner approval |
 | Rough size | 7 engineer-weeks (35 days), plus reviewer time from each owning team |
@@ -112,7 +112,7 @@
 
 **Build**
 
-1. Migration `0025_usage.sql`: `usage_counts` (tenant, day, system, agent, domain, intent, capability, effect, resource type, count). Insert-only, one row per key and day.
+1. Migration `0026_usage.sql`: `usage_counts` (tenant, day, system, agent, domain, intent, capability, effect, resource type, count). Insert-only, one row per key and day.
 2. Online scoring and trace imports classify each trace through its system's adapter. A tool no adapter maps counts as `uncatalogued`, by name, so teams see what to map.
 3. Intent comes from the trace's tag. Where there is none, a failure-cluster suggestion (PL28) is shown and counts only after a person accepts it.
 4. `GET /api/v1/usage` returns counts by any of the keys, per team.
@@ -152,11 +152,13 @@
 
 **Build**
 
-1. A `draft_authoring` job takes one source: a description, a policy document, a failure cluster or a coverage gap.
-2. From a policy document it drafts atomic requirements first, each quoting its clause. Then it drafts one case per requirement that violates it, plus one that complies, each linked to the clause.
-3. **Feasibility checks before review:** every resource type, attribute, capability and state a draft names must exist in the pack. Each draft must pass lint (M5.8), and validity (M5.9) for its case.
-4. Drafts go to the drafts inbox (S10) and reach the repository only through review and a pull request. The assistant never edits a check, a policy or a case in place.
-5. Each job is audited with model, prompt version and cost, as PL17.R4, under the PL15 daily limit.
+1. **Generation briefs are registered before anything is generated** (PL50): pack, requirement ids or coverage cell, intents, personas, variations, count, generator and a spend cap. A brief can be written by hand, drafted from a coverage gap or failure cluster, or produced in bulk, one per requirement with fewer cases than its standard asks for. Only a brief a maintainer has approved runs.
+2. A `draft_authoring` job runs one brief, from one source: a description, a policy document, a failure cluster or a coverage gap.
+3. From a policy document it drafts atomic requirements first, each quoting its clause. Then it drafts one case per requirement that violates it, plus one that complies, each linked to the clause.
+4. **Admission before review:** every draft runs PL50 admission (A1 to A10), which covers feasibility, lint and validity, so a draft naming a capability the pack lacks is sent back before anyone reviews it.
+5. Drafts go to the drafts inbox (S10) and reach the repository only through review and a pull request. The assistant never edits a check, a policy or a case in place.
+6. Each job is audited with model, prompt version and cost, as PL17.R4, under the PL15 daily limit.
+7. Each brief gets a report: drafts produced, admitted, sent back and rejected, with reasons, so a poor brief or generator shows up.
 
 **Tests**
 
