@@ -61,7 +61,7 @@ Some choices during M4 were made without the owner. After M4, the owner reviewed
 
 | Option | For | Against |
 |---|---|---|
-| **A. HTML rendered by the existing standard-library server (recommended)** | No dependency, no build step, works offline, easy to test with `html.parser` | Page reloads for every change; live views need polling |
+| **A. HTML rendered by the current standard-library server (recommended)** | No dependency, no build step, works offline, easy to test with `html.parser` | Page reloads for every change; live views must poll |
 | B. Server-rendered HTML plus a small vendored script for partial updates | Smoother filters and live job lists; still no build step | One vendored JavaScript file to keep up to date |
 | C. Single-page app (for example React) over the JSON API | Richest interaction | Node build, many dependencies, a second codebase to test |
 
@@ -79,11 +79,11 @@ Some choices during M4 were made without the owner. After M4, the owner reviewed
 
 **Decided 2026-12-25:** A for both: optional `split` and optional `turns`
 
-**Extended 2026-12-25, for M3:** three more optional additions, approved by the owner. Existing cases stay valid and grade the same.
+**Extended 2026-12-25, for M3:** three more optional additions, approved by the owner. Current cases stay valid and grade the same.
 
 - `tags` on a case: a list of strings, for example `["adversarial", "inventory_injection"]` (PL29).
 - `source` on a case: where it came from, `trace`, `synthetic` or `adversarial` (PL21, PL17).
-- `versions.json` in a case set: each version name mapped to `{prompt_version, model}` (PL16). It is the only source of a run's prompt and model: runs get no fields for them, and PL16.R3 warns across stored evaluations instead (owner decision at the M3 close-out, 2026-12-25).
+- `versions.json` in a case set: each version name mapped to `{prompt_version, model}` (PL16). It is the only source of a run's prompt and model. Runs get no fields for them. PL16.R3 warns across stored evaluations instead. The owner made this decision at the M3 close-out, 2026-12-25.
 
 **`split` (M1):**
 
@@ -109,7 +109,7 @@ Some choices during M4 were made without the owner. After M4, the owner reviewed
 |---|---|---|
 | **A. The company OIDC provider (recommended)** | Single sign-on, leavers removed centrally, SCIM possible | Needs the IT team to register the app |
 | B. GitHub OIDC | Quick for a team trial; engineers already have accounts | Ties access to GitHub organisation membership |
-| C. An authenticating proxy in front of the service | Almost no sign-in code in the service | API keys still need their own code; two places to configure |
+| C. A sign-in proxy in front of the service | Almost no sign-in code in the service | API keys still need their own code; two places to configure |
 
 A and B can both be supported; B for a trial, A for production.
 
@@ -142,7 +142,7 @@ Any option means data leaves the developer's machine, which needs approval.
 | Option | For | Against |
 |---|---|---|
 | **A. Only traces tagged for evaluation, from the tenant's own project (recommended)** | Teams opt in; least surprise | Slower to build a large set |
-| B. Any trace, chosen by sampling rules | More cases, faster | More personal data handled; teams may not expect it |
+| B. Any trace, chosen by sampling rules | More cases, faster | More personal data handled; teams can be surprised by it |
 | C. Only traces a person picks one by one | Full control | Too slow to keep up with traffic |
 
 ## D8 What counts as personal data (M3)
@@ -165,7 +165,7 @@ Any option means data leaves the developer's machine, which needs approval.
 |---|---|---|
 | **A. Email and one generic webhook (recommended)** | Works with most chat tools through their webhooks; little code | Plain messages, no buttons |
 | B. Native chat apps (for example Slack and Teams apps) | Rich messages, mute from chat | One integration per tool to build and keep up |
-| C. Only Grafana alerting | No alert code in the service | Rules cannot be set per tenant from the platform UI |
+| C. Only Grafana alerts | No alert code in the service | Rules cannot be set per tenant from the platform UI |
 
 ## D10 A judge rubric per request type (M4)
 
@@ -185,7 +185,7 @@ The judge stays advisory under every option.
 
 | Option | For | Against |
 |---|---|---|
-| **A. 5% of traces, at most 10,000 a day per tenant (recommended)** | Bounded cost and load | Rare failures may be missed |
+| **A. 5% of traces, at most 10,000 a day per tenant (recommended)** | Bounded cost and load | The sample can miss rare failures |
 | B. 100% for tenants under a volume limit | Nothing missed for small tenants | Cost grows with traffic |
 | C. Only flagged traces (low feedback, errors) | Focused on likely problems | Misses quiet failures |
 
@@ -230,7 +230,7 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 |---|---|---|
 | A. Apache 2.0 (recommended at first) | Permissive, with an explicit patent grant; common for developer tools | Longer text; a NOTICE file to keep |
 | **B. MIT (selected)** | Shortest and simplest permissive licence | No explicit patent grant |
-| C. No licence, or a proprietary one | Keeps all rights | Others may not legally use the action, so a Marketplace listing is of little use |
+| C. No licence, or a proprietary one | Keeps all rights | Others cannot legally use the action, so a Marketplace listing is of little use |
 
 ## D16 May the platform call the assistant? (M6)
 
@@ -249,7 +249,7 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 | Option | For | Against |
 |---|---|---|
 | **A. FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib, `cryptography` (recommended)** | Generates OpenAPI 3.1; small, well-known parts; tenant filters stay visible in SQL | Several dependencies to pin and update |
-| B. The standard-library server, an authenticating proxy and psycopg 3 | Fewest dependencies | Much more own code for sessions, routing and validation |
+| B. The standard-library server, a sign-in proxy and psycopg 3 | Fewest dependencies | Much more own code for sessions, routing and validation |
 | C. Django | Admin screens, ORM, auth and migrations included | Heavier; ORM hides tenant filters; OpenAPI needs extra parts |
 
 `evalsuite/` stays standard library only under every option.

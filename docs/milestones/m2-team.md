@@ -1,6 +1,8 @@
 # M2 Team: implementation plan
 
-**Status: M2.1 to M2.7 and the screens are built** on branch `feat/m2-team`; see [docs/implementation/m2/](../implementation/m2/README.md). The deployment, [deploy/vm](../../deploy/vm/README.md), runs on any Linux VM and was tried on the developer's machine. Deploying it to a real VM needs the owner's host and credentials; that is when data first leaves the machine. What each feature must do is in [platform-spec.md section 6](../platform-spec.md#6-m2-team-accounts-tenants-review). This page says how to build it.
+**Status: M2.1 to M2.7 and the screens are built** on branch `feat/m2-team`; see [docs/implementation/m2/](../implementation/m2/README.md). The deployment, [deploy/vm](../../deploy/vm/README.md), runs on any Linux VM. We tried it on the developer's machine. A deploy to a real VM needs the owner's host and credentials. At that time, data leaves the machine for the first time.
+
+What each feature must do is in [platform-spec.md section 6](../platform-spec.md#6-m2-team-accounts-tenants-review). This page says how to build it.
 
 | | |
 |---|---|
@@ -17,7 +19,7 @@
 | Item | Needed for | Status |
 |---|---|---|
 | Owner signs off M1 and approves M2 | Everything | |
-| Approval for data to leave the machine | Deploy (M2.7) | Required by [agents.md](../../agents.md) section 1 |
+| Approval for data to leave the machine | Deploy (M2.7) | Necessary under [agents.md](../../agents.md) section 1 |
 | D4 Identity provider | M2.3 | **Decided: A, the company OIDC provider.** The IT team must register the app. |
 | D5 Where the service runs, who holds keys | M2.7 | **Decided: A, one VM for M2–M4** |
 | D6 Retention for runs, drafts, audit | M2.4, M2.5 | **Decided: A, runs 1 year, drafts 90 days, audit 7 years** |
@@ -40,7 +42,7 @@ All pinned in `requirements-service.txt`. The core never imports them.
   - `evalsuite/` is the tenant-blind grading core (PL1.R4), unchanged in behaviour.
   - `evalservice/`, started in M1 with Postgres and the read API, gains everything multi-user: auth, tenants, audit and review. It calls only `evalsuite.api`.
   - `web/`, the React app from M1, gains the M2 screens.
-- **Tenant scoping in one place.** Every query goes through `evalservice/db/scoped.py`, which takes a `TenantContext` and adds `tenant_id = %s`. Routes never build tenant filters themselves (PL1.R1). Postgres row-level security is the second guard: each transaction runs `SET LOCAL app.tenant_id`, and the policies compare against it.
+- **Tenant scope in one place.** Every query goes through `evalservice/db/scoped.py`, which takes a `TenantContext` and adds `tenant_id = %s`. Routes never build tenant filters themselves (PL1.R1). Postgres row-level security is the second guard: each transaction runs `SET LOCAL app.tenant_id`, and the policies compare against it.
 - **The tenant comes from the credential.** It comes from the session cookie or API key, never from the body or URL alone (PL1.R2).
 - **Another tenant's id gives 404.** A row from another tenant is never revealed by a 403.
 - **Every write runs in one transaction with its audit row.** If the audit insert fails, the write is rolled back.
@@ -74,9 +76,9 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 **Build**
 
 1. `0002_team.sql`: the new tables, and row-level security policies on every tenant table, old and new.
-2. `scoped.py`: `select`, `insert` and `get_or_404`, each taking a `TenantContext`. Each transaction runs `SET LOCAL app.tenant_id` from the caller's credential.
+2. `scoped.py`: `select`, `insert` and `get_or_404`. Each takes a `TenantContext`. Each transaction runs `SET LOCAL app.tenant_id` from the caller's credential.
 3. `POST /api/v1/evaluations` (author), the first write route. It calls `evalsuite.api.evaluate_cases` in the request and stores the result and the manifest. Grading stays synchronous; jobs come in M4.
-4. The M1 `local` tenant becomes the first real tenant by renaming it, so no data moves.
+4. We rename the M1 `local` tenant, and it becomes the first real tenant. No data moves.
 
 **Tests:** the migration applies on an M1 database with data and keeps every row. Every table has RLS on (a test queries `pg_policies`). An evaluation stored and read back gives a `report.json` byte-identical to the CLI's.
 
@@ -90,7 +92,7 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 2. `GET /tenants/{id}/export` streams a tar of every row as JSON lines and every stored object.
 3. Delete removes all rows and objects except audit events, which follow D6.
 4. Langfuse keys per tenant: encrypted with Fernet in `tenant_secrets`, and decrypted only inside the export or import call (PL1.R3).
-5. Should: per-tenant limits table (evaluations per hour, judge spend per day, storage), checked before each action (PL1.R5).
+5. Lower priority: a limits table for each tenant (evaluations per hour, judge spend per day, storage). The service checks it before each action (PL1.R5).
 6. Tenant switcher in the top bar for users with more than one membership.
 
 **Tests:**
@@ -108,18 +110,18 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 1. OIDC sign-in (authorization code with PKCE) through Authlib. A user is created on first sign-in from `sub`, email and name. No passwords are stored (PL2.R1).
 2. Sessions: the service runs the OIDC flow and sets the session, so the React app never holds a token. The session is a server-side row with an HttpOnly, Secure, SameSite=Lax cookie that expires after 8 hours of inactivity. Write routes check a CSRF token, which the app sends in a header.
 3. API keys (PL2.R2):
-   - A key is a prefix plus 32 random bytes, shown once.
+   - A key is a prefix and 32 random bytes. The service shows it one time.
    - Only the prefix and a sha256 of the key are stored. Lookup is by prefix, and the comparison is constant-time.
    - Each key is tied to one tenant and one role, and has an optional expiry.
-   - Revoked keys are rejected at once. The check reads the database, with no cache longer than 30 seconds, so PL2.T2's one-minute limit holds.
-4. `permissions.py`: the permission table from the spec as data, `{action: minimum role}`. One dependency, `require(action)`, guards each route. There is no action for editing checks or verdicts (PL2.R4).
-5. Should: SCIM 2.0 `Users` and `Groups` endpoints, if D4's provider supports it (PL2.R5).
+   - The service rejects revoked keys immediately. The check reads the database, with no cache longer than 30 seconds, so PL2.T2's one-minute limit holds.
+4. `permissions.py`: the permission table from the spec as data, `{action: minimum role}`. One dependency, `require(action)`, guards each route. There is no action to edit checks or verdicts (PL2.R4).
+5. Lower priority: SCIM 2.0 `Users` and `Groups` endpoints, if D4's provider supports it (PL2.R5).
 6. Screens S9 (sign in, tenant picker), S15 (members and roles) and the S16 API keys tab. Controls a role cannot use are hidden, and the server refuses them anyway.
 
 **Tests:**
 
-- PL2.T1: table-driven, every route by every role, expecting 2xx or 403 as the table says.
-- PL2.T2: revoke a key and see it rejected within 60 seconds.
+- PL2.T1: a table-driven test of each route by each role. It expects 2xx or 403, as the table says.
+- PL2.T2: revoke a key. The service rejects it in 60 seconds or less.
 - PL2.T3: a route-table scan finds no route that updates a run result.
 - OIDC is tested against a local mock provider; no real provider is used in CI.
 
@@ -130,18 +132,18 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 **Build**
 
 1. `audit.record(ctx, action, target, input)` runs in the caller's transaction.
-   - The row holds the actor, action, target, tenant, time and `input_hash`, which is the sha256 of the canonical JSON input.
+   - The row holds the actor, action, target, tenant, time and `input_hash`. `input_hash` is the sha256 of the canonical JSON input.
    - It also holds `prev_hash`, and `hash` = sha256 of (canonical row + `prev_hash`).
 2. One chain per tenant. The chain head row is locked with `SELECT … FOR UPDATE`, so concurrent writes stay in order.
-3. The audit table has no update or delete grant for the service's database user (PL3.R3). Only the retention job, under a separate role, may delete past D6's limit.
+3. The audit table has no update or delete grant for the service's database user (PL3.R3). Only the retention job, under a separate role, can delete rows older than D6's limit.
 4. `POST /api/v1/audit/verify` and `python -m evalservice audit-verify` walk the chain and report the first broken row (PL3.R4).
-5. Should: forward each row to a SIEM endpoint when one is configured (PL3.R5).
+5. Lower priority: forward each row to a SIEM endpoint when one is configured (PL3.R5).
 6. Screen S14: filters, plus a "Verify chain" button.
 
 **Tests:**
 
-- PL3.T1: each write route creates exactly one audit row, using the same route table as PL1.T1.
-- PL3.T2: change one stored row directly in SQL, and verify fails at that row.
+- PL3.T1: each write route creates exactly one audit row. The test uses the same route table as PL1.T1.
+- PL3.T2: change one stored row directly in SQL. `verify` fails at that row.
 - PL3.T3: a viewer gets 403.
 - Concurrency: 50 parallel writes leave a valid chain.
 
@@ -157,8 +159,8 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
    - The pull request carries a proposed `expected_label` change, or a note file.
    - The GitHub App's credentials belong to the tenant and are encrypted like the Langfuse keys.
    - The verdict and the stored report are never touched.
-4. S8 review queue, and S3 gains the review panel with request, response, tool calls, inventory, checks and judge reason side by side (PL11.R4).
-5. Should: two reviewers per item, with disagreements shown (PL11.R5), and mirroring to a Langfuse annotation queue (PL11.R6).
+4. S8 review queue. S3 gets the review panel (PL11.R4). It shows request, response, tool calls, inventory, checks and judge reason side by side.
+5. Lower priority: two reviewers for each item, with disagreements shown (PL11.R5). A copy to a Langfuse annotation queue (PL11.R6).
 
 **Tests:**
 
@@ -168,7 +170,7 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 
 ### M2.6 Security review
 
-**Size** 3 days. Before exit, review the service against OWASP ASVS level 2 for authentication, sessions, access control, input handling and logging. Record findings in `docs/security-review-m2.md` and fix every high one before exit. Run the cross-tenant suite and the role suite one more time on the deployed VM.
+**Size** 3 days. Before exit, review the service against OWASP ASVS level 2 for authentication, sessions, access control, input validation and logs. Record findings in `docs/security-review-m2.md` and fix every high one before exit. Run the cross-tenant suite and the role suite one more time on the deployed VM.
 
 ### M2.7 Deploy on one VM (D5)
 
@@ -178,9 +180,9 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 
 1. `deploy/vm/docker-compose.yml`:
    - `evalservice` and `postgres` with a volume, plus Caddy for automatic TLS.
-   - Postgres has no public port, following the pattern in `deploy/langfuse`.
+   - Postgres has no public port, as in the pattern of `deploy/langfuse`.
 2. Secrets come from an env file outside git, as with `deploy/langfuse/langfuse.env`.
-3. A nightly `pg_dump` goes to object storage with encryption, and a restore is tested once before exit.
+3. A nightly `pg_dump` goes to object storage with encryption, and we test a restore one time before exit.
 4. A runbook in `deploy/vm/README.md` covers start, stop, upgrade, backup, restore and key rotation.
 
 ---
@@ -189,7 +191,7 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 
 | PR | Work packages | Merge after |
 |---|---|---|
-| 1 | M2.1 tenant scoping, row-level security, first write route | Entry gate |
+| 1 | M2.1 tenant scope, row-level security, first write route | Entry gate |
 | 2 | M2.3 auth and roles (the guard is needed by every later route) | PR 1, D4 |
 | 3 | M2.2 tenants, export, delete, limits | PR 2 |
 | 4 | M2.4 audit log | PR 2 |
@@ -205,8 +207,8 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 | Exit criterion ([spec](../platform-spec.md#6-m2-team-accounts-tenants-review)) | How it is shown |
 |---|---|
 | 1. Two tenants see no data across tenants | PL1.T1 cross-tenant suite, in CI and on the VM |
-| 2. Each role does exactly what the table allows | PL2.T1 role suite |
-| 3. Every write is audited; tampering is detected | PL3.T1, PL3.T2 |
+| 2. Each role does exactly what the table permits | PL2.T1 role suite |
+| 3. The audit log records each write, and the chain shows each unauthorized change | PL3.T1, PL3.T2 |
 | 4. A reviewer clears the sample queue in S8, and no verdict changes | PL11.T1, PL11.T2, plus a manual run on the VM |
 | Core rules | `evalsuite` tests unchanged and green; stored reports byte-identical to the CLI |
 | Security | `docs/security-review-m2.md` with no open high findings |
@@ -216,7 +218,7 @@ web/                     React app from M1: adds S8, S9, S14, S15, S16 and the t
 | Risk | Effect | Mitigation |
 |---|---|---|
 | A route forgets the tenant filter | Data leaks between tenants | One scoped query layer, row-level security underneath, and a cross-tenant suite built from the route table |
-| Audit chain contention under load | Slow writes | One chain per tenant; measure with 50 parallel writers; move to batched chaining only if needed |
+| Audit chain contention under load | Slow writes | One chain per tenant; measure with 50 parallel writers; use batches in the chain only if necessary |
 | OIDC differs between providers | Sign-in breaks for a new provider | Test against a mock provider in CI and the chosen provider on the VM |
 | GitHub App permissions too broad | A leaked key can change repositories | Ask only for contents and pull requests on the cases repository; keys encrypted per tenant |
 | Dependencies grow | The "standard library only" rule erodes | The rule stays for `evalsuite/`; `evalservice/` dependencies are pinned and listed in D17 |

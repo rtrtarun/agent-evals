@@ -7,7 +7,7 @@
 | Goal | Release safely and run as an organisation-wide service. |
 | Features | PL8, PL9. Online evaluation (PL22) moved to M4 by D14 A. |
 | Runs where | A Kubernetes cluster (D5), with staging and production namespaces |
-| New tools | Container build, signing (cosign), SBOM (syft), Helm, a load-test tool (k6). These are build and deploy tools, not runtime dependencies of `evalsuite/`. |
+| New tools | Container build, signatures (cosign), SBOM (syft), Helm, a load-test tool (k6). These are build and deploy tools, not runtime dependencies of `evalsuite/`. |
 | Rough size | 3 engineer-weeks |
 
 ---
@@ -19,7 +19,7 @@
 | Owner signs off M3 and M4 | Everything | |
 | D5 The cluster, registry and secret store | M5.2 | **Decided: A, Kubernetes from M5.** Which managed cluster, registry and secret store is still to pick. |
 | D15 Licence | M5.1 (images and the Marketplace) | **Decided: B, MIT.** `LICENSE` is in place. |
-| GitHub environment protection for `production` | M5.1 | Owner as the required reviewer |
+| GitHub environment protection for `production` | M5.1 | Owner as the necessary reviewer |
 
 ---
 
@@ -39,7 +39,7 @@
 
 **Build**
 
-1. PL8.R1 already runs on every pull request in M0 (tests on 3.10 and 3.13, determinism, current reports, the action). Extend it with the service tests and the adversarial suite from M3.
+1. PL8.R1 already runs on every pull request in M0. It runs tests on 3.10 and 3.13, determinism, current reports and the action. Extend it with the service tests and the adversarial suite from M3.
 2. `Dockerfile`: a multi-stage build on a digest-pinned slim Python base. A Node stage builds `web/`, and only its `dist/` output is copied into the image. It runs as a non-root user with a read-only root filesystem.
 3. `.github/workflows/release.yml`, triggered by a `v*.*.*` tag:
    - build and push to the registry;
@@ -48,11 +48,11 @@
    - move the `vX` tag for the action (PL8.R3);
    - deploy to staging with Helm.
 4. Production uses a separate job with `environment: production`, which waits for the owner's approval (PL8.R4).
-5. Should: a release gate that runs the sample suite and refuses on any label mismatch or unexpected regression (PL8.R5).
+5. Lower priority: a release gate that runs the sample suite (PL8.R5). It refuses on any label mismatch or unexpected regression.
 
 **Tests:**
 
-- PL8.T1: tag `v1.0.0` on a test registry. The image verifies with `cosign verify`, the SBOM is attached, and staging is updated.
+- PL8.T1: tag `v1.0.0` on a test registry. The image passes `cosign verify`, the SBOM is attached, and staging is updated.
 - PL8.T2: a test pull request that adds a timestamp to `report.json` fails the determinism step. Close it afterwards.
 
 ### M5.2 Kubernetes deployment (PL9)
@@ -61,21 +61,24 @@
 
 **Build**
 
-1. `deploy/helm/evals/`, a chart with three deployments: `api` (stateless, at least 2 replicas), `worker` and `scheduler` (one replica, with leader election by a Postgres advisory lock) (PL9.R1).
+1. `deploy/helm/evals/` is a chart with three deployments (PL9.R1):
+   - `api`: stateless, at least 2 replicas;
+   - `worker`;
+   - `scheduler`: one replica, with leader election by a Postgres advisory lock.
 2. Postgres, Redis and object storage are managed services, reached through secrets. Langfuse runs from its own chart in its own namespace (PL9.R2).
-3. Requests, limits, liveness and readiness probes (`/health`, plus a database ping for readiness), and a pod disruption budget for `api` with `minAvailable: 1` (PL9.R3).
+3. Requests, limits, liveness probes and readiness probes (PL9.R3). The probes use `/health`, and readiness also pings the database. `api` gets a pod disruption budget with `minAvailable: 1`.
 4. NetworkPolicy (PL9.R4):
    - default deny on egress;
-   - `worker` may reach the model provider, Langfuse, Postgres and object storage;
-   - `api` may reach Postgres and object storage only.
-5. Should: `api` autoscales on CPU with an HPA, and `worker` on queue depth, through a custom metric from `evals_jobs{status="queued"}` (PL9.R5).
-6. A runbook in `deploy/helm/README.md` covers install, upgrade, rollback, secret rotation, and restoring from backup.
+   - `worker` can reach the model provider, Langfuse, Postgres and object storage;
+   - `api` can reach Postgres and object storage only.
+5. Lower priority: `api` autoscales on CPU with an HPA (PL9.R5). `worker` autoscales on queue depth, through a custom metric from `evals_jobs{status="queued"}`.
+6. A runbook in `deploy/helm/README.md` covers install, upgrade, rollback, secret rotation, and restore from backup.
 
 **Tests:**
 
-- PL9.T1: a k6 script drives `api` until the HPA scales from 2 to 6 pods, then stops; it records zero failed requests while scaling up and back down. Run in staging.
+- PL9.T1: a k6 script drives `api` until the HPA scales from 2 to 6 pods, then stops; it records zero failed requests during the scale up and the scale down. Run in staging.
 - PL9.T2: from an `api` pod, a connection to the model provider times out.
-- `helm lint` and `helm template` run in CI, and the rendered manifests are checked with a policy tool for probes, limits and non-root.
+- `helm lint` and `helm template` run in CI. A policy tool checks the rendered manifests for probes, limits and non-root.
 
 ---
 
@@ -101,8 +104,8 @@
 | Risk | Effect | Mitigation |
 |---|---|---|
 | Scheduler runs twice | Nightly jobs duplicated | Leader election by advisory lock, and idempotent job keys |
-| Network policy too strict | Workers cannot reach providers | Test every allowed path in staging; PL9.T2 tests a denied one |
-| Signing keys or OIDC misconfigured | Releases unsigned | Keyless signing; the release fails if `cosign verify` fails |
+| Network policy too strict | Workers cannot reach providers | Test every permitted path in staging; PL9.T2 tests a denied one |
+| Signature keys or OIDC configured incorrectly | Releases unsigned | Keyless signatures; the release fails if `cosign verify` fails |
 | Cost of a cluster for a small team | Waste | Keep the VM deploy from M2 as a supported option |
 
 ## 7. Not in M5

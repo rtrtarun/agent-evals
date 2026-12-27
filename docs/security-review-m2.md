@@ -142,7 +142,7 @@ Tenant admins store a Langfuse host (https only). The service does not call it y
 
 **Addressed in M3.2** ([03-trace-import.md](implementation/m3/03-trace-import.md)). The trace import resolves the host before any request and refuses every non-public address, unless the operator names the host in `EVALS_PRIVATE_SOURCE_HOSTS`. It does not follow redirects. What remains: `httpx` resolves the name again to connect. Because of this, the DNS rebinding gap between the check and the connection is still open.
 
-M4.4 applies the same check to alert webhooks ([04-alerts.md](implementation/m4/04-alerts.md)). They have their own allow list, `EVALS_PRIVATE_WEBHOOK_HOSTS`. The same rebinding gap remains. M4.8's online poll, trace reads and score write-back go through the same Langfuse client, so they make the same check on every call ([08-online.md](implementation/m4/08-online.md)).
+M4.4 applies the same check to alert webhooks ([04-alerts.md](implementation/m4/04-alerts.md)). They have their own allow list, `EVALS_PRIVATE_WEBHOOK_HOSTS`. The same rebinding gap remains. M4.8's online poll, trace reads and score write-back use the same Langfuse client. Because of this, they make the same check on every call ([08-online.md](implementation/m4/08-online.md)).
 
 ## Checked and found sound
 
