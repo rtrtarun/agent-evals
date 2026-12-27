@@ -9,4 +9,4 @@
 | Skill `add-check` | `.claude/skills/` | "Add a check for currency mistakes" |
 | Skill `verify` | `.claude/skills/` | "Verify the change" |
 
-`.claude/settings.json` only blocks actions (reading `.env` files, force push, merging a pull request). It grants no automatic permissions.
+`.claude/settings.json` only blocks actions: read `.env` files, force push, and merge a pull request. It grants no automatic permissions.

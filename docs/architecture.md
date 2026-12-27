@@ -23,12 +23,12 @@ cases/*.json + data/*.json
 | `evalsuite/environment.py` | Replay the trace on a copy of the inventory |
 | `evalsuite/text.py` | Read disk IDs, figures, targets and proposed removals from text |
 | `evalsuite/attributes.py` | Compare stated disk attributes with the record |
-| `evalsuite/checks/` | One rule per module (C1-C12), self-registering |
+| `evalsuite/checks/` | One rule per module (C1-C12). Each module registers itself |
 | `evalsuite/engine.py` | Run checks, assign run and group verdicts |
 | `evalsuite/judge/` | Optional DeepEval judge (A6): adapter, cache, calibration. Advisory only |
 | `evalsuite/report.py` | `report.json`, `report.md`, console summary |
 | `evalsuite/compare.py` | Version comparison |
-| `evalsuite/bisect.py` | First version where each case got worse (PL13), using the comparison rules |
+| `evalsuite/bisect.py` | First version where each case got worse (PL13), with the comparison rules |
 | `evalsuite/datasets.py` | Dataset versions, splits, diff between folders or git revisions (PL12) |
 | `evalsuite/manifest.py` | Run manifest (PL4): code, check hashes, case-set hash; written beside the report |
 | `evalsuite/__main__.py` | Command line |
@@ -39,7 +39,7 @@ cases/*.json + data/*.json
 | `evalsuite/openapi.py` | OpenAPI 3.1 description built from the route table (PL27) |
 | `evalsuite/mcp.py` | MCP server over stdio (`mcp`): read-only tools over the SDK (PL27) |
 | `evalsuite/ci.py` | GitHub Action entry point: outputs, job summary, gates, optional pull-request comment |
-| `evalsuite/pr_comment.py` | Pull-request comment (PL24): render with escaping, find by marker, create or edit |
+| `evalsuite/pr_comment.py` | Pull-request comment (PL24): render with escapes, find by marker, create or edit |
 | `evalsuite/pytest_plugin.py` | Optional pytest plugin (PL25); the only module that imports pytest, and nothing imports it |
 | `evalsuite/langfuse_export.py` | Optional export to self-hosted Langfuse (`--langfuse`) |
 | `evalservice/` | Optional service (M1.2): Postgres store, migrations, `ingest`, read-only FastAPI `/api/v1`. Calls only `evalsuite.api` |
