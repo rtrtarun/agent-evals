@@ -1109,7 +1109,7 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 | PL1 | Multi-tenancy | M2 | PL2 | top bar, S16 | D5, D6 |
 | PL2 | Accounts and roles | M2 | none | S9, S15, S16 | D4 |
 | PL3 | Audit log | M2 | PL1 | S14 | D6 |
-| PL4 | Workflow versions | M1 | none | S2, S3, S4 | |
+| PL4 | Workflow versioning | M1 | none | S2, S3, S4 | |
 | PL5 | Jobs, retry, dead letters | M4 | PL1 | S12 | |
 | PL6 | Metrics and Grafana | M4 | PL5 | Grafana | |
 | PL7 | OpenTelemetry | M4 | none | Grafana or Langfuse | |
@@ -1119,7 +1119,7 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 | PL11 | Human review | M2 | PL2, PL3 | S8, S3 | |
 | PL12 | Dataset versions and splits | M1 | PL4 | S7, S2, S4 | D3 |
 | PL13 | Regression bisect | M1 | PL4 | S4 | |
-| PL14 | Judge calibration history | M4 | PL5 | S5 | D10 |
+| PL14 | Judge calibration tracking | M4 | PL5 | S5 | D10 |
 | PL15 | Cost and latency | M4 | PL21 | S2, S3 | |
 | PL16 | Prompt and model registry | M3 | none | S3, S4 | |
 | PL17 | Synthetic drafts | M3 | PL5, PL12, PL19 | S10 | |
@@ -1133,7 +1133,7 @@ Errors use one shape: `{"error": "text", "code": "not_found" | "forbidden" | "in
 | PL25 | pytest plugin | M1 | M0 SDK | none | |
 | PL26 | Trajectory expectations | M1 | none | S3 | D13 |
 | PL27 | OpenAPI and MCP server | M1 | M0 API | none | |
-| PL28 | Failure clusters | M4 | none | S2, S1 | |
+| PL28 | Failure clustering | M4 | none | S2, S1 | |
 | PL29 | Adversarial cases | M3 | PL17 | S10, S2 | |
 | PL30 | Simulated users | M6 | PL20, PL5 | S11 | D16 |
 
