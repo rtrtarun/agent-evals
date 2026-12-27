@@ -16,7 +16,7 @@
 
 ## Why
 
-- Teams weigh quality against cost. A version that passes more often but costs twice as much per run is a decision, and the suite showed neither number.
+- Teams weigh quality against cost. A version can pass more often but cost twice as much per run. That is a decision, and the suite showed neither number.
 - The judge spends money on every run. Without a limit, a large evaluation or an alignment session (M4.6) can cost more than intended.
 
 ## High-level design
@@ -36,8 +36,8 @@ flowchart LR
 
 **Verdict-free by construction (PL15.R1, R2).**
 - The engine copies `cost_usd` and `latency_ms` from the run into the run result after the checks have run. No check's context reads them.
-- A run without them gets no keys, so every existing report keeps its shape.
-- They do take part in the case hash when present. Two recordings of the same conversation with different costs are different recordings: otherwise the second would clash with the first as "the same manifest gave different results".
+- A run without them gets no keys, so every current report keeps its shape.
+- They do take part in the case hash when present. Two recordings of the same conversation with different costs are different recordings. Otherwise the second clashes with the first as "the same manifest gave different results".
 
 **Spend is checked before each call (PL15.R3).** The limit is a per-tenant row, like the hourly evaluation limit (PL1.R5). It is set by a service admin, and it has a time zone, so "a day" is the tenant's day.
 
@@ -52,7 +52,7 @@ flowchart LR
 | Langfuse | A generation's own cost (`calculatedTotalCost`, `costDetails.total` or `totalCost`), else its `usageDetails` (or `usage`) tokens priced from the table | Last observation `endTime` minus first `startTime` |
 
 - The mapper adds the source's own cost to the priced token counts.
-- If any model call has no cost, no price or no token counts, the cost is unknown (absent), not a partial sum, which would look cheaper than the run was.
+- If any model call has no cost, no price or no token counts, the cost is unknown (absent). It is not a partial sum, because that looks cheaper than the run was.
 - Latency is rounded to a microsecond.
 - The same trace in all three formats still maps to one draft (PL21.R8); the fixtures carry the same cost and latency in each format.
 
@@ -87,12 +87,12 @@ flowchart LR
   - The tenant list shows each tenant's limit, time zone and `judge_spent_today_usd`.
 - **Before each call, `spend.check`:**
   - Without a limit it does nothing.
-  - With a limit and a model that has no price, the job is dead at once (`JobError`, not retried). An unpriced call must not count as free.
+  - With a limit and a model that has no price, the job is dead immediately (`JobError`, not retried). An unpriced call must not count as free.
   - Otherwise it sums today's spend from the tenant's local midnight. At or over the limit it raises `jobs.Deferred(message, until=next local midnight)`. Day boundaries are computed in Postgres, which has the full time zone database.
 - **`jobs.Deferred`:**
   - The handler's writes roll back, and the job goes back to `queued` with `next_attempt_at` set to that midnight.
-  - `attempts` drops by one, so waiting never uses up attempts or makes a job dead.
-  - `last_error` says why it waits. No `job_errors` row is added, because waiting is not an error.
+  - `attempts` drops by one, so a wait never uses up tries or makes a job dead.
+  - `last_error` says why it waits. No `job_errors` row is added, because a wait is not an error.
 - **After a call,** `spend.record` inserts the usage in the same transaction as the judge result.
 
 The check comes before the call, so the last call of a day can take spend past the limit by one call's cost.
@@ -101,19 +101,19 @@ The check comes before the call, so the last call of a day can take spend past t
 
 | Test | Shows |
 |---|---|
-| PL15.T1 `test_pl15_t1_verdicts_are_identical_with_and_without_cost_data` | With a cost and latency on every sample run, every group, run and check is identical once the two fields are removed, and so is the summary |
-| PL15.T1, service: `test_pl15_r2_stored_runs_show_cost_and_latency_beside_the_verdict` | Posted with costs, each stored run has the verdict of the plain grading, and S2's rows and S3's detail carry the cost and latency |
+| PL15.T1 `test_pl15_t1_verdicts_are_identical_with_and_without_cost_data` | Every sample run gets a cost and latency, and then the two fields are removed. Every group, run and check is identical, and so is the summary |
+| PL15.T1, service: `test_pl15_r2_stored_runs_show_cost_and_latency_beside_the_verdict` | Posted with costs, each stored run has the verdict of the plain grading. S2's rows and S3's detail carry the cost and latency |
 | `test_a_run_without_cost_data_keeps_its_shape` | No new keys without cost data |
 | `test_a_run_without_cost_hashes_as_before_and_recorded_cost_is_part_of_the_case` | The sample dataset version is unchanged; a costed recording hashes differently |
 | Input checks | Negative, boolean, string and list costs are refused |
 | PL15.R1 mapping | Source cost plus priced tokens; unknown when a call is unpriced or uncounted; Langfuse token pricing; OTLP without end times; run export validation; all three fixtures map to one draft |
 | Prices | Defaults, overrides and bad values |
-| PL15.T2 `test_pl15_t2_judge_jobs_wait_at_the_daily_limit_and_run_the_next_day` | Limit $0.01 in Asia/Kolkata, $0.006 a call. Two jobs run; the rest are queued for the next Kolkata midnight with no attempt used and no error row. After moving the spend back a day, two more run |
+| PL15.T2 `test_pl15_t2_judge_jobs_wait_at_the_daily_limit_and_run_the_next_day` | Limit $0.01 in Asia/Kolkata, $0.006 a call. Two jobs run; the rest are queued for the next Kolkata midnight with no try used and no error row. After the spend moves back a day, two more run |
 | `test_a_limit_with_an_unpriced_model_is_refused_not_counted_as_free` | With a limit and no price, judge jobs are dead with "has no price" |
 | Spend without a limit, and with a judge that reports no usage | Recorded for each call; nothing recorded |
 | Limits route | Set, listed with today's spend, unknown time zone 400, tenant admin 403 |
 | DeepEval | The configured price reaches DeepEval: 1,000 input and 200 output tokens cost $0.008. A judge with no price reports no cost |
-| Web | S2 columns with a dash when missing; S3 headline; the admin form sends all three limits |
+| Web | S2 columns with a dash when absent; S3 headline; the admin form sends all three limits |
 
 ## Not verified
 
@@ -122,5 +122,5 @@ The check comes before the call, so the last call of a day can take spend past t
 
 ## Not done
 
-- No cost or latency summary per version in `report.json`. The plan asks for per-run display only, and a summary would change the report's shape. Backlog B9 adds one in the API instead (`GET /evaluations/{id}/costs`), computed from stored runs ([09-spend-costs-clickhouse.md](../backlog/09-spend-costs-clickhouse.md)).
+- No cost or latency summary per version in `report.json`. The plan asks for per-run display only, and a summary changes the report's shape. Backlog B9 adds one in the API instead (`GET /evaluations/{id}/costs`), computed from stored runs ([09-spend-costs-clickhouse.md](../backlog/09-spend-costs-clickhouse.md)).
 - No spend metric in `/metrics` in M4.5. Backlog B9 adds `evals_judge_spend_usd_total`, `evals_judge_spend_today_usd` and `evals_judge_limit_usd`.

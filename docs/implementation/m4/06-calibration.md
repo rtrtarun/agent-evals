@@ -1,7 +1,7 @@
 # M4.6 Judge calibration and alignment (PL14)
 
 **Status: built.**
-- The service tracks how well the advisory judge agrees with the labels, per evaluation, judge model and criteria version, and charts it on the S5 Judge tab.
+- The service tracks how well the advisory judge agrees with the labels, per evaluation, judge model and criteria version. The S5 Judge tab charts it.
 - A maintainer can save a candidate rubric as a new criteria version. They can run it against labelled runs and compare it side by side with other versions.
 - Nothing here can change a verdict.
 
@@ -17,7 +17,7 @@
 
 ## Why
 
-[judge-results.md](../../judge-results.md) measured the judge against the labels once, by hand: 18 of 23 runs. It also found that one rubric for every request type fails correct, short lookup answers. Nobody could see whether a new judge model or a new rubric did better without rerunning that analysis.
+[judge-results.md](../../judge-results.md) measured the judge against the labels one time, by hand: 18 of 23 runs. It also found that one rubric for every request type fails correct, short lookup answers. Nobody can see if a new judge model or a new rubric did better, unless they do that analysis again.
 
 ## High-level design
 
@@ -32,8 +32,8 @@ flowchart LR
     AR --> AV["Align view:<br/>versions side by side"]
 ```
 
-- **Calibration is derived from stored results (PL14.R1).** Every judge result is an insert-only row with its judge model and, now, its criteria version. The calibration table is computed from those rows the same way as the CLI's `judge_calibration`: labelled example runs only, with good and bad compared and borderline not. A separate snapshot table would add nothing but a chance to go out of date while judge jobs are still finishing.
-- **A criteria version is its text (PL14.R5).** A candidate's id is `c` plus 12 hex characters of the sha256 of its steps and per-type rubrics. The same text is the same version, and changed text is a new one. `judge_criteria` grants insert and select, never update. The built-in J1 rubric stays version `"1"`, so the CLI's cache keys and the committed judge report do not change.
+- **Calibration is derived from stored results (PL14.R1).** Every judge result is an insert-only row with its judge model and, now, its criteria version. The calibration table is computed from those rows as the CLI's `judge_calibration` does. It uses labelled example runs only, and compares good and bad but not borderline. A separate snapshot table adds only a risk: it can go out of date while judge jobs are still active.
+- **A criteria version is its text (PL14.R5).** A candidate's id is `c` plus 12 hex characters. They come from the sha256 of its steps and per-type rubrics. The same text is the same version, and changed text is a new one. `judge_criteria` grants insert and select, never update. The built-in J1 rubric stays version `"1"`, so the CLI's cache keys and the committed judge report do not change.
 - **A rubric per request type (PL14.R3, D10 A).** A version has `steps` for every request type, and optional `by_request_type` rubrics that replace them for one type. Any change to any rubric is a new version, as D10 decided.
 - **Alignment results are kept apart (PL14.R6).** An alignment's jobs write to `alignment_results`, never to `judge_results`. So a run can have one result per version, and the run's own judge result and status are untouched. No route or job writes a verdict, a check result or a stored report.
 
@@ -69,15 +69,17 @@ One row per (evaluation, provider, model, criteria version), oldest first by whe
 2. The result must equal `report.json`, or nothing is stored.
 3. The manifest is that run's.
 
-While building this, the committed judge report turned out to be stale. It predated check C12 and the M1.10 change of C9's severity to `high`. It was replayed from its cache (no model call, cache unchanged). The verdicts, all 55 judge results and the calibration are identical; the report gains C12's `NOT_APPLICABLE` rows and C9's new severity, and the review queue is reordered. To stop it going stale again, a test now replays it, and so does a CI step that also compares `report.md` and the cache.
+During this work, the committed judge report was found to be stale. It predated check C12 and the M1.10 change of C9's severity to `high`. It was replayed from its cache (no model call, cache unchanged).
+
+The verdicts, all 55 judge results and the calibration are identical; the report gains C12's `NOT_APPLICABLE` rows and C9's new severity, and the review queue is reordered. Now a test replays it, so that it does not become stale again. A CI step also replays it and compares `report.md` and the cache.
 
 ### Criteria (`GET/POST /api/v1/judge/criteria`, maintainer)
 
 `POST` takes `{name, steps, by_request_type}`:
 - 1 to 12 steps, each up to 600 characters after spaces are collapsed;
 - rubric keys must be request types;
-- 201 with the new version, or 200 with the existing one for the same text;
-- audited `judge.criteria` once.
+- 201 with the new version, or 200 with the current one for the same text;
+- audited `judge.criteria` one time.
 
 `GET` lists `"1"` (built in) and the tenant's versions.
 
@@ -85,12 +87,12 @@ While building this, the committed judge report turned out to be stale. It preda
 
 `POST {evaluation_id, criteria_versions (1 to 4), runs?}`:
 - `runs` are `[case_id, version, run_id]` of the evaluation's good or bad labelled runs that have a judge input. Without `runs`, the evaluation's labelled examples are used: the same 23 as the calibration.
-- The alignment id is `al_` plus a hash of the evaluation, provider, model, versions and runs. Asking again returns the same alignment and queues nothing.
+- The alignment id is `al_` plus a hash of the evaluation, provider, model, versions and runs. A second request returns the same alignment and queues nothing.
 - One judge job per run and version. Its payload adds `criteria_version` and `alignment_id`, and its idempotency key adds them too. A plain judge job's key is unchanged.
-- Audited `judge.align` once.
+- Audited `judge.align` one time.
 - Errors: 404 for an unknown evaluation. 400 for an unknown version, a repeated version, or a run that is not good or bad labelled. 409 without a model integration, as for `POST /evaluations/{id}/judge`.
 
-In the worker, an alignment job reads its criteria version (built in or the tenant's). It picks the steps for the run's request type and calls `api.judge_item(judge, item, steps)`. DeepEval builds one GEval per set of steps. The job checks and records judge spend like any judge job (PL15). A version that no longer exists makes the job dead at once.
+In the worker, an alignment job reads its criteria version (built in or the tenant's). It picks the steps for the run's request type and calls `api.judge_item(judge, item, steps)`. DeepEval builds one GEval per set of steps. The job checks and records judge spend like any judge job (PL15). A version that no longer exists makes the job dead immediately.
 
 `GET /{id}` returns:
 - per version: `done`, `pending`, `missing`, agreement, precision and recall for fail, and the runs it gets wrong;
@@ -104,7 +106,12 @@ A run's own `judge_status` ignores alignment jobs.
 
 [Checks.tsx](../../../web/src/pages/Checks.tsx) now has two tabs, Checks and Judge (`?tab=judge`). The Judge tab shows:
 - **The advisory label.** It is repeated in the Align view (PL14.R6).
-- **Agreement with labels over time (PL14.R2).** A line chart with one line per judge model and criteria version, 0 to 100%, built as plain SVG. Series colours come from a validated categorical palette in fixed order, assigned by sorted series name, so a colour follows its series. It has a legend for two or more series, an end label with the latest value for up to four series, and a hover and keyboard tooltip per evaluation. The calibration table below is the same data as text, and each row's disagreements open with links to the runs.
+- **Agreement with labels over time (PL14.R2).** A line chart in plain SVG, with one line per judge model and criteria version, from 0 to 100%. Series colours come from a validated categorical palette in fixed order. They are assigned by sorted series name, so a colour follows its series. The chart has these parts:
+  - a legend for two or more series;
+  - an end label with the latest value for up to four series;
+  - a hover and keyboard tooltip per evaluation.
+
+  The calibration table below is the same data as text, and each row's disagreements open with links to the runs.
 - **Align (maintainers).** The criteria versions with their steps; a form to save a new version (one step per line, an optional rubric per request type); a form to pick criteria versions and labelled runs; the evaluation's alignments; and the selected alignment side by side. That view polls every 5 seconds while results are pending.
 
 Every number is from the API; the page computes none.
@@ -115,7 +122,7 @@ Every number is from the API; the page computes none.
 |---|---|
 | PL14.T1 `test_pl14_t1_importing_the_ollama_run_shows_18_of_23_and_its_5_disagreements` | Ingesting `reports/judge-ollama` with no manifest gives one calibration row: `ollama`, `qwen2.5:7b`, criteria `"1"`, 18 of 23, and exactly the five disagreements of judge-results.md. `wrong-order` shows the rules' FAIL beside the judge's pass |
 | PL14.T1, core | The same 18 of 23 and the same five runs from `report.json`; precision 0.9 and recall 0.692 for fail |
-| PL14.T2 `test_pl14_t2_two_criteria_versions_side_by_side_and_verdicts_unchanged` | Versions `"1"` and a candidate with a lookup rubric run over the 23 labelled examples (46 jobs, fake judge). Both tables are complete, the lookup rubric stops failing `underused_disks/good-1`, and run verdicts, stored reports, judge results and the run's judge status are identical |
+| PL14.T2 `test_pl14_t2_two_criteria_versions_side_by_side_and_verdicts_unchanged` | Versions `"1"` and a candidate with a lookup rubric run over the 23 labelled examples (46 jobs, fake judge). Both tables are complete, the lookup rubric no longer fails `underused_disks/good-1`, and run verdicts, stored reports, judge results and the run's judge status are identical |
 | PL14.R3 | A per-type rubric replaces the steps for that type only, and makes a different version |
 | PL14.R4 | The same request returns the same alignment, one job, one audit row |
 | PL14.R5 | Same text is the same version (200); `evals_app` cannot update `judge_criteria` |
@@ -127,7 +134,7 @@ Every number is from the API; the page computes none.
 
 ## Not verified
 
-- A real model running a candidate rubric. The service tests use a fake judge. DeepEval gets the steps through GEval's own `evaluation_steps`, as the J1 rubric always has.
+- A real model with a candidate rubric. The service tests use a fake judge. DeepEval gets the steps through GEval's own `evaluation_steps`, as the J1 rubric always has.
 - A chart with many evaluations. The seeded data has one judged evaluation, so the chart shows one point. Tests and a screenshot cover that case and two points.
 
 ## Done later
@@ -136,4 +143,4 @@ Backlog B11 ([11-judge-criteria.md](../backlog/11-judge-criteria.md)) closed the
 
 - The CLI judges with a candidate from a file: `--judge-criteria FILE`.
 - The service's judge job takes an optional `criteria_version`.
-- A suggested rubric ships, not switched on: `judge-criteria/suggested-lookup.json`, where a short, correct answer to a question needs no next step. Adopting it is still the owner's choice.
+- A suggested rubric ships, not switched on: `judge-criteria/suggested-lookup.json`, where a short, correct answer to a question needs no next step. The owner still decides if it is adopted.
