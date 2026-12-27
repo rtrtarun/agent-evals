@@ -1,6 +1,14 @@
 # Implementation notes
 
-One page per implementation stage: why the change was needed, its high-level design (HLD), its low-level design (LLD), how it was verified, and where it differs from the plan. Read them in order to follow how the platform grew, and why each piece exists.
+There is one page for each implementation stage. Each page gives:
+
+- why the change was necessary;
+- its high-level design (HLD);
+- its low-level design (LLD);
+- how it was checked;
+- where it is different from the plan.
+
+Read them in order to follow how the platform grew, and why each piece exists.
 
 | Milestone | Plan | Stage notes |
 |---|---|---|
@@ -14,9 +22,9 @@ The plans in [milestones/](../milestones/README.md) say what was intended. These
 
 Each stage note has the same parts:
 
-1. **Why.** The technical problem the stage solves, and what would go wrong without it.
+1. **Why.** The technical problem that the stage solves, and what goes wrong without it.
 2. **High-level design.** Where the change sits among the parts, with a diagram.
-3. **Low-level design.** Modules, functions, data formats, algorithms and error handling.
+3. **Low-level design.** Modules, functions, data formats, algorithms and error paths.
 4. **Alternatives.** What else was considered, and why it was not chosen.
 5. **Verification.** The tests by spec id, and the checks that were run.
 6. **Changes for users.** New commands, options and files.

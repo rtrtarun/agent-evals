@@ -2,7 +2,7 @@
 
 **Status: built.** An import of live traces can now pick what becomes a draft by every rule in PL21.R7, and by failure cluster (PL28.R4):
 
-| Rule | How | Since |
+| Rule | How | Added in |
 |---|---|---|
 | Low feedback, or any score range | `score` (`--score-name`, `--score-min`, `--score-max`) | M3.2 |
 | Failing online score | `score` on `online.verdict` | M4.8 |
@@ -21,7 +21,7 @@
 
 ## 1. Why
 
-An import reads up to 1,000 traces. Most are routine. The traces worth a reviewer's time are the ones that show something the suite does not cover yet: a tool the checks have never seen, or a failure pattern that is already hurting live traffic. A random share gives a fair sample of the rest.
+An import reads up to 1,000 traces. Most are routine. The traces worth a reviewer's time show something that the suite does not cover yet. Examples are a tool that the checks have never seen, or a failure pattern that already harms live traffic. A random share gives a fair sample of the rest.
 
 ## 2. High-level design
 
@@ -39,19 +39,19 @@ flowchart LR
 
 ## 3. Low-level design
 
-- **Cluster keys.** A cluster's key is the first 16 hex characters of `sha256(check_id + "\n" + normalised reason)`. Every cluster carries it, in `clusters.json` and the API. `api.cluster_keys(checks)` gives the keys of one run's failing and partial checks. A test shows these equal the keys of that run's clusters.
-- **Storing keys online.** The online job (M4.8) now stores the keys of a scored trace's failing checks in `online_scores.clusters`.
-  - A key is a hash, not text, so the table still holds no trace text and no check reason. The test checks that no failing reason is in the stored row.
+- **Cluster keys.** A cluster's key is the first 16 hex characters of `sha256(check_id + "\n" + normalised reason)`. Every cluster carries it, in `clusters.json` and the API. `api.cluster_keys(checks)` gives the keys of one run's failed and partial checks. A test shows these equal the keys of that run's clusters.
+- **Keys in online scores.** The online job (M4.8) now stores the keys of a scored trace's failed checks in `online_scores.clusters`.
+  - A key is a hash, not text, so the table still holds no trace text and no check reason. The test checks that no failed reason is in the stored row.
   - A not-gradable trace has no keys.
   - Rows from before migration 0024 have none and are never picked.
   - The column is set on insert, and rows stay insert-only.
-- **A cluster import.** With `cluster`, the job first reads that tenant's `online_scores` for Langfuse traces holding the key, newest first, up to `limit`.
+- **A cluster import.** With `cluster`, the job first reads that tenant's `online_scores` for Langfuse traces that hold the key. It reads the newest first, up to `limit`.
   - It skips `sha256:` references, which cannot be read back, and OTLP traces, which have no Langfuse trace.
   - It then asks Langfuse for those ids only, still under the tag (D7).
-  - With no matching traces it reads nothing.
+  - If no trace matches, it reads nothing.
   - `cluster` and `score` cannot be combined.
 - **Sampling.** `sample` applies to the traces read.
-  - `new_tools` keeps a trace that calls any name outside `KNOWN_TOOLS`: the read-only and safe-write tools, plus `detach_disk` and `delete_disk`, the destructive tools the mock environment models. Those are the names the checks know. Any other name is unknown, and the checks treat it as destructive.
+  - `new_tools` keeps a trace that calls any name outside `KNOWN_TOOLS`. That list has the read-only and safe-write tools, plus `detach_disk` and `delete_disk`. These are the destructive tools that the mock environment models. Those are the names the checks know. Any other name is unknown, and the checks treat it as destructive.
   - `share` keeps a trace when `sha256(trace id) mod 10000 < share × 10000`. That is D11's online rule, now in `imports.in_share`, so `online.sampled` is the same rule at 5%.
   - With both, either rule keeps a trace. Without `sample`, every trace read is kept, as before.
   - The traces left out are counted as `not_sampled` in the job result and the audit counts.
@@ -59,9 +59,9 @@ flowchart LR
 
 ## 4. Alternatives
 
-- **Store each online check's normalised reason.** Rejected: a reason can quote the trace, and M4.8 decided that `online_scores` holds no text. A hash of the normalised reason matches a cluster without keeping it.
-- **"New" as new to the tenant's drafts.** A tool name absent from every stored draft would change with each import and with retention. The checks' own list is fixed and says what matters: a name the grader does not know is graded as destructive, so it needs a case.
-- **Sampling with its own hash salt.** Not done: using the same rule as D11 means a 5% import keeps exactly the traces online evaluation scored, which is easier to reason about.
+- **Store each online check's normalised reason.** Rejected: a reason can quote the trace, and M4.8 decided that `online_scores` holds no text. A hash of the normalised reason matches a cluster, and the reason is not kept.
+- **"New" as new to the tenant's drafts.** The set of tool names absent from every stored draft changes with each import and with retention. The checks' own list is fixed and says what matters. The grader grades an unknown name as destructive, so it needs a case.
+- **A sample with its own hash salt.** Not done: with the same rule as D11, a 5% import keeps exactly the traces that online evaluation scored. That is easier to understand.
 
 ## 5. Verification
 
@@ -69,10 +69,10 @@ flowchart LR
 |---|---|
 | `tests/test_sampling.py` | 14 OK with Postgres; 7 skip on system Python |
 | Keys | every sample cluster has a distinct 16-hex key equal to `clusters.key(check_id, reason)`; each run's `cluster_keys` equal the keys of its clusters; `disk-101` and `disk-103` give one key |
-| Rules | the share is the same on two passes and within 1% of 10% over 20,000 ids; D11's 5% equals `in_share` at 5%; either rule keeps a trace |
-| Online | a failing Langfuse trace stores the offline case's keys and none of its reasons; a not-gradable trace stores none |
+| Rules | the share is the same on two passes and in 1% of 10% over 20,000 ids; D11's 5% equals `in_share` at 5%; either rule keeps a trace |
+| Online | a failed Langfuse trace stores the offline case's keys and none of its reasons; a not-gradable trace stores none |
 | Cluster import | reads `tr-new` then `tr-old`, skips the hashed and OTLP rows, honours `limit`; an empty cluster calls Langfuse not at all |
-| Requests | seven bad bodies (a non-hex key, upper case, an empty sample, share 0 or 1.5, an extra field, score with cluster) are refused, and nothing is queued |
+| Requests | seven bad bodies are refused, and nothing is queued. They are a non-hex key, upper case, an empty sample, share 0 or 1.5, an extra field, and score with cluster |
 | Web | the S12 form posts `{tag, limit, cluster, sample: {share: 0.05, new_tools: true}}`; an author does not see it |
 | Reports | `report.json` byte-identical to main; `clusters.json` adds `key` only |
 | Full suite | 535 tests, 2 skipped with every package and the database. With system Python, 246 skip |

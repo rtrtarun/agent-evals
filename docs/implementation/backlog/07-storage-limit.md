@@ -1,6 +1,6 @@
 # B7 Storage limit per tenant (PL1.R5)
 
-**Status: built.** A service admin can cap how much a tenant keeps. The worker measures every tenant once an hour. At the limit, new writes stop with `507 storage_full` until data is deleted or the limit is raised. PL1.R5 asks for three limits: evaluations per hour (M2.2), judge spend per day (M4.5), and storage, which is this stage.
+**Status: built.** A service admin can cap how much a tenant keeps. The worker measures every tenant every hour. At the limit, new writes stop with `507 storage_full` until data is deleted or the limit is raised. PL1.R5 asks for three limits: evaluations per hour (M2.2), judge spend per day (M4.5), and storage, which is this stage.
 
 | | |
 |---|---|
@@ -28,30 +28,30 @@ flowchart LR
 
 ## 3. Low-level design
 
-- **Measuring.** `measure_storage` sums `pg_column_size(row)` over every table in `DELETE_ORDER` and the audit tables, grouped by tenant. It runs as `evals_platform`, in `tenants.py`, the one module allowed to leave the tenant scope.
+- **Measurement.** `measure_storage` sums `pg_column_size(row)` over every table in `DELETE_ORDER` and the audit tables, grouped by tenant. It runs as `evals_platform`, in `tenants.py`, the one module permitted to leave the tenant scope.
   - The worker's tick calls it every minute. It measures only when the oldest measurement is an hour old, or when a tenant has none yet.
   - Each tenant's row is replaced. A measurement is a gauge, not a result, so the insert-only rule for results does not apply.
-  - The figure is the size of the row data. It leaves out indexes, TOAST overhead and dead rows, so it is less than the disk use, but it grows with what the tenant stores. That is what the limit needs.
+  - The figure is the size of the row data. It leaves out indexes, TOAST overhead and dead rows, so it is less than the disk use. But it grows with what the tenant stores. That is what the limit needs.
 - **The limit.** `storage_mb` sits with the other limits in `tenant_limits`, set by a service admin through `PUT /tenants/{id}/limits` and audited as `tenant.limits`. Null means no limit.
 - **The check.** `check_storage` reads the limit and the last measurement, one row each. With no limit, or no measurement yet, the write goes on. At `bytes ≥ storage_mb × 1 MiB` it raises `StorageFull`, which the app answers with `507 storage_full` and a message that says what to do.
 - **Where it applies.** Every request that makes a tenant's data grow:
   - `POST /evaluations`, after the hourly limit;
-  - `POST /imports` and `POST /drafts/generate`, before queueing;
+  - `POST /imports` and `POST /drafts/generate`, before the job is queued;
   - `POST /online/traces`.
-  - The online poll skips a full tenant and logs `online.storage_full`. It leaves the cursor where it was, so the traces are read once there is room.
-- **Not checked.** Reading, deleting and the judge are not checked. Judge results are small, and judge spend has its own limit. The operator's `ingest` and `import-traces` commands are not checked either: the operator runs the server.
+  - The online poll skips a full tenant and logs `online.storage_full`. It leaves the cursor where it was, so the traces are read after there is room.
+- **Not checked.** Reads, deletes and the judge are not checked. Judge results are small, and judge spend has its own limit. The operator's `ingest` and `import-traces` commands are not checked either: the operator runs the server.
 
 ## 4. Alternatives
 
-- **Measure at every write.** Rejected: summing a large tenant's rows on each request would make writes slow as the tenant grows. One hourly scan per tenant table costs little on the M2 VM, and a check reads one row.
-- **Count bytes as rows are inserted.** Rejected: there are a dozen insert sites, and retention and tenant deletes would all have to subtract. A periodic measurement is always right after the next tick.
+- **Measure at every write.** Rejected: a sum of a large tenant's rows on each request makes writes slow as the tenant grows. One hourly scan per tenant table costs little on the M2 VM, and a check reads one row.
+- **Count bytes as rows are inserted.** Rejected: there are a dozen insert sites, and retention and tenant deletes must all subtract. A periodic measurement is always right after the next tick.
 - **`pg_total_relation_size` per table.** Not per tenant: tenants share tables.
 
 ## 5. Verification
 
 | Test | Shows |
 |---|---|
-| `test_pl1_r5_storage_is_measured_per_tenant_once_an_hour` | An evaluation adds bytes. Every tenant is measured. A second call within the hour measures nothing, but a new tenant is measured at once. `GET /tenants` shows the bytes and the time |
+| `test_pl1_r5_storage_is_measured_per_tenant_once_an_hour` | An evaluation adds bytes. Every tenant is measured. A second call in the hour measures nothing, but a new tenant is measured immediately. `GET /tenants` shows the bytes and the time |
 | `test_pl1_r5_a_storage_limit_stops_writes_at_the_last_measurement` | Not measured yet: the write goes through. Under the limit: it goes through. At 2 MiB of 2 MiB: `POST /evaluations` and `POST /imports` get 507 `storage_full`, and no job is queued. Another tenant is not affected. A limit of 0 is refused. Lifting the limit lets writes through |
 | `test_pl1_r5_a_full_tenant_is_not_polled_and_keeps_its_cursor` | The poll reads nothing from Langfuse, logs `online.storage_full` and leaves the cursor. `POST /online/traces` gets 507. Lifted, the poll queues the trace |
 | `test_pl15_r3_...` (updated) | The limits response includes `storage_mb` |
@@ -61,10 +61,10 @@ flowchart LR
 ## 6. Changes for users
 
 - Service admins set "Storage MiB" next to the other limits in Settings, and see each tenant's last measurement.
-- A tenant at its limit gets `507 storage_full` on new evaluations, imports, draft generation and online traces. Existing data stays readable, and deletes still work.
+- A tenant at its limit gets `507 storage_full` on new evaluations, imports, draft generation and online traces. Current data stays readable, and deletes still work.
 
 ## 7. Limits
 
-- The measurement is up to an hour old, so a tenant can pass its limit by up to an hour of writes.
+- The measurement is up to an hour old. Because of this, a tenant can pass its limit by up to an hour of writes.
 - Jobs queued before the limit was reached still run and store their results.
 - Row bytes, not disk bytes: indexes and bloat are not counted. The limit is a fair share between tenants, not a disk quota.

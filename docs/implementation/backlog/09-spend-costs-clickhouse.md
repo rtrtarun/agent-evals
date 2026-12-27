@@ -2,9 +2,9 @@
 
 **Status: built.** Three leftovers of M4.2 and M4.5:
 
-- `/metrics` reports judge spend: in total, since each tenant's local midnight, and the daily limit.
+- `/metrics` reports judge spend: in total, from each tenant's local midnight, and the daily limit.
 - `GET /api/v1/evaluations/{id}/costs` sums the assistant's recorded cost and latency per version. S2 shows the result under the runs.
-- Grafana gains Langfuse's ClickHouse as a second data source (PL6.R4), with a score-trend dashboard. It reads as a ClickHouse user that may only read the `scores` table.
+- Grafana gains Langfuse's ClickHouse as a second data source (PL6.R4), with a score-trend dashboard. It reads as a ClickHouse user that can only read the `scores` table.
 
 | | |
 |---|---|
@@ -16,8 +16,8 @@
 
 ## 1. Why
 
-- **Spend.** M4.5 capped judge spend per tenant per day. The cap was only visible in the admin list. An operator could not graph it or alert before a tenant hit it.
-- **Cost and latency.** M4.5 stored the assistant's cost and latency on each run and showed them per run. Comparing two prompt versions on cost meant adding them up by hand.
+- **Spend.** M4.5 capped judge spend per tenant per day. The cap was only visible in the admin list. An operator was not able to graph it or alert before a tenant hit it.
+- **Cost and latency.** M4.5 stored the assistant's cost and latency on each run and showed them per run. To compare two prompt versions on cost, a person added them up by hand.
 - **Score trends.** The Langfuse export (B3) and the annotation-queue mirror (B8.2) put scores in Langfuse. Langfuse keeps them in ClickHouse. PL6.R4 asks for Grafana to read them there, beside the service's own metrics.
 
 ## 2. Spend in `/metrics`
@@ -25,7 +25,7 @@
 | Metric | Type | Labels | Value |
 |---|---|---|---|
 | `evals_judge_spend_usd_total` | counter | tenant, model | USD of every stored judge call. A call with no price adds 0 |
-| `evals_judge_spend_today_usd` | gauge | tenant | USD since the tenant's local midnight, computed as the daily limit computes it (`spend.py`) |
+| `evals_judge_spend_today_usd` | gauge | tenant | USD from the tenant's local midnight, computed as the daily limit computes it (`spend.py`) |
 | `evals_judge_limit_usd` | gauge | tenant | The daily limit, only where one is set |
 
 - Like every other number, they come from `evals_metrics()` at scrape time. Migration 0029 replaces the function with the same body plus three `UNION ALL` parts. 0017 is not edited.
@@ -63,7 +63,7 @@ flowchart LR
 - **The user.** `clickhouse-grafana-user.xml` adds a `grafana` user to Langfuse's ClickHouse:
   - its password comes from `GRAFANA_CLICKHOUSE_PASSWORD`;
   - its only grant is `SELECT ON default.scores`;
-  - its profile is `readonly = 2`, which allows query settings but no write or DDL, with 30 s and 100,000 rows per query.
+  - its profile is `readonly = 2`. That permits query settings but no write or DDL, with 30 s and 100,000 rows per query.
 - **The network.** `docker-compose.grafana.yml` mounts that file and joins ClickHouse to `agent-evals-langfuse`, a network the VM stack creates for Grafana. No port is published. Start the VM stack first.
 - **The data source** has the fixed uid `langfuse-clickhouse` and reads `LANGFUSE_CLICKHOUSE_HOST`, `_PORT`, `_USER` and `_PASSWORD`. Unset, it exists and its panels say they cannot connect. The other dashboards are not affected.
 - **The dashboard** "Langfuse score trends" has a project picker (the project ids in `scores`) and five panels:
@@ -76,23 +76,23 @@ flowchart LR
 
 ## 5. Alternatives
 
-- **Pull the scores into the service's Postgres.** That is a second copy, with a sync job to keep current. Reading in place is what PL6.R4 asks for.
+- **Pull the scores into the service's Postgres.** That is a second copy, with a sync job to keep current. PL6.R4 asks for a read in place.
 - **Prometheus metrics from Langfuse.** Langfuse does not export scores as metrics.
 - **Langfuse's default ClickHouse user.** It can write and drop tables. A read-only user limited to one table costs one XML file.
-- **A cost summary in `report.json`.** Rejected in M4.5, and still: it would change the report's shape and its hash.
-- **Interpolated percentiles.** They would show latencies no run had.
+- **A cost summary in `report.json`.** Rejected in M4.5, and still rejected: it changes the report's shape and its hash.
+- **Interpolated percentiles.** They show latencies that no run had.
 
 ## 6. Verification
 
 | Test | Shows |
 |---|---|
 | `test_b9_judge_spend_today_and_the_daily_limit` (Postgres) | The counter sums every call by model (an unpriced call adds 0); today's gauge leaves out a call from two days ago; the limit gauge shows the limit |
-| `test_pl15_b9_cost_and_latency_per_version` (Postgres) | Per version: the counts, sum and mean of the costs (one run without one), and p50, p95 and max as the nearest-rank values of the runs listing; 404 for an unknown evaluation; nulls when nothing was recorded |
+| `test_pl15_b9_cost_and_latency_per_version` (Postgres) | For each version: the counts, sum and mean of the costs (one run has no cost). Also p50, p95 and max as the nearest-rank values of the runs listing. 404 for an unknown evaluation; nulls when nothing was recorded |
 | `test_pl6_r4_clickhouse_queries_read_scores_of_one_project_only` | Every panel query is a `SELECT` from `scores` only, filters by the quoted project, `is_deleted = 0` and the time range; the variable lists project ids |
 | The other `test_dashboards.py` tests | Four dashboards; each panel names its board's data source; every Prometheus metric named is exported, the new ones included |
 | Web | The table shows the API's figures, formatted; it is hidden when nothing is recorded |
 | PL1.T1, PL2.T1 in `test_team.py` | The new route is 404 for another tenant's evaluation and open to every role with `read` |
-| CI, Grafana job | ClickHouse 26.3.62.3 (the image Langfuse v4.105.0 pins), with the read-only user and Langfuse's own `scores` DDL seeded: the user reads `scores` and its `INSERT` is refused. Grafana 13.4.1 installs the plugin, loads the four dashboards with no missing data source, and `check.py --queries project=ci-project` runs all six ClickHouse queries through Grafana: each returns rows |
+| CI, Grafana job | ClickHouse 26.3.62.3 (the image Langfuse v4.105.0 pins), with the read-only user and Langfuse's own `scores` DDL. The user reads `scores`, and its `INSERT` is refused. Grafana 13.4.1 installs the plugin and loads the four dashboards with no absent data source. `check.py --queries project=ci-project` runs all six ClickHouse queries through Grafana, and each returns rows |
 
 Run by hand on the development machine before the push, with the same containers:
 
