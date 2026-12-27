@@ -1,6 +1,6 @@
 # agents.md
 
-The operating manual for every AI agent and contributor in this repository. Claude Code loads it through `CLAUDE.md`.
+The work manual for every AI agent and contributor in this repository. Claude Code loads it through `CLAUDE.md`.
 
 ## 1. Authority
 
@@ -10,9 +10,14 @@ When sources disagree, the higher one wins:
 2. This file.
 3. `docs/specification.md`.
 4. Skills (`.claude/skills/`) and subagents (`.claude/agents/`).
-5. Other files in `docs/`. `docs/archive/` is history; do not implement from it.
+5. Other files in `docs/`. `docs/archive/` is history; do not build from it.
 
-The owner decides: scope, changes to the frozen specification, adding a dependency, and anything that leaves the machine.
+The owner decides:
+
+- scope;
+- changes to the frozen specification;
+- a new dependency;
+- anything that leaves the machine.
 
 ## 2. What this repository is
 
@@ -31,7 +36,10 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 ## 4. Standards
 
 - Plan before code, and wait for approval for a new phase.
-- Python 3.10+. `evalsuite/` is standard library only, with three optional exceptions, each imported only when asked for: the judge (`requirements-judge.txt`, `--judge`), Langfuse (`requirements-langfuse.txt`, `--langfuse` and `versions --from-langfuse`, Python 3.11+) and the pytest plugin (`requirements-pytest.txt`, `-p evalsuite.pytest_plugin`).
+- Python 3.10+. `evalsuite/` is standard library only, with three optional exceptions. Each is imported only on request:
+  - the judge (`requirements-judge.txt`, `--judge`);
+  - Langfuse (`requirements-langfuse.txt`, `--langfuse` and `versions --from-langfuse`, Python 3.11+);
+  - the pytest plugin (`requirements-pytest.txt`, `-p evalsuite.pytest_plugin`).
 - `evalservice/` is the optional service (D17): FastAPI and psycopg 3, pinned in `requirements-service.txt`. It calls only `evalsuite.api`, and `evalsuite` never imports it. Stored results are insert-only; schema changes are new files in `evalservice/migrations/`, never edits.
 - `web/` is the React UI (D1). It shows only what `/api/v1` returns and computes no verdict or count. Recorded text is always text, never HTML; ESLint bans the HTML-injection APIs. Dependencies are exact pins in `package-lock.json`, installed with `npm ci`. After an API change, regenerate `web/openapi.json` and `src/api/schema.ts` (`python -m evalservice openapi`, `npm run types`).
 - One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
@@ -39,7 +47,7 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 - Every check has tests for pass, fail and not applicable. Every bug fix adds a regression test.
 - Use specification IDs (FR, C, P, S) in tests and commits.
 - Documentation changes with the code, in the same commit.
-- Sentence case, short plain sentences. Say what is verified and what is not.
+- Sentence case, short plain sentences. Say what is checked and what is not.
 - Write documentation in ASD-STE100 Simplified Technical English:
   - Sentences have a maximum of 20 words in procedures and lists, and 25 words in descriptions. Paragraphs have a maximum of 6 sentences.
   - Use the active voice and the simple tenses. Give instructions in the imperative.

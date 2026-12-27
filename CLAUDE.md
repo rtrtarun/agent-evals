@@ -4,7 +4,7 @@ Claude Code loads this file at the start of every session. The project rules liv
 
 @agents.md
 
-Keep rules in `agents.md`, not here, so they can't drift.
+Keep rules in `agents.md`, not here, so they cannot drift.
 
 ## Claude Code setup
 
