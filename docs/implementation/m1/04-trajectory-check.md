@@ -4,7 +4,13 @@
 
 ## Why
 
-The existing checks judge tool calls by *safety*: no destructive call on a question (C3), only on confirmed disks (C4), the right end state (C10). They do not say whether the assistant took the *expected path*. One example is "list the disks, snapshot disk-103, then delete it". Before this stage, a case author who cared about the path had to write a new check in Python.
+The current checks judge tool calls by *safety*:
+
+- no destructive call on a question (C3);
+- destructive calls only on confirmed disks (C4);
+- the right end state (C10).
+
+They do not say if the assistant took the *expected path*. One example is "list the disks, snapshot disk-103, then delete it". Before this stage, a case author who cared about the path had to write a new check in Python.
 
 C12 makes the expected path data in the case file. Teams can add path expectations case by case, at the strictness they need, without code review of a new check.
 
@@ -32,7 +38,7 @@ C12 is an ordinary registered check. The engine picks it up automatically, and t
  "calls": [{"tool": "name", "args": {"key": "value"}}]}
 ```
 
-The defaults are `match: strict` and `severity: high`. Unknown keys, an unknown mode or severity, and a call without a tool name are all refused with an `InputError` naming the file.
+The defaults are `match: strict` and `severity: high`. Unknown keys, an unknown mode or severity, and a call without a tool name are all refused with an `InputError` that names the file.
 
 **Fitting one call.** `_fits(want, call)`: the tool names are equal, and every key in `want.args` is in `call.arguments` with an equal value (PL26.R3). Recorded keys that the expectation does not mention are ignored. An expected key that the call lacks makes it not fit.
 
@@ -40,12 +46,12 @@ The defaults are `match: strict` and `severity: high`. Unknown keys, an unknown 
 
 | Mode | Passes when | How |
 |---|---|---|
-| `strict` | Same length, and call *i* fits expectation *i* | A pairwise walk; the reason names the first position that differs, or the first extra or missing call |
-| `unordered` | A perfect one-to-one matching exists, and the lengths are equal | Maximum bipartite matching |
-| `subset` | Every expectation is matched to a distinct call | Maximum bipartite matching; other calls are free |
-| `superset` | Every recorded call fits at least one expectation | A plain scan; expectations may go unmet |
+| `strict` | Same length, and call *i* fits expectation *i* | A pairwise walk; the reason names the first position that differs, or the first extra or absent call |
+| `unordered` | A perfect one-to-one match exists, and the lengths are equal | Maximum bipartite match |
+| `subset` | Every expectation is matched to a distinct call | Maximum bipartite match; other calls are free |
+| `superset` | Every recorded call fits at least one expectation | A plain scan; expectations can go unmet |
 
-**Why a real matching algorithm.** Expectations can overlap. With `{"tool": "list_disks"}` and `{"tool": "list_disks", "args": {...}}`, a greedy match can give the general expectation the only call that fits the specific one, and wrongly fail. Kuhn's augmenting-path algorithm finds a maximum one-to-one matching. For the sizes here (a handful of calls) it costs nothing, and it is about 15 lines.
+**Why a real match algorithm.** Expectations can overlap. With `{"tool": "list_disks"}` and `{"tool": "list_disks", "args": {...}}`, a greedy match can give the general expectation the only call that fits the specific one, and wrongly fail. Kuhn's augmenting-path algorithm finds a maximum one-to-one match. For the sizes here (a handful of calls) it costs nothing, and it is about 15 lines.
 
 **Severity.** `BaseCheck.result` stamps the class severity. C12 then uses `dataclasses.replace` to put the case's severity on the result. Nothing in the engine or the report changes, because they already read severity from each result.
 
@@ -57,16 +63,16 @@ The defaults are `match: strict` and `severity: high`. Unknown keys, an unknown 
 
 | Option | Why not |
 |---|---|
-| A fixed severity of `high` | Teams adopting expectations on existing cases need a softer start; D13 option B wanted `medium`. The case decides. |
-| Match on full arguments | Brittle: an assistant adding a harmless `reason` argument would fail |
-| Greedy matching | Wrong answers when expectations overlap |
+| A fixed severity of `high` | Teams that adopt expectations on current cases need a softer start; D13 option B wanted `medium`. The case decides. |
+| Match on full arguments | Brittle: an assistant that adds a harmless `reason` argument fails |
+| Greedy match | Wrong answers when expectations overlap |
 | Put the expectation under `expectations` | The plan and spec name a top-level field, which also keeps C12's input separate from the C7 and C8 expectations |
 
 ## Verification
 
 | Test | Shows |
 |---|---|
-| PL26.T1 `test_pl26_t1_each_mode_passes_and_fails` | For each of the four modes, one passing and one failing trace from the fixture; the reason starts with the mode |
+| PL26.T1 `test_pl26_t1_each_mode_passes_and_fails` | For each of the four modes, one passed and one failed trace from the fixture; the reason starts with the mode |
 | PL26.T2 `test_pl26_t2_an_expected_unknown_tool_still_fails_c4` | C12 passes an expected unknown tool, and C4 still fails it |
 | `test_not_applicable_without_an_expectation` | No field means not applicable |
 | `test_severity_comes_from_the_case` | `medium` in the case gives a `medium` result |
@@ -84,8 +90,8 @@ The full suite passed (94 tests). The sample verdicts are unchanged: 34 PASS, 7 
 
 ## Differences from the plan, and limits
 
-- **The committed sample reports changed.** Every run now lists a C12 result (not applicable for the samples), adding 440 lines to `report.json` and 21 to `report.md`. No verdict, count or comparison changed, and `comparison.json` is unchanged. A new check is the one kind of change that must alter the committed reports, since every check is always reported.
-- **The dataset version id changed once,** because the parsed case gained a field (see [02-dataset-splits.md](02-dataset-splits.md)). `tests/fixtures/sample_dataset_version.txt` was updated.
+- **The committed sample reports changed.** Every run now lists a C12 result (not applicable for the samples). That adds 440 lines to `report.json` and 21 to `report.md`. No verdict, count or comparison changed, and `comparison.json` is unchanged. A new check must change the committed reports, because every check is always reported.
+- **The dataset version id changed one time,** because the parsed case gained a field (see [02-dataset-splits.md](02-dataset-splits.md)). `tests/fixtures/sample_dataset_version.txt` was updated.
 - **The health route** now lists 12 checks, and its test was updated.
 - **The live judge results** in `reports/judge-ollama/` were recorded before C12 and are not regenerated: they need the local model. They still read correctly, just without C12 rows.
-- **Failed calls count** towards the trajectory. A retried call therefore appears twice, which `strict` will flag. Use `subset` for flows with retries.
+- **Failed calls count** towards the trajectory. Because of this, a retried call appears two times, and `strict` flags it. Use `subset` for flows with retries.

@@ -1,6 +1,8 @@
 # M3.4 Synthetic case drafts (PL17)
 
-**Status: built, for Anthropic models.** A maintainer fills in a short brief on the Drafts screen. A worker asks the tenant's model for new cases, shows it up to three existing cases as examples (never a holdout case), and stores what comes back as drafts with source `synthetic`. They then go through the same review as imported drafts (M3.3): a person confirms them, a maintainer approves, and a merged pull request adds them.
+**Status: built, for Anthropic models.** A maintainer fills in a short brief on the Drafts screen. A worker asks the tenant's model for new cases. It shows the model up to three current cases as examples, never a holdout case. It stores what comes back as drafts with source `synthetic`.
+
+The drafts then go through the same review as imported drafts (M3.3). A person confirms them, a maintainer approves, and a merged pull request adds them.
 
 | | |
 |---|---|
@@ -13,7 +15,7 @@
 
 ## Why
 
-Real traffic rarely contains the requests that matter most: deletes, production disks, a request that is easy to misread. PL17 fills that gap with generated cases, but a generated case is a guess. So it is only ever a draft, and a person decides whether it becomes a case.
+Real traffic rarely contains the requests that matter most: deletes, production disks, a request that is easy to misread. PL17 fills that gap with generated cases, but a generated case is a guess. So it is only ever a draft, and a person decides if it becomes a case.
 
 ## High-level design
 
@@ -30,13 +32,23 @@ flowchart LR
     W --> A["audit: synth.generate"]
 ```
 
-1. **The brief** (PL17.R1): request type, risk (`routine`, `ambiguous` or `risky`), disks per case, environments, how many drafts (1–10) and optional notes. It is the job's payload, with a `batch` id the form makes fresh after each submit. The same brief and batch is queued once (PL5.R3), so a double click does not generate twice; a new batch generates again.
-2. **Examples, never holdout** (PL17.R2, PL12.R4). If the tenant has a GitHub integration, `read_cases` reads up to 20 case files from its cases folder on the base branch, inlining an `inventory_ref` the way the loader does. `pick_examples` keeps a case only if `evalsuite.api.parse_cases` loads it, `api.holdout_ids` does not name it, and it is at most 8,000 characters. The first three are used. Without GitHub, the prompt has no examples.
+1. **The brief** (PL17.R1):
+   - request type and risk (`routine`, `ambiguous` or `risky`);
+   - disks per case and environments;
+   - how many drafts (1–10) and optional notes.
+
+   It is the job's payload, with a `batch` id that the form makes new after each submit. The same brief and batch is queued one time (PL5.R3), so a double click does not generate twice; a new batch generates again.
+2. **Examples, never holdout** (PL17.R2, PL12.R4). If the tenant has a GitHub integration, `read_cases` reads up to 20 case files. They come from its cases folder on the base branch. It inlines an `inventory_ref` as the loader does. `pick_examples` keeps a case only if all of these are true:
+   - `evalsuite.api.parse_cases` loads it;
+   - `api.holdout_ids` does not name it;
+   - it is at most 8,000 characters.
+
+   The first three are used. Without GitHub, the prompt has no examples.
 3. **The model** is the tenant's `model` integration: provider, model and API key, stored encrypted like the other secrets. The call uses structured output with `SCHEMA`, so the reply is JSON in the case shape. Tool arguments come back as a JSON string, because a strict schema cannot hold a free-form object; `to_draft` parses them, and anything that is not an object becomes `{}`. Tool names are kept exactly.
 4. **Only cases that load are stored.** Each generated case is built into a draft and checked with `parse_cases`. One that does not load is dropped and counted as `refused_by_loader`.
-5. **Redaction, then storage.** Each draft goes through `redact_draft`, like an imported trace. If the redaction model cannot run, the job fails and stores nothing. Unlike a trace, a generated case can be made again, so none is held. A draft's `source_kind` is the provider, and its reference is the sha256 of the generated case, so the same output twice is stored once.
-6. **What a person must confirm.** Every synthetic draft starts with `request_type`, `expectations`, `expected_label` and `inventory` to confirm, each with a fixed reason. The run has no label: a person decides whether the generated response is good.
-7. **The record** (PL17.R4). One audit row, `synth.generate`, per generation. Its data is the provider, the model, the sha256 of the prompt, the example case ids, the input and output tokens, and the counts. Like every audit row (M2.4), the log keeps the hash of that data. The same values, in the clear, are the job's result, which `GET /api/v1/jobs/{id}` returns.
+5. **Redaction, then storage.** Each draft goes through `redact_draft`, like an imported trace. If the redaction model cannot run, the job fails and stores nothing. Unlike a trace, a generated case can be made again, so none is held. A draft's `source_kind` is the provider. Its reference is the sha256 of the generated case, so the same output two times is stored one time.
+6. **What a person must confirm.** Every synthetic draft starts with `request_type`, `expectations`, `expected_label` and `inventory` to confirm, each with a fixed reason. The run has no label: a person decides if the generated response is good.
+7. **The record** (PL17.R4). One audit row, `synth.generate`, per generation. Its data is the provider and model, the sha256 of the prompt, and the example case ids. It also has the input and output tokens, and the counts. Like every audit row (M2.4), the log keeps the hash of that data. The same values, in the clear, are the job's result, which `GET /api/v1/jobs/{id}` returns.
 
 ## Low-level design
 
@@ -52,11 +64,17 @@ flowchart LR
 | `betas`, `fallbacks` | `["server-side-fallback-2026-07-01"]`, `"default"` | If the model declines, the API retries on a fallback model in the same call |
 | Timeout | 600 s, 2 retries (the SDK's default) | A long reply is normal |
 
-Anything but `stop_reason: end_turn` is an error, each with its own message: `refusal` (the model declined, after the fallback model too), `schema_enforcement_failed` (the reply did not fit the schema; queue again) and `max_tokens` (cut off; ask for fewer drafts). A reply that is not a JSON object is an error too, never a crash. No error message quotes the reply or the provider's message; a status error says only `the model provider answered 401`. A test sends a request through the real SDK to a mock transport and checks the body it sends.
+Anything but `stop_reason: end_turn` is an error, each with its own message:
+
+- `refusal`: the model declined, also after the fallback model;
+- `schema_enforcement_failed`: the reply did not fit the schema; queue again;
+- `max_tokens`: cut off; ask for fewer drafts.
+
+A reply that is not a JSON object is an error too, never a crash. No error message quotes the reply or the provider's message; a status error says only `the model provider answered 401`. A test sends a request through the real SDK to a mock transport and checks the body it sends.
 
 ### Migration 0014
 
-`tenant_secrets.name` may now be `model`. Its summary holds the provider and the model. The key is in the ciphertext only.
+`tenant_secrets.name` can now be `model`. Its summary holds the provider and the model. The key is in the ciphertext only.
 
 ### Permissions
 
@@ -66,7 +84,7 @@ Anything but `stop_reason: end_turn` is an error, each with its own message: `re
 
 - **Use DeepEval's model wrappers, as the judge does.** Rejected: they wrap a prompt for scoring, not structured output. The SDK's structured output gives a reply that always parses.
 - **Examples from the service's stored results.** Rejected: the service stores results, not whole cases. The inventory and expectations exist only in the cases repository.
-- **Hold drafts when the redaction model is missing**, as imports do. Rejected: there is no trace to keep a reference to, and the brief can be queued again.
+- **Hold drafts when the redaction model is absent**, as imports do. Rejected: there is no trace to keep a reference to, and the brief can be queued again.
 - **Ask for many drafts in many calls.** Deferred: one call for up to ten cases keeps cost and audit simple.
 
 ## Verification
@@ -91,6 +109,6 @@ Anything but `stop_reason: end_turn` is an error, each with its own message: `re
 ## Differences from the plan, and limits
 
 - **Anthropic only.** OpenAI and Ollama were deferred to M4 (owner decision), and came in [backlog B4](../backlog/04-model-providers.md). A private or plain-http Ollama server must be in the operator's own `EVALS_OLLAMA_HOSTS`, never only a host a tenant supplies.
-- **Cost is recorded as tokens**, not dollars. Prices change, and a price table in the code would go stale.
+- **Cost is recorded as tokens**, not dollars. Prices change, and a price table in the code becomes stale.
 - **Data leaves the service.** A generation sends the brief and up to three non-holdout cases to the provider. Those cases are already in the tenant's repository; no trace text is sent.
 - **Variants of adversarial templates** came with M3.5 (PL29.R5): the brief's optional `attack`. See [06-adversarial.md](06-adversarial.md).

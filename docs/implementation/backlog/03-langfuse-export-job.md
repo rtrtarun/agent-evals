@@ -13,7 +13,7 @@
 
 ## 1. Why
 
-The export ran only from the CLI, with keys in environment variables. A team using the service had to copy reports to a machine with the SDK and the keys. The M4 job queue was built for exactly this kind of networked work, but it had no handler, because the SDK was not allowed in the service image. The owner approved that on 2026-12-26.
+The export ran only from the CLI, with keys in environment variables. A team that used the service had to copy reports to a machine with the SDK and the keys. The M4 job queue was built for exactly this kind of network work. But it had no handler, because the SDK was not permitted in the service image. The owner approved that on 2026-12-26.
 
 ## 2. High-level design
 
@@ -37,8 +37,8 @@ flowchart LR
   - One row per case of an evaluation, filled at ingest, with insert-only rights.
   - Row-level security per tenant, and the same one-year retention as `judge_inputs`.
   - Included in tenant export and tenant delete.
-  - Ingesting the same reports again adds the rows to an evaluation stored before B3, as M4.1 did for judge inputs.
-- **Queueing.**
+  - A second ingest of the same reports adds the rows to an evaluation stored before B3. M4.1 did the same for judge inputs.
+- **Queue.**
   - `POST /api/v1/evaluations/{id}/export` needs `export.start` (maintainer) and the tenant's Langfuse integration (409 without it).
   - The job key is the sha256 of the tenant, the evaluation and the Langfuse host. So a second request returns the same job (`queued: false`), and a new host gets a new job.
   - One `export.queue` audit row records the host, not the keys.
@@ -48,24 +48,24 @@ flowchart LR
   - It then calls `evalsuite.api.export_langfuse`, the CLI's own code.
   - The result counts the dataset runs sent and skipped.
 - **Errors.**
-  - No integration, no evaluation, missing export inputs or a private host: dead at once, with the reason.
-  - A missing SDK: dead, naming `requirements-langfuse.txt`.
-  - Any SDK or network error: retried, and stored as its type name only, because the text could quote a key.
+  - No integration, no evaluation, absent export inputs or a private host: dead immediately, with the reason.
+  - An absent SDK: dead, and the error names `requirements-langfuse.txt`.
+  - Any SDK or network error: retried, and stored as its type name only, because the text can quote a key.
 - **Idempotent (PL5.R3).** The export skips dataset runs whose name, the version plus a hash of its runs, already exists. Items have stable ids. A retry or a second job adds nothing.
 
 ## 4. Alternatives
 
-- **Store the case files with each evaluation.** Rejected: more data than the export needs, and the case schema could change under stored rows. `export_inputs` holds exactly what the export sends.
+- **Store the case files with each evaluation.** Rejected: more data than the export needs, and the case schema can change under stored rows. `export_inputs` holds exactly what the export sends.
 - **Rebuild the cases from `judge_inputs`.** Rejected: those are text for the judge, and they do not include the acceptable answers.
-- **Call the Langfuse HTTP API without the SDK.** Rejected: it would duplicate `langfuse_export`, and the two could drift. The owner approved the SDK in the image.
+- **Call the Langfuse HTTP API without the SDK.** Rejected: it duplicates `langfuse_export`, and the two can become different. The owner approved the SDK in the image.
 
 ## 5. Verification
 
 - `test_exports.py`:
   - The plan from stored case data equals the plan from cases.
   - Every stored case has its export input.
-  - Queueing needs the integration, and is audited once and deduplicated.
-  - The job sends what the CLI sends (the same items and runs to a fake client), and a rerun skips every run.
+  - A queue request needs the integration. It is audited one time and deduplicated.
+  - The job sends what the CLI sends: the same items and runs to a fake client. A rerun skips every run.
   - An evaluation without export inputs is a dead letter that says what to do.
   - A private host is refused.
   - A Langfuse error is retried and stored without its text.
@@ -82,4 +82,4 @@ flowchart LR
 ## 7. Limits
 
 - Not run against a live Langfuse from the worker. The tests use the same fake client as the CLI export tests. The CLI export itself was checked against Langfuse 4.105.0 in Docker in M0.
-- Langfuse ingests in the background, so an export queued seconds after another may not see the first one's runs yet, and could send them twice. The job key stops a second job for the same host, but a retry after a partial send could still do this.
+- Langfuse ingests in the background. Because of this, an export queued seconds after another cannot see the first one's runs yet. It can send them two times. The job key stops a second job for the same host. But a retry after a partial send can still do this.

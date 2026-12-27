@@ -37,7 +37,7 @@ Langfuse agent-evals/examples: sent examples-cc801314; already there nothing
 Langfuse agent-evals/trials: sent v1-0cc6e81e, v2-ffec9485; already there nothing
 ```
 
-The suffix is a hash of that version's graded runs. Running the export again with the same results sends nothing. Changed results get a new name, so old and new runs sit side by side.
+The suffix is a hash of that version's graded runs. A second export with the same results sends nothing. Changed results get a new name, so old and new runs sit side by side.
 
 ## What you get
 
@@ -58,7 +58,7 @@ docker compose -p agent-evals-langfuse --env-file langfuse.env -f docker-compose
   -f docker-compose.override.yml -f docker-compose.grafana.yml up -d
 ```
 
-- **The user.** It adds a ClickHouse user, `grafana`, that may only read the `scores` table ([clickhouse-grafana-user.xml](clickhouse-grafana-user.xml)).
+- **The user.** It adds a ClickHouse user, `grafana`, that can only read the `scores` table ([clickhouse-grafana-user.xml](clickhouse-grafana-user.xml)).
 - **The network.** It joins ClickHouse to the network `agent-evals-langfuse`, so start the VM stack first. Nothing is published on the host.
 - **The dashboard** is "Agent evals: Langfuse score trends".
 

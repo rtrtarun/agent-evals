@@ -1,6 +1,6 @@
 # M2.5 Human review and draft pull requests (PL11)
 
-**Status: built.** The S8 queue screen and the S3 review panel come with the UI stage. Mirroring to a Langfuse annotation queue (PL11.R6, a should) is not built here. It came in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6).
+**Status: built.** The S8 queue screen and the S3 review panel come with the UI stage. A mirror to a Langfuse annotation queue (PL11.R6, lower priority) is not built here. It came in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6).
 
 | | |
 |---|---|
@@ -11,7 +11,7 @@
 
 ## Why
 
-Each evaluation already puts the runs that need a person's eye into a queue: borderline verdicts, trial groups that both pass and fail, and passes the judge flags. Until now that queue was a table at the end of `report.md`, and nothing recorded what a person thought of it.
+Each evaluation already puts the runs that need a person's eye into a queue. These are borderline verdicts, trial groups that both pass and fail, and passes that the judge flags. Until now that queue was a table at the end of `report.md`, and nothing recorded what a person thought of it.
 
 M2.5 lets people work through the queue in the service. The hard rule is PL11.R3: a review never changes a verdict. A person who thinks the grade is wrong proposes a change to the **cases**, as a draft pull request. The next evaluation shows the effect, and the history stays in git.
 
@@ -31,7 +31,7 @@ flowchart LR
 
 - **The queue comes from the report.** `evalsuite` decides what goes into it, as before. The service groups it and adds the reviews; it computes no item of its own.
 - **A review sits beside the results, never in them.** `reviews` and `draft_changes` reference an evaluation. The service still has no `UPDATE` or `DELETE` on any result table (PL2.T3 checks this).
-- **GitHub is called after the review is committed.** A slow or failing GitHub can never lose a review. The draft change records what happened.
+- **GitHub is called after the review is committed.** A slow or failed GitHub call can never lose a review. The draft change records what happened.
 
 ## Low-level design
 
@@ -40,9 +40,15 @@ flowchart LR
 | Table | Columns | Notes |
 |---|---|---|
 | `reviews` | `tenant_id`, `review_id`, `evaluation_id`, `case_id`, `version`, `run_id` (`''` for a trial group), `reviewer`, `decision`, `note`, `proposed_label`, `created_at` | Insert-only for the service. Foreign key to `evaluations` |
-| `draft_changes` | `tenant_id`, `draft_id`, `review_id`, `evaluation_id`, `case_id`, `proposal` (jsonb), `status`, `pr_url`, `error`, `created_at`, `updated_at` | The service may update only `status`, `pr_url`, `error` and `updated_at` (column grants) |
+| `draft_changes` | `tenant_id`, `draft_id`, `review_id`, `evaluation_id`, `case_id`, `proposal` (jsonb), `status`, `pr_url`, `error`, `created_at`, `updated_at` | The service can update only `status`, `pr_url`, `error` and `updated_at` (column grants) |
 
-Both tables have row-level security, the `platform` policy for tenant export and delete, and a D6 `retention` policy that follows their evaluation: they go when the evaluation is more than a year old. `tenants.DELETE_ORDER`, `tenants.EXPORT` and `retention.TABLES` list them before the result tables, since they reference evaluations. The catalogue test from M2.2 would fail if they were missing.
+Both tables have these protections:
+
+- row-level security;
+- the `platform` policy for tenant export and delete;
+- a D6 `retention` policy that follows their evaluation. They go when the evaluation is more than a year old.
+
+`tenants.DELETE_ORDER`, `tenants.EXPORT` and `retention.TABLES` list them before the result tables, because they reference evaluations. The catalogue test from M2.2 fails if they are absent.
 
 `run_id` is `''`, not NULL, for a trial group. That keeps it in the index and matches how `check_results` stores group checks. The API shows it as `null`, as the report does.
 
@@ -55,9 +61,9 @@ Both tables have row-level security, the `platform` policy for tenant export and
 | `POST /reviews` | author | Stores a review and one `review.record` audit row, in one transaction. 201 with the review and its draft change, if any |
 | `GET /reviews/{review_id}` | viewer | One review with its draft change's status |
 
-**The request** is `evaluation_id`, `case_id`, `version`, `run_id` (null for a trial group), `decision` (`agree`, `disagree` or `needs_case_change`), `note` (1 to 5,000 characters) and `proposed_label`. Unknown fields are refused. `proposed_label` is allowed only on a `disagree` of one run, so it always names one `expected_label` to change.
+**The request** is `evaluation_id`, `case_id`, `version`, `run_id` (null for a trial group), `decision` (`agree`, `disagree` or `needs_case_change`), `note` (1 to 5,000 characters) and `proposed_label`. Unknown fields are refused. `proposed_label` is permitted only on a `disagree` of one run, so it always names one `expected_label` to change.
 
-**What may be reviewed:** any run of the evaluation, or any trial group. The item need not be in the queue, because the S3 run screen gets the same review panel (PL11.R4). An item that does not exist, or belongs to another tenant, is a 404, with no audit row.
+**What can be reviewed:** any run of the evaluation, or any trial group. The item need not be in the queue, because the S3 run screen gets the same review panel (PL11.R4). An item that does not exist, or belongs to another tenant, is a 404, with no audit row.
 
 **Kind of each queue item:**
 
@@ -67,7 +73,7 @@ Both tables have row-level security, the `platform` policy for tenant export and
 | `JUDGE_FLAGS_PASS` | `judge_flags` |
 | anything else: the names of the failed checks of a borderline run | `borderline` |
 
-**Two reviewers (PL11.R5).** Anyone with the role may review an item, and again later. The queue counts distinct reviewers and compares each reviewer's latest decision: `disagreement` is true when they differ. Nothing is enforced; the screen shows items with fewer than two reviewers, or a disagreement, as still open.
+**Two reviewers (PL11.R5).** Anyone with the role can review an item, and again later. The queue counts distinct reviewers and compares each reviewer's latest decision: `disagreement` is true when they differ. Nothing is enforced; the screen shows items with fewer than two reviewers, or a disagreement, as still open.
 
 ### Draft changes and the GitHub App (`github_app.py`)
 
@@ -76,14 +82,14 @@ Both tables have row-level security, the `platform` policy for tenant export and
 | Status | Meaning |
 |---|---|
 | `not_configured` | The tenant has no GitHub integration. The proposal is kept and can be acted on by hand |
-| `pending` | Set up; the pull request is being opened. Only seen if the service stops mid-call |
+| `pending` | Set up; the service opens the pull request now. Only seen if the service stops mid-call |
 | `opened` | `pr_url` is the draft pull request |
 | `failed` | `error` names the step and GitHub's status, for example `pull request: GitHub answered 422`. It never holds a secret |
 
 **Opening the pull request:**
 
 1. Read the tenant's GitHub App credentials with `vault.read` (M2.2). They are decrypted only here.
-2. Sign a JWT for the App with RS256, issued 60 seconds in the past to allow for clock drift, valid for 10 minutes. This is GitHub's own limit.
+2. Sign a JWT for the App with RS256, valid for 10 minutes. Issue it 60 seconds in the past, for clock drift. This is GitHub's own limit.
 3. Exchange it for an installation token: `POST /app/installations/{id}/access_tokens`.
 4. Branch `review/<review_id>` from the head of the base branch.
 5. Commit one file on that branch:
@@ -97,7 +103,7 @@ The service never merges. A person reviews the draft like any other change to th
 
 **Safety:**
 
-- A `case_id` that could not be a file name (`/`, `..`, a leading dot, more than 128 characters) is refused before any call, so a stored case id cannot write elsewhere in the repository.
+- A `case_id` that cannot be a file name is refused before any call. Examples are `/`, `..`, a dot at the start, or more than 128 characters. Because of this, a stored case id cannot write in another part of the repository.
 - The reviewer's note is untrusted text. It goes into a fenced block, with any fence inside it broken, so it cannot close the block.
 - Errors are reduced to the step and the status code, or the exception's type for network errors. Response bodies and credentials are never stored.
 
@@ -106,10 +112,10 @@ The service never merges. A person reviews the draft like any other change to th
 | Option | Why not |
 |---|---|
 | Let a review change the verdict or `expected_label` in the database | PL11.R3 and the core rule: verdicts come only from checks, and stored results are insert-only |
-| Open the pull request inside the review's transaction | A slow GitHub would hold a database transaction, and a GitHub failure would lose the review |
+| Open the pull request inside the review's transaction | A slow GitHub holds a database transaction, and a GitHub failure loses the review |
 | A background job for pull requests | No job runner until M4. The call is short, and its outcome is stored either way |
 | A personal access token instead of a GitHub App | Tied to one person, broader access, and long-lived. App tokens last an hour and cover one installation |
-| Edit the case file as text, not as JSON | Fragile. Parsing and rewriting with the sample files' formatting changes only the one field |
+| Edit the case file as text, not as JSON | Fragile. The parser and writer keep the sample files' layout, and change only the one field |
 | A foreign key from `reviews` to `run_results` | A trial group has no run row. The item check in `reviews.record` covers both kinds |
 
 ## Verification
@@ -140,8 +146,8 @@ Totals: 213 tests. Without the optional packages and a database, 79 skip: 70 of 
 
 ## Differences from the plan, and limits
 
-- **No Langfuse annotation queue (PL11.R6, a should).** The service does not call Langfuse yet (see M2.2). It fits as a second consumer of the same review rows. Built in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6) as a job that reads the report's queue.
+- **No Langfuse annotation queue (PL11.R6, lower priority).** The service does not call Langfuse yet (see M2.2). It fits as a second consumer of the same review rows. Built in [backlog B8.2](../backlog/08-integrations.md#b82-review-queue-to-a-langfuse-annotation-queue-pl11r6) as a job that reads the report's queue.
 - **A `failed` draft is not retried.** The review and the proposal are kept, so a retry route or job can be added; M4's job runner is the natural place.
 - **One file per pull request.** A reviewer who wants several cases changed records several reviews.
-- **GitHub.com only.** The API host is fixed. GitHub Enterprise Server would need the host in the integration settings.
+- **GitHub.com only.** The API host is fixed. GitHub Enterprise Server needs the host in the integration settings.
 - **Reviews cannot be edited or withdrawn.** A later review by the same person supersedes the earlier one in the queue; both stay, as in the audit log.

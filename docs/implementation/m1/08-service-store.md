@@ -4,7 +4,7 @@
 
 ## Why
 
-Until now every result lived in one `report.json`, overwritten by the next run. The UI (M1.9) needs every evaluation, kept side by side, with fast filters ("all runs where C4 failed in v2") and links between runs, manifests and dataset versions. Postgres was chosen from M1 (D2 C), so M2's tenants, roles and audit land on the same store without a data move.
+Until now every result lived in one `report.json`, overwritten by the next run. The UI (M1.9) needs every evaluation, kept side by side, with fast filters ("all runs where C4 failed in v2"). It also needs links between runs, manifests and dataset versions. Postgres was chosen from M1 (D2 C). Because of this, M2's tenants, roles and audit use the same store, and no data moves.
 
 The core stays as it is: `evalsuite/` is still standard library and file-based, and the CLI needs no database. The service is a separate, optional package that reads what the core writes.
 
@@ -23,7 +23,7 @@ flowchart LR
 ```
 
 - **Writes are local only.** Results reach Postgres through `python -m evalservice ingest`, never over HTTP. Every `/api/v1` route is `GET` (M1 exit criterion 4).
-- **No grading in the service.** Comparison, bisect, comparability and dataset diffs come from new `evalsuite.api` functions that work on stored results, so the service gives the same answers as the CLI.
+- **No grading in the service.** Comparison, bisect, comparability and dataset diffs come from new `evalsuite.api` functions that work on stored results. Because of this, the service gives the same answers as the CLI.
 - **Ready for tenants.** Every table has `tenant_id`, and every query filters on it. M1 uses the one built-in tenant `local`.
 
 ## Low-level design
@@ -42,28 +42,28 @@ flowchart LR
 | `judge_results` | as `run_results` | Advisory judge output, when present |
 | `comparisons` | tenant, evaluation, base, new | The comparison that came with the evaluation |
 
-Results are stored twice on purpose: whole, as jsonb, for exact fidelity ("the same numbers as `report.json`"), and as rows, for filtering and counting in SQL.
+Results are stored twice on purpose: whole, as jsonb, for exact fidelity ("the same numbers as `report.json`"), and as rows, for filters and counts in SQL.
 
 ### Insert-only results (`0002_app_role.sql`)
 
-The role `evals_app` (no login) gets `SELECT` and `INSERT` on the data tables, and nothing else. Every service connection (`db.connect`) runs `SET ROLE evals_app`. Ingest and the API therefore cannot `UPDATE` or `DELETE` a stored result, even through a bug: Postgres refuses. Migrations run as the connecting owner user. New tables must be granted in their own migration; nothing is granted by default.
+The role `evals_app` (no login) gets `SELECT` and `INSERT` on the data tables, and nothing else. Every service connection (`db.connect`) runs `SET ROLE evals_app`. Because of this, ingest and the API cannot `UPDATE` or `DELETE` a stored result, also through a bug: Postgres refuses. Migrations run as the owner user of the connection. New tables must be granted in their own migration; nothing is granted by default.
 
 ### Migrations (`db.migrate`)
 
-- One transaction. It takes the advisory lock `pg_advisory_xact_lock(0x65766C73)`, so two processes starting together apply each file once.
-- `schema_migrations` records each file's name and the sha256 of its LF-normalised text. A file changed after it was applied is refused: databases that already ran the old text would silently differ. Changes go in a new file.
+- One transaction. It takes the advisory lock `pg_advisory_xact_lock(0x65766C73)`, so two processes that start together apply each file one time.
+- `schema_migrations` records each file's name and the sha256 of its LF-normalised text. A file changed after it was applied is refused, because databases that already ran the old text are silently different. Changes go in a new file.
 - It runs at service start-up and before each ingest, and on its own as `python -m evalservice migrate`.
 
 ### Ingest (`ingest.load`, `ingest.store`)
 
-1. Read `report.json` and `manifest.json` (both required), and `comparison.json` if present.
+1. Read `report.json` and `manifest.json` (both necessary), and `comparison.json` if present.
 2. Load `--cases` through the SDK. Its case-set hash must equal the manifest's, or the report is refused: it was not produced by these cases.
 3. Add `label_mismatches` with `api.label_mismatches`.
-4. Recompute the comparison from the report with `api.compare_results`. It picks groups by the exact version names; only its labels get `@base` and `@new` when both names are equal. (Until the M1 safety-guard review it stripped everything after `@`, so `m@a` against `m@b` compared `m` with `m` and could hide a regression; `test_compare_results_uses_the_exact_version_names`.) Store `comparison.json` only if it matches; a stale one is skipped with a warning.
+4. Recompute the comparison from the report with `api.compare_results`. It picks groups by the exact version names. Only its labels get `@base` and `@new` when both names are equal. Until the M1 safety-guard review, it removed everything after `@`. Because of this, `m@a` against `m@b` compared `m` with `m` and can hide a regression (`test_compare_results_uses_the_exact_version_names`). Store `comparison.json` only if it matches; a stale one is skipped with a warning.
 5. **Evaluation id:** the first 12 hex characters of the sha256 of the canonical manifest. The manifest includes the version filter, code, check hashes and case-set hash.
 6. In one transaction, under an advisory lock on the id:
-   - Same id and same report sha256: `exists`, and nothing is written. If the folder brings a verified comparison for a pair not yet stored, that comparison is inserted and the outcome is `comparison added` (fixed in M1.9; see [09-react-ui.md](09-react-ui.md)).
-   - Same id but a different report: refused as a conflict. The same inputs should never give different results.
+   - Same id and same report sha256: `exists`, and nothing is written. The folder can bring a checked comparison for a pair not yet stored. Then that comparison is inserted and the outcome is `comparison added` (fixed in M1.9; see [09-react-ui.md](09-react-ui.md)).
+   - Same id but a different report: refused as a conflict. The same inputs must never give different results.
    - Otherwise, insert the dataset, dataset version, evaluation, manifest, runs, checks, judge results and comparison.
 
 ### Read API (`app.create_app`)
@@ -76,7 +76,7 @@ All routes are under `/api/v1`, `GET` only, scoped to tenant `local`:
 | `/evaluations` | Newest first: id, dataset version, code sha, dirty, versions, counts | S1 |
 | `/evaluations/{id}` | Summary, reliability, review queue, label mismatches, by split, stored comparisons, manifest | S1 |
 | `/evaluations/{id}/manifest` | The manifest | S3, S4 |
-| `/evaluations/{id}/runs?version=&verdict=&check=&split=&case_id=&label_mismatch=` | Run rows with failing checks; `check` means the check failed or was partial | S2 |
+| `/evaluations/{id}/runs?version=&verdict=&check=&split=&case_id=&label_mismatch=` | Run rows with failed checks; `check` means the check failed or was partial | S2 |
 | `/evaluations/{id}/runs/{case}/{version}/{run}` | Request, response, tool calls, state changes, every check, judge, manifest | S3 |
 | `/evaluations/{id}/checks` | Per check: totals by status and failure rate | S5 |
 | `/evaluations/{id}/compare?base=&new=&against=&allow_check_change=` | The comparison, plus `changed_checks` | S4 |
@@ -85,7 +85,7 @@ All routes are under `/api/v1`, `GET` only, scoped to tenant `local`:
 | `/platform/features` | PL1–PL30: milestone, status and spec link, from `features.json` | S17 |
 | `/openapi.json` | OpenAPI 3.1, generated by FastAPI from the response models | PL27.R1 |
 
-**Comparing two evaluations (PL4.R2).** With `against=OTHER`, the base version is taken from the other evaluation. If the manifests' check hashes differ, the reply is 409 `conflict` naming the checks, unless `allow_check_change=true`. With that flag, the reply lists the changed checks.
+**A comparison of two evaluations (PL4.R2).** With `against=OTHER`, the base version is taken from the other evaluation. If the manifests' check hashes differ, the reply is 409 `conflict` with the names of the checks, unless `allow_check_change=true`. With that flag, the reply lists the changed checks.
 
 **Errors.** One shape, `{"error", "code"}`, with codes `not_found` (404), `invalid` (400 for a bad query; 405 for a write method), `conflict` (409) and `unavailable` (503, database down). Another tenant's row is a plain 404.
 
@@ -111,8 +111,8 @@ python -m evalservice serve                 # http://127.0.0.1:8001/api/v1/evalu
 | An ORM (SQLAlchemy) | D17 chose plain SQL migrations. The queries are few and read-mostly; SQL keeps the tenant filter visible in every query. |
 | Alembic | Generated migrations and another dependency. An ordered folder of SQL files with checksums covers M1. |
 | `POST /evaluations` to upload results | A write route in M1 needs authentication, which arrives in M2. A local command is safe by construction. |
-| Store only rows, rebuild the report from them | Exact fidelity would depend on reassembly code. The jsonb copy is the report. |
-| Evaluation id from a random UUID | Loading the same files twice would store two evaluations |
+| Store only rows, rebuild the report from them | Exact fidelity then depends on reassembly code. The jsonb copy is the report. |
+| Evaluation id from a random UUID | Two loads of the same files store two evaluations |
 | Restrict updates with triggers | A role without the privilege is simpler and also covers `DELETE` and `TRUNCATE` |
 | A connection pool | One connection per request is enough on a laptop. Pooling (psycopg_pool) can come with load in M4/M5. |
 
@@ -127,10 +127,10 @@ With the local Postgres 17.6 (`deploy/local`) and in CI with a Postgres service 
 | `test_ingested_numbers_equal_report_json` | Summary, reliability, review queue, label mismatches and every run verdict through the API equal the SDK's result; 55 runs; versions `examples`, `v1`, `v2`; the comparison was stored |
 | `test_ingesting_twice_stores_one_evaluation` | Second store returns `exists`; one row |
 | `test_a_different_report_under_the_same_manifest_is_a_conflict` | Refused with "different report" |
-| `test_reports_from_other_cases_are_refused` | A case folder missing one case is refused (case-set hash) |
+| `test_reports_from_other_cases_are_refused` | A case folder absent one case is refused (case-set hash) |
 | `test_run_filters_and_detail` | `verdict`, `check`, `version` and `label_mismatch` filters; detail with 11 run checks and the manifest; unknown run 404 |
 | `test_compare_and_bisect_equal_the_sdk` | Identical to `api.compare` and `api.bisect`; unknown version 404 |
-| `test_pl4_r2_comparing_across_changed_checks_needs_permission` | A second evaluation with a changed C4 hash: 409 naming C4; allowed with the flag, which lists C4 |
+| `test_pl4_r2_comparing_across_changed_checks_needs_permission` | A second evaluation with a changed C4 hash: 409 that names C4; permitted with the flag, which lists C4 |
 | `test_checks_datasets_and_features` | 12 checks with C4 counted over 55 runs; one dataset and version of 11 cases; empty self-diff; 30 features, PL4 built |
 | `test_exit_criterion_4_every_route_is_read_only` | POST, PUT, PATCH and DELETE on every `/api/v1` route: 405, `invalid` |
 | `test_the_service_role_cannot_change_stored_results` | `UPDATE` and `DELETE` as the service role raise `InsufficientPrivilege` |
@@ -144,7 +144,7 @@ Results: 146 tests. Without the optional packages and a database, 23 skip (15 of
 
 CI gets a new job, **Service with Postgres**:
 - a `postgres:17.6` service container;
-- the service packages, pytest and `openapi-spec-validator` 0.9.0, CI-only as the M1 entry gate allows;
+- the service packages, pytest and `openapi-spec-validator` 0.9.0, CI-only as the M1 entry gate permits;
 - the whole suite, so the database tests and both OpenAPI validators run;
 - the sample reports ingested twice through the command line.
 

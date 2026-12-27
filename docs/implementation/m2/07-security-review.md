@@ -29,7 +29,7 @@ flowchart LR
 - **`db.start`** runs when the service starts:
   - as the owner, it migrates, as before;
   - as `evals_service`, it checks that every migration file is applied, and refuses to start otherwise. It cannot migrate.
-- **A laptop can keep using the owner,** as `deploy/local` does. The VM (M2.7) must use `evals_service`.
+- **A laptop can continue to use the owner,** as `deploy/local` does. The VM (M2.7) must use `evals_service`.
 
 ### SR-2: only the service's own host names
 
@@ -40,13 +40,13 @@ The `KnownHost` middleware answers 400 `invalid` to any other `Host`, with the s
 | local | `127.0.0.1`, `localhost`, `::1`, any port |
 | oidc | the host of `EVALS_PUBLIC_URL`, plus `EVALS_ALLOWED_HOSTS` (comma-separated) |
 
-This closes DNS rebinding against local mode, where a page on another site could otherwise read the loopback service through the developer's browser. Tests that used Starlette's default `testserver` host now use `127.0.0.1:8001`.
+This closes DNS rebinding against local mode, where a page on another site can otherwise read the loopback service through the developer's browser. Tests that used Starlette's default `testserver` host now use `127.0.0.1:8001`.
 
 ## Alternatives
 
 | Option | Why not |
 |---|---|
-| Keep the owner login and rely on parameterized SQL | One mistake would expose every tenant; the fix is one role and a start check |
+| Keep the owner login and rely on parameterized SQL | One mistake exposes every tenant; the fix is one role and a start check |
 | Two service processes, one per role | Removes SR-6 too, but doubles what M2.7 deploys. Recorded as accepted for now |
 | Starlette's `TrustedHostMiddleware` | Answers in plain text, not the service's JSON error shape, and has no notion of local mode |
 | Check `Origin` instead of `Host` | Not sent on every request (for example a top-level GET), so it cannot stop reads |
@@ -56,8 +56,8 @@ This closes DNS rebinding against local mode, where a page on another site could
 | Test | Shows |
 |---|---|
 | `ServiceLogin.test_the_service_starts_and_serves_as_evals_service` | `owns_schema` is false; `start` passes; an evaluation is stored and listed through the API |
-| `ServiceLogin.test_reset_role_leaves_no_privilege` | Nine escapes are each refused with `InsufficientPrivilege`, among them `RESET ROLE` then reading results or audit rows, DDL, writing `schema_migrations`, `SET ROLE evals_retention`, updating results or audit rows, and `ALTER ROLE … SUPERUSER` |
-| `ServiceLogin.test_it_refuses_to_start_on_an_old_schema` | A missing `0007_reviews` stops the start, naming the file |
+| `ServiceLogin.test_reset_role_leaves_no_privilege` | Nine escapes are each refused with `InsufficientPrivilege`. Examples: `RESET ROLE` and then a read of results or audit rows; DDL; a write to `schema_migrations`; `SET ROLE evals_retention`; an update of results or audit rows; `ALTER ROLE … SUPERUSER` |
+| `ServiceLogin.test_it_refuses_to_start_on_an_old_schema` | An absent `0007_reviews` stops the start, and the error names the file |
 | `ServiceLogin.test_a_short_password_is_refused` | Under 16 characters is refused |
 | `WebServing.test_sr2_only_the_services_own_host_names_are_answered` | `evil.test`, `127.0.0.1.evil.test`, `evil.test:8001` and an empty host give 400. Loopback names in any case and port give 200. In OIDC mode, the public host and an extra host give 200; loopback and others give 400 |
 

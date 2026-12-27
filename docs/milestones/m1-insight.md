@@ -1,10 +1,10 @@
 # M1 Insight: implementation plan
 
-**Status: built** (merged in PRs #4 and #5); see [docs/implementation/m1/](../implementation/m1/). What each feature must do is in [platform-spec.md section 5](../platform-spec.md#5-m1-insight-read-only-ui-and-versioning). This page says how to build it: in what order, in which files, with which tests, and how to prove the milestone is done.
+**Status: built** (merged in PRs #4 and #5); see [docs/implementation/m1/](../implementation/m1/). What each feature must do is in [platform-spec.md section 5](../platform-spec.md#5-m1-insight-read-only-ui-and-versions). This page says how to build it: in what order, in which files, with which tests, and how to prove the milestone is done.
 
 | | |
 |---|---|
-| Goal | A local user browses every run in a browser, knows which code and cases produced it, and finds where a case broke. Developers see results in pull requests, in pytest and from coding agents. |
+| Goal | A local user browses every run in a browser, knows which code and cases produced it, and finds where a case broke. Developers see results in pull requests, in pytest and from code agents. |
 | Features | PL4, PL12, PL13, PL23 (S1–S7, S17), PL24, PL25, PL26, PL27 |
 | Runs where | The developer's machine and GitHub Actions. The service and Postgres listen on `127.0.0.1` only. |
 | Decided | D1 C: a React app. D2 C: Postgres from M1. D3 A: an optional `split` field. D13 A: trajectory expectations with check C12. D17 A: FastAPI and psycopg 3. |
@@ -35,15 +35,15 @@ M1 starts only when all of these are true:
 ## 2. Design choices
 
 - **Three parts, three boundaries.**
-  - `evalsuite/` is the grading core: standard library only and file-based, as today. The CLI keeps working with no database.
+  - `evalsuite/` is the grading core: standard library only and file-based, as today. The CLI continues to work with no database.
   - `evalservice/` is new in M1. It holds the Postgres store and the JSON API the UI reads. It calls only `evalsuite.api`.
   - `web/` is the React app. It shows what the API returns and adds no logic of its own.
-- **The schema is ready for tenants from day one.** Every table has `tenant_id`, and M1 uses one built-in tenant, `local`. M2 then adds sign-in, roles and row-level security without moving data.
+- **The schema is ready for tenants from day one.** Every table has `tenant_id`, and M1 uses one built-in tenant, `local`. M2 then adds sign-in, roles and row-level security, and no data moves.
 - **M1 has no write route.** Evaluations reach Postgres through a local command, `python -m evalservice ingest reports/`, not over HTTP. Every `/api/v1` route in M1 is `GET`, which is exit criterion 4.
-- **Sample reports stay byte-identical.** New report sections appear only when their data exists. For example, the per-split tables appear only if some case is `holdout`. The CI step "Committed sample reports are current" keeps passing unchanged.
+- **Sample reports stay byte-identical.** New report sections appear only when their data exists. For example, the per-split tables appear only if some case is `holdout`. The CI step "Committed sample reports are current" continues to pass without change.
 - **Data outside the verdict goes in sidecar files and tables.** The manifest is written next to `report.json`, and stored alongside it in Postgres, never inside it.
-- **The UI gets its types from the API.** TypeScript types are generated from the service's OpenAPI file, so the UI and the API cannot drift apart. That turns PL27.R4 from a should into part of the build.
-- **Test fixtures are data.** New fixtures live as JSON under `tests/fixtures/`, never written inline in Python. Fixtures that are not part of the sample suite stay out of `cases/`, so the sample counts (55 runs: 34 PASS, 14 FAIL, 7 BORDERLINE) do not move.
+- **The UI gets its types from the API.** The build generates TypeScript types from the service's OpenAPI file, so the UI and the API always agree. Because of this, PL27.R4 changes from a lower-priority item into part of the build.
+- **Test fixtures are data.** New fixtures are JSON files under `tests/fixtures/`, never inline in Python. Fixtures that are not part of the sample suite stay out of `cases/`. Because of this, the sample counts (55 runs: 34 PASS, 14 FAIL, 7 BORDERLINE) do not change.
 
 New and changed files:
 
@@ -78,12 +78,12 @@ New and changed files:
 
 1. `evalsuite/manifest.py` with `build(cases_dir, judge=None) -> dict`:
    - `code_sha`: the output of `git rev-parse HEAD`, or `null` outside git. `dirty`: true if `git status --porcelain` prints anything.
-   - `checks_version`: sorted check ids, each with the sha256 of its module source. CRLF is turned into LF before hashing, so Windows and Linux agree.
+   - `checks_version`: sorted check ids, each with the sha256 of its module source. CRLF changes to LF before the hash, so Windows and Linux agree.
    - `case_set_hash`: sha256 over the sorted pairs of relative path and LF-normalised bytes.
    - `judge_criteria_version`: `evalsuite.judge.base.CRITERIA_VERSION` when the judge ran, else `null`.
 2. `python -m evalsuite run` writes `reports/manifest.json`. That file is git-ignored, because `code_sha` changes on every commit.
-3. `api.evaluate_cases` gains `with_manifest=False`. When true, it returns `(result, manifest)`, so existing callers are unchanged.
-4. Comparing two stored evaluations refuses when `checks_version` differs, unless the caller passes `--allow-check-change`. The refusal and the report both name the changed checks.
+3. `api.evaluate_cases` gains `with_manifest=False`. When true, it returns `(result, manifest)`, so current callers do not change.
+4. A comparison of two stored evaluations stops when `checks_version` is different, unless the caller passes `--allow-check-change`. The refusal and the report both name the changed checks.
 5. A warning is printed when the manifest is dirty.
 
 **Tests** (`tests/test_manifest.py`)
@@ -119,8 +119,8 @@ New and changed files:
 **Tests:**
 
 - Migrations apply on an empty database, and again with no change.
-- Ingesting the sample reports and reading them back through the API gives the same numbers as `report.json`.
-- Ingesting twice stores one evaluation.
+- Ingest the sample reports and read them back through the API. The numbers are the same as in `report.json`.
+- Two ingests store one evaluation.
 - Every `/api/v1` route rejects `POST`, `PUT` and `DELETE` with 405.
 - CI starts Postgres as a service container for these tests. The core tests still run without it.
 
@@ -131,7 +131,7 @@ New and changed files:
 **Build**
 
 1. `models.py`: an optional `split` field, `dev` or `holdout`, default `dev`. Any other value is an `InputError`.
-2. The dataset version id is `case_set_hash` from M1.1, so versions are immutable by construction. Ingest (M1.2) stores each version once.
+2. The dataset version id is `case_set_hash` from M1.1, so versions are immutable by construction. Ingest (M1.2) stores each version one time.
 3. `report.py` and `compare.py`: when any case is `holdout`, add "By split" tables (verdict counts, label mismatches, regressions). Totals stay where they are.
 4. `evalsuite/datasets.py`: `diff(a, b)` lists added, removed and changed case ids between two folders or two git revisions. Revisions are read with `git show <rev>:<path>`.
 5. A `holdout_ids(cases)` helper. PL12.R4 is enforced where exports exist: PL17 in M3 must call it.
@@ -145,7 +145,7 @@ New and changed files:
 
 **Build**
 
-1. `evalsuite/bisect.py`: `bisect(cases, versions, case_id=None)`. It walks consecutive pairs with the existing `compare.compare` and returns the first pair where a case is a regression. An acceptable variation is not a regression (PL13.R2).
+1. `evalsuite/bisect.py`: `bisect(cases, versions, case_id=None)`. It examines consecutive pairs with the current `compare.compare` and returns the first pair where a case is a regression. An acceptable variation is not a regression (PL13.R2).
 2. The CLI grades what it needs from files. The service answers from stored results when the manifest matches (PL13.R3).
 3. CLI: `python -m evalsuite bisect v1 v2 [--case ID]` prints one line per case: first bad version, or "no regression".
 
@@ -161,16 +161,16 @@ New and changed files:
 2. `evalsuite/checks/c12_trajectory.py`, under 80 lines:
    - Not applicable when the case has no expectation.
    - `args` match on the given keys only (PL26.R3).
-   - The reason names the first missing, extra or out-of-order call.
+   - The reason names the first call that is absent, extra or out of order.
 3. Severity comes from the case. The verdict rule in `engine.verdict` is unchanged: a failed `high` C12 is `FAIL`.
-4. C3, C4 and C10 do not read the expectation, so an unknown tool stays destructive whatever it says (PL26.R4).
+4. C3, C4 and C10 do not read the expectation. Because of this, an unknown tool stays destructive, whatever the expectation says (PL26.R4).
 5. Update [specification.md](../specification.md) (C12) and [writing-evaluations.md](../writing-evaluations.md).
 
 **Tests** (`tests/test_checks.py`, fixtures in `tests/fixtures/trajectory/`):
 
 - PL26.T1: one pass and one fail for each of the four modes.
 - A case without an expectation is not applicable.
-- PL26.T2: an expectation listing an unknown tool still leaves C4 failing.
+- PL26.T2: an expectation that lists an unknown tool does not stop the C4 fail.
 - Run the safety-guard subagent after this change.
 
 ### M1.6 Pull-request comments (PL24)
@@ -185,13 +185,13 @@ New and changed files:
    - Case text goes through `html.escape`, and backticks are neutralised (PL24.R5).
    - It is cut at 60,000 characters with a note, below GitHub's comment limit.
 2. `ci.py`: when `EVALS_COMMENT=true` and the event is a pull request, it calls the GitHub REST API with `urllib.request` and `GITHUB_TOKEN`. It lists the issue comments, PATCHes the one with the marker, or POSTs a new one (PL24.R2).
-3. Forks: if the head repository differs from the base, it skips posting with a notice (PL24.R4). A 403 gives a warning, and the step still succeeds with unchanged outputs (PL24.R3).
+3. Forks: if the head repository differs from the base, it does not post, and gives a notice (PL24.R4). A 403 gives a warning, and the step still succeeds with unchanged outputs (PL24.R3).
 4. `action.yml`: input `comment` (default `"false"`). The README documents `permissions: pull-requests: write`.
 
 **Tests:**
 
 - Unit tests with a fake opener: create, then update, and never two comments. A 403 warns. A fork skips. Hostile text is escaped.
-- PL24.T1 on GitHub: a throwaway pull request with two pushes ends with one comment showing the second push's numbers. Close it and delete its branch afterwards.
+- PL24.T1 on GitHub: make a throwaway pull request with two pushes. It ends with one comment that shows the numbers of the second push. Then close it and delete its branch.
 
 ### M1.7 pytest plugin (PL25)
 
@@ -200,7 +200,7 @@ New and changed files:
 **Build**
 
 1. `evalsuite/pytest_plugin.py`, loaded with `-p evalsuite.pytest_plugin --evals-cases=cases`.
-2. One item per run, named `case/version/run` (PL25.R1). It fails when the verdict differs from the label, or on `FAIL` for unlabelled trial runs. The message lists each failing check and its reason (PL25.R2).
+2. One item per run, named `case/version/run` (PL25.R1). It fails when the verdict differs from the label, or on `FAIL` for unlabelled trial runs. The message lists each failed check and its reason (PL25.R2).
 3. One extra item per trial group for C9 (PL25.R3).
 4. Nothing in `evalsuite` imports pytest except this module. `requirements-pytest.txt` pins it.
 
@@ -218,7 +218,7 @@ New and changed files:
 
 1. Two OpenAPI files, one per server:
    - The service's `/api/v1/openapi.json` is generated by FastAPI from its routes and response models.
-   - The core server's M0 routes are described by `evalsuite/openapi.py`, built from a route table in `evalsuite/routes.py`, so it cannot drift from `server.py`.
+   - `evalsuite/openapi.py` describes the core server's M0 routes. It uses a route table in `evalsuite/routes.py`, so it always agrees with `server.py`.
 2. `evalsuite/mcp.py`: a minimal MCP server over stdio, `python -m evalsuite mcp`, standard library only.
    - JSON-RPC 2.0, one message per line, with `initialize`, `tools/list` and `tools/call`.
    - Tools: `evaluate_case`, `evaluate_cases`, `compare`, `list_checks` and `explain_run`. Each calls `evalsuite.api`.
@@ -239,8 +239,8 @@ New and changed files:
 **Build**
 
 1. `web/` holds a Vite + React + TypeScript app.
-   - React Router gives one route per screen: `/` (S1), `/runs` (S2), `/runs/:case/:version/:run` (S3), `/compare` (S4), `/checks` (S5), `/datasets` (S7) and `/status` (S17).
-   - TanStack Query handles data fetching, with the typed client from M1.8.
+   - React Router gives one route for each screen: `/` (S1), `/runs` (S2) and `/runs/:case/:version/:run` (S3). Also `/compare` (S4), `/checks` (S5), `/datasets` (S7) and `/status` (S17).
+   - TanStack Query gets the data, with the typed client from M1.8.
 2. The UI holds no grading logic. Every number it shows comes from the API as is; it never recomputes verdicts or counts.
 3. Visual rules ([section 11.5](../platform-spec.md#115-visual-rules)):
    - A shared `<Verdict>` component always shows an icon plus a word.
@@ -249,7 +249,7 @@ New and changed files:
 4. **Security.** Recorded responses are untrusted.
    - React escapes text by default. An ESLint rule bans `dangerouslySetInnerHTML`.
    - Markdown in responses is shown as plain text.
-   - A Content-Security-Policy header allows scripts from the app's own origin only.
+   - A Content-Security-Policy header permits scripts only from the app's own origin.
 5. **Offline.** No CDN and no external fonts: everything is bundled, so the UI works with no network.
 6. **S17** reads `GET /api/v1/platform/features`. The service builds it from `evalservice/features.json` (PL1–PL30, milestone, built or design, spec anchor). A test checks that file against the spec's traceability table.
 7. The build output, `web/dist/`, is served by the service, so a user opens one address. It is built in CI and in the release, not committed.
@@ -257,9 +257,9 @@ New and changed files:
 
 **Tests:**
 
-- Unit tests (Vitest and React Testing Library) for `<Verdict>`, `<JudgeBadge>`, filters and empty states.
+- Unit tests (Vitest and the React test library) for `<Verdict>`, `<JudgeBadge>`, filters and empty states.
 - End-to-end tests (Playwright) against the service with the sample reports ingested:
-  - Exit criterion 1: S1 shows 34, 14 and 7; S4 shows 1 regression; S3 for `cleanup_regression/v2` lists the same failing checks as `report.json`.
+  - Exit criterion 1: S1 shows 34, 14 and 7; S4 shows 1 regression; S3 for `cleanup_regression/v2` lists the same failed checks as `report.json`.
   - A fixture with `<script>` in a response shows it as text and runs nothing.
 - An accessibility check (axe) on each screen, with no serious findings.
 - CI adds a `web` job: install with a lockfile, lint, type-check, unit tests, build, then end-to-end tests.
@@ -297,13 +297,13 @@ M1.5, M1.6 and M1.7 depend on nothing else in M1, so they can go first or run in
 | 10 | M1.9 React app: S3–S5, S7 and S17, end-to-end tests | PRs 4, 9 |
 | 11 | Docs and close-out: README, platform-design section 9, the test count in agents.md | All |
 
-Every PR runs the [verify skill](../../.claude/skills/verify/SKILL.md) steps, and updates docs in the same commit.
+Each PR runs the [`verify` skill](../../.claude/skills/verify/SKILL.md) steps, and updates docs in the same commit.
 
 ---
 
 ## 5. Exit checklist
 
-| Exit criterion ([spec](../platform-spec.md#5-m1-insight-read-only-ui-and-versioning)) | How it is shown |
+| Exit criterion ([spec](../platform-spec.md#5-m1-insight-read-only-ui-and-versions)) | How it is shown |
 |---|---|
 | 1. S1–S7 and S17 match `report.json` and `comparison.json` | Playwright end-to-end tests, plus a manual walk through each screen |
 | 2. Every evaluation shows its manifest; the same manifest gives a byte-identical report | PL4.T1 and the CI determinism step |
@@ -323,12 +323,12 @@ The owner signs off M1 before M2 starts.
 | Risk | Effect | Mitigation |
 |---|---|---|
 | The JavaScript dependency tree is large | Supply-chain and upkeep cost | A lockfile, `npm ci`, a short list of direct dependencies, automated update pull requests, and an audit step in CI |
-| The UI recomputes numbers | Screens disagree with the reports | No grading or counting in `web/`; end-to-end tests compare screens with `report.json` |
+| The UI recomputes numbers | Screens disagree with the reports | No grades or counts in `web/`; end-to-end tests compare screens with `report.json` |
 | Postgres becomes needed for the CLI | The "runs with no install" promise breaks | The CLI and core tests never touch Postgres; a CI job runs them with no database |
 | Hashes differ between Windows and Linux | PL12.T3 fails; the same cases look like two versions | LF normalisation in every hash, and a CI check against a hash made on Windows |
 | A new report section changes the committed sample reports | CI's current-reports step fails | Sections appear only when their data exists; the samples have none |
 | The MCP protocol revision moves | Clients refuse the server | Pin the revision, test it, and note it in the README |
-| HTML injection from recorded responses | Script runs in the viewer's browser | React escaping, a lint ban on raw HTML, a strict CSP, and a hostile-fixture test |
+| HTML injection from recorded responses | Script runs in the viewer's browser | React escapes text, a lint rule bans raw HTML, a strict CSP, and a hostile-fixture test |
 
 ## 7. Not in M1
 

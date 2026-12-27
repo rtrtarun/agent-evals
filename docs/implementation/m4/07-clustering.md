@@ -1,6 +1,8 @@
 # M4.7 Failure clustering (PL28)
 
-**Status: built.** Failing and partial check results are grouped into clusters, found without a model, in the core, the CLI, the service and the UI. PL28.R4 (a "should": feed alerts and sampling): the "new cluster" alert rule is built in M4.4; sampling was left to M4.8, which did not build it. [Backlog B6](../backlog/06-sampling.md) built it: each cluster has a `key`, and an import can read the live traces that failed the same way.
+**Status: built.** Failed and partial check results are grouped into clusters, found without a model. This is in the core, the CLI, the service and the UI. PL28.R4 (lower priority) feeds alerts and sampling. The "new cluster" alert rule is built in M4.4. Sampling was left to M4.8, which did not build it.
+
+[Backlog B6](../backlog/06-sampling.md) built it: each cluster has a `key`, and an import can read the live traces that failed the same way.
 
 | | |
 |---|---|
@@ -12,7 +14,7 @@
 
 ## Why
 
-The sample report has 47 failing or partial results. Many are the same problem on a different disk: C7 "missing disk-101" and "missing disk-103" are one fault. Reading them one run at a time hides that. A cluster shows the problem once, with how often it happens and where.
+The sample report has 47 failed or partial results. Many are the same problem on a different disk: C7 "missing disk-101" and "missing disk-103" are one fault. If you read them one run at a time, you do not see that. A cluster shows the problem one time, with how often it happens and where.
 
 ## High-level design
 
@@ -35,8 +37,8 @@ flowchart LR
 `text.normalise_reason` replaces, in this order:
 
 1. Quoted text with `<TEXT>`: double quotes, backticks, curly quotes, and single quotes that are not inside a word. So "isn't" and "owner's" stay as they are.
-2. Disk ids with `<DISK>`, using the same `DISK_ID` pattern the checks use.
-3. Numbers with `<N>`, including "1,000.5".
+2. Disk ids with `<DISK>`, with the same `DISK_ID` pattern that the checks use.
+3. Numbers with `<N>`, also "1,000.5".
 
 Example: "Removal of disk-103 lacks: snapshot before delete" becomes "Removal of `<DISK>` lacks: snapshot before delete".
 
@@ -55,14 +57,14 @@ Example: "Removal of disk-103 lacks: snapshot before delete" becomes "Removal of
 
 Order: size, largest first; then check number (C2 before C10); then reason. Members are sorted by case, version and run.
 
-A base that was not evaluated is an error. The CLI checks it against the cases' versions (and `--version`) before grading, so no judge call is made and no file is written, and exits 2. The API answers 400.
+A base that was not evaluated is an error. The CLI checks it against the cases' versions (and `--version`) before grading, and exits 2. No judge call is made and no file is written. The API answers 400.
 
 ### Interfaces
 
-- CLI: `python -m evalsuite run` writes `clusters.json` next to `report.json`, as `{"base": ..., "clusters": [...]}`. `--base v1` marks clusters new since v1. The committed file has no base.
+- CLI: `python -m evalsuite run` writes `clusters.json` next to `report.json`, as `{"base": ..., "clusters": [...]}`. `--base v1` marks clusters that are new after v1. The committed file has no base.
 - SDK: `api.clusters(result, base=None, versions=None)`. `versions` keeps only those versions' groups; base is always kept.
 - Service: `GET /api/v1/evaluations/{id}/clusters?base=v1&version=v2` (the `read` permission). 404 for an unknown evaluation.
-- S2: a "Group by failure" checkbox (`?group=failure`) shows clusters, with a version filter and a "New since" base. Each cluster's runs are listed in a disclosure, each linking to its run.
+- S2: a "Group by failure" checkbox (`?group=failure`) shows clusters, with a version filter and a "New since" base. Each cluster's runs are listed in a disclosure, each with a link to its run.
 - S1: the three largest clusters and a link to the grouped view.
 
 The UI shows reasons as text, as it shows every recorded value.
@@ -87,10 +89,10 @@ The safety-guard subagent reviewed this stage and M4.3's hook. It found nothing 
 | PL28.R3 `test_new_means_absent_from_the_base_version` | `new` true only when absent from base; an unknown base raises |
 | `test_clustering_changes_no_result` | The result is byte-identical after clustering |
 | CLI | `run --base v1` writes `clusters.json` and the same `report.json` as committed; `--base v9`, or `--version v2 --base v1`, exits 2 and writes nothing |
-| Service `test_pl28_clusters_of_a_stored_evaluation_match_the_sdk` | The route returns what the SDK gives; sizes add up to every failing and partial result; 400 and 404 |
+| Service `test_pl28_clusters_of_a_stored_evaluation_match_the_sdk` | The route returns what the SDK gives; sizes add up to every failed and partial result; 400 and 404 |
 | Web | S1 shows three of four clusters and links to the grouped view; S2 groups, links members and asks for `base` |
 
 ## Not done
 
-- PL28.R4 (should): the "new cluster" alert rule is built in M4.4 ([04-alerts.md](04-alerts.md)). Draft sampling from clusters was planned with M4.8 and built in [backlog B6](../backlog/06-sampling.md).
+- PL28.R4 (lower priority): the "new cluster" alert rule is built in M4.4 ([04-alerts.md](04-alerts.md)). Draft sampling from clusters was planned with M4.8 and built in [backlog B6](../backlog/06-sampling.md).
 - Clusters of different checks that share a cause are not joined; the key includes the check id, as the specification says.

@@ -16,9 +16,9 @@ M2.1 put a guard on every route, but the only caller it knew was a developer on 
 
 - People who sign in with the company identity provider, with no password stored by the service (PL2.R1).
 - Scripts and CI that call it with a key tied to one tenant and one role (PL2.R2).
-- One permission table that every route is checked against (PL2.R3), with no action that edits a check or a verdict (PL2.R4).
+- One permission table that every route is checked against (PL2.R3). No action edits a check or a verdict (PL2.R4).
 
-Getting any of these wrong has direct costs. A leaked session token or key gives a tenant's data away. An open redirect after sign-in helps phishing. A missing CSRF check lets another site act as the signed-in person.
+An error in any of these has direct costs. A leaked session token or key gives a tenant's data away. An open redirect after sign-in helps phishing attacks. An absent CSRF check lets another site act as the signed-in person.
 
 ## High-level design
 
@@ -65,7 +65,7 @@ Every request is resolved to a `Principal` by `guard.Authenticator.principal`. C
 
 The column is `sessions.active_tenant`, not `tenant_id`, because a session is not tenant data. It points at the tenant the person chose, and is cleared if that tenant is deleted.
 
-Before the caller is known there is no context to scope by. So four `SECURITY DEFINER` functions each do one narrow thing. They are owned by the migrating user, revoked from `PUBLIC`, and granted to `evals_app` only:
+Before the caller is known there is no context to scope by. So four `SECURITY DEFINER` functions each do one narrow thing. The user that runs migrations owns them. They are revoked from `PUBLIC`, and granted to `evals_app` only:
 
 | Function | Returns |
 |---|---|
@@ -82,31 +82,36 @@ Before the caller is known there is no context to scope by. So four `SECURITY DE
   - `nonce`, 32 bytes;
   - a PKCE `code_verifier`, 64 bytes, whose S256 challenge comes from Authlib's `create_s256_code_challenge`.
 
-  It also deletes any sign-in attempt older than 10 minutes.
+  It also deletes any sign-in try older than 10 minutes.
 - **`finish()`:**
-  1. It deletes the attempt row with `RETURNING`, so a state is used once, even when the sign-in fails.
+  1. It deletes the try row with `RETURNING`, so a state is used one time, even when the sign-in fails.
   2. It exchanges the code with `client_secret_basic` and the verifier.
-  3. It verifies the ID token with joserfc. Only `RS256`, `PS256` and `ES256` are accepted, never `none` or HMAC. The checks are `iss` (exactly as discovery publishes it), `aud` (the client id), `exp` (60 s leeway), `sub`, and the `nonce` of this attempt.
-  4. A token with an unknown key fetches the provider's keys once more, at most once a minute, so the provider can rotate keys.
-  5. An `email` is required. `email_verified: false` is refused.
+  3. It checks the ID token with joserfc. Only `RS256`, `PS256` and `ES256` are accepted, never `none` or HMAC. The checks are on these claims:
+   - `iss`, exactly as discovery publishes it;
+   - `aud`, the client id;
+   - `exp`, with 60 s leeway;
+   - `sub`;
+   - the `nonce` of this try.
+  4. A token with an unknown key fetches the provider's keys again, at most every minute. Because of this, the provider can rotate keys.
+  5. An `email` is necessary. `email_verified: false` is refused.
 - **The user subject** is `"{issuer} {sub}"`, so two providers cannot collide.
 - **`return_to`** must be a path on this site. `//host`, a full URL or a backslash becomes `/`, so the service cannot be used as an open redirect.
 - **Failures** redirect to `/signin?error=state|token|claims|provider|request`, with no cookie set.
 
 ### Sessions (`auth/sessions.py`)
 
-- **The token** is 32 random bytes, and only its sha256 is stored. It goes in the cookie `__Host-evals_session`, with `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. The `__Host-` prefix stops a subdomain from setting or scoping it. Over plain http on a laptop the cookie is named `evals_session` and is not `Secure`.
-- **Expiry:** 8 hours without a request, and 7 days at most. An expired session is deleted when it is next seen. `last_seen` is written at most once a minute.
-- **The role is read again on every request** from `memberships`, so removing a member or changing their role takes effect on their next request.
+- **The token** is 32 random bytes, and only its sha256 is stored. It goes in the cookie `__Host-evals_session`, with `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/`. The `__Host-` prefix stops a subdomain that tries to set it or change its scope. Over plain http on a laptop the cookie is named `evals_session` and is not `Secure`.
+- **Expiry:** 8 hours without a request, and 7 days at most. An expired session is deleted when it is next seen. `last_seen` is written at most every minute.
+- **The role is read again on every request** from `memberships`. A member removal or role change has an effect on the next request.
 - **CSRF:** each session has its own random token. `GET /me` returns it, and every write must send it back as `X-CSRF-Token`; it is compared in constant time. `SameSite=Lax` covers the cross-site `POST`, and the header covers the rest.
-- **Choosing a tenant:** with exactly one membership, the session starts in that tenant. With more, the person picks one with `PUT /me/tenant` (screen S9). Until then, tenant routes answer 403 "choose a tenant first".
+- **Tenant choice:** with exactly one membership, the session starts in that tenant. With more, the person picks one with `PUT /me/tenant` (screen S9). Until then, tenant routes answer 403 "choose a tenant first".
 
 ### API keys (`auth/api_keys.py`)
 
 - **Format:** `evk_<12 hex key_id>_<43-character secret>`, which is 32 random bytes.
-- **Storage:** only `key_id` and `sha256(key)`. The key is returned once, by `POST /api-keys`.
+- **Storage:** only `key_id` and `sha256(key)`. The key is returned one time, by `POST /api-keys`.
 - **Lookup:** by `key_id` through `evals_api_key`. The hash is compared with `hmac.compare_digest`.
-- **Every request reads the row**, with no cache. A revoked key is refused on the next request; the plan allowed up to a minute (PL2.T2). An expired key is refused too.
+- **Every request reads the row**, with no cache. A revoked key is refused on the next request; the plan permitted up to a minute (PL2.T2). An expired key is refused too.
 - **A key's scope:** one tenant and one role. It cannot switch tenant, is never a service admin, and its audit actor is `key:<key_id>`.
 
 ### The permission table (`auth/permissions.py`)
@@ -124,7 +129,7 @@ Before the caller is known there is no context to scope by. So four `SECURITY DE
 | `tenants.manage` | service admin (a person; never a key) | `/tenants` (M2.2) |
 | `public`, `signed-in` | none, or any credential | `/health`, `/auth/*`, `/me` |
 
-Each route carries `x-action` and `x-minimum-role` in its OpenAPI operation. `GET /me` returns `actions`, the actions the caller's role allows, so the app can hide controls (S15). The server refuses them anyway.
+Each route carries `x-action` and `x-minimum-role` in its OpenAPI operation. `GET /me` returns `actions`, the actions that the caller's role permits, so the app can hide controls (S15). The server refuses them anyway.
 
 ### Routes (`accounts.py`)
 
@@ -136,10 +141,10 @@ Each route carries `x-action` and `x-minimum-role` in its OpenAPI operation. `GE
 | `GET /me` | signed in | User, `via`, tenant, role, tenants, actions, `csrf_token` |
 | `PUT /me/tenant` | a person | Switches tenant if they are a member there; 404 otherwise. 400 for a key or local mode |
 | `GET /members` | admin | Members with email, name and role |
-| `POST /members {email, role}` | admin | Adds a member (201) or changes their role (200). The person must have signed in once. An ambiguous email gives 409 |
-| `DELETE /members/{user_id}` | admin | 204. Demoting or removing the last admin gives 409; all admin rows are locked first, so two admins demoting each other cannot both succeed |
+| `POST /members {email, role}` | admin | Adds a member (201) or changes their role (200). The person must have signed in one time. An ambiguous email gives 409 |
+| `DELETE /members/{user_id}` | admin | 204. A demotion or removal of the last admin gives 409. All admin rows are locked first, so two admins who demote each other cannot both succeed |
 | `GET /api-keys` | admin | Keys without secrets |
-| `POST /api-keys {name, role, expires_in_days?}` | admin | 201, with `key` shown once |
+| `POST /api-keys {name, role, expires_in_days?}` | admin | 201, with `key` shown one time |
 | `DELETE /api-keys/{key_id}` | admin | Revokes: 204, or 404 if there is no live key |
 
 ## Alternatives
@@ -150,9 +155,9 @@ Each route carries `x-action` and `x-minimum-role` in its OpenAPI operation. `GE
 | `authlib.jose` | Deprecated in Authlib 1.10 in favour of joserfc, which Authlib itself depends on |
 | JWTs as session cookies | They cannot be revoked before they expire. A server-side row can, and the role is read again each request |
 | Storing the React app's token in `localStorage` | Readable by any script that runs in the page. An HttpOnly cookie is not |
-| Caching API key lookups | The plan allowed 30 seconds. One indexed lookup per request is cheap, and makes revocation immediate |
+| Caching API key lookups | The plan permitted 30 seconds. One indexed lookup per request is cheap, and makes revocation immediate |
 | Linking a member by email before they sign in | Email from one provider is not proof of the same person at another. Members are added after their first sign-in. Backlog B8.3 makes one exception: a user pushed by SCIM waits for a sign-in with that email from the same provider |
-| SCIM (PL2.R5, should) | Not built in M2.3. Built later as backlog B8.3: SCIM 2.0 `Users` under `/api/v1/scim/v2`, with an admin API key. See [backlog/08-integrations.md](../backlog/08-integrations.md#b83-scim-provisioning-pl2r5) |
+| SCIM (PL2.R5, lower priority) | Not built in M2.3. Built later as backlog B8.3: SCIM 2.0 `Users` under `/api/v1/scim/v2`, with an admin API key. See [backlog/08-integrations.md](../backlog/08-integrations.md#b83-scim-provisioning-pl2r5) |
 
 ## Verification
 
@@ -171,21 +176,21 @@ Each route carries `x-action` and `x-minimum-role` in its OpenAPI operation. `GE
 | `test_pl2_t2_a_revoked_key_stops_on_the_next_request` | **PL2.T2.** 200, revoke, then 401 on the very next request |
 | `test_a_key_has_one_tenant_and_no_service_powers` | A key cannot switch tenant, is not a service admin, and has no user |
 | `test_pl2_t3_no_route_can_change_a_stored_result` | **PL2.T3.** `evals_app` has no `UPDATE`, `DELETE` or `TRUNCATE` on any result table. No service module other than `tenants.py` contains SQL that updates or deletes them |
-| `test_members_are_added_by_email_and_one_admin_always_stays` | An unknown email gives 404. Adding is case-insensitive. The new viewer gets 403 on writes; promoting returns 200; removing applies on the next request; the last admin cannot be demoted or removed (409) |
+| `test_members_are_added_by_email_and_one_admin_always_stays` | An unknown email gives 404. The add is case-insensitive. The new viewer gets 403 on writes; a promotion returns 200; a removal applies on the next request; the last admin cannot be demoted or removed (409) |
 | `test_sign_in_routes_are_off_in_local_mode` | Login gives 404, and `/me` shows local admin |
 
 Totals: 186 tests. Without the optional packages and a database, 52 skip: 43 of them are service tests, and 38 of those need Postgres. In the venv with a test database, 2 skip (DeepEval).
 
 ## Changes for users
 
-- **Configuration:** `EVALS_OIDC_ISSUER`, `EVALS_OIDC_CLIENT_ID`, `EVALS_OIDC_CLIENT_SECRET` and `EVALS_PUBLIC_URL`. With an issuer set, `serve` uses sign-in, and may then listen on other hosts.
-- **Registering the app with the provider:** the redirect URI is `{EVALS_PUBLIC_URL}/api/v1/auth/callback`, with the scopes `openid email profile`.
+- **Configuration:** `EVALS_OIDC_ISSUER`, `EVALS_OIDC_CLIENT_ID`, `EVALS_OIDC_CLIENT_SECRET` and `EVALS_PUBLIC_URL`. With an issuer set, `serve` uses sign-in, and can then listen on other hosts.
+- **App registration with the provider:** the redirect URI is `{EVALS_PUBLIC_URL}/api/v1/auth/callback`, with the scopes `openid email profile`.
 - **CI and scripts** send `Authorization: Bearer evk_…`. An admin creates keys with `POST /api/v1/api-keys`; screen S16 comes with the UI stage.
 
 ## Differences from the plan, and limits
 
-- **Not tried with a real provider.** It runs against a mock that behaves like the standard. Before deploying, IT must register the app with the D4 provider, and a sign-in must be tried on the VM (M2.7).
-- **No SCIM in M2.3** (PL2.R5 is a should). Backlog B8.3 added it: [backlog/08-integrations.md](../backlog/08-integrations.md#b83-scim-provisioning-pl2r5).
-- **No refresh tokens.** The session is the service's own. When it ends after 8 idle hours, the person signs in again, usually without typing anything if the provider session is alive.
-- **A key keeps working after the admin who made it leaves.** It belongs to the tenant, not the person. Admins see `created_by` and can revoke it.
-- **`evals_user_by_email` tells an admin whether an email has signed in to the service at all,** in any tenant. That is needed to add the person, and only admins can call it.
+- **Not tried with a real provider.** It runs against a mock that behaves like the standard. Before deployment, IT must register the app with the D4 provider. Then someone must try a sign-in on the VM (M2.7).
+- **No SCIM in M2.3** (PL2.R5 is lower priority). Backlog B8.3 added it: [backlog/08-integrations.md](../backlog/08-integrations.md#b83-scim-provisioning-pl2r5).
+- **No refresh tokens.** The session is the service's own. When it ends after 8 idle hours, the person signs in again. If the provider session is alive, they usually type nothing.
+- **A key continues to work after the admin who made it leaves.** It belongs to the tenant, not the person. Admins see `created_by` and can revoke it.
+- **`evals_user_by_email` tells an admin if an email has signed in to the service at all,** in any tenant. That is needed to add the person, and only admins can call it.

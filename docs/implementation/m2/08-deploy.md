@@ -1,6 +1,6 @@
 # M2.7 Deploy on one VM (D5)
 
-**Status: built and tried on the developer's machine; not yet deployed to a VM.** The owner asked for support for both clouds and their own hardware, so the stack works on any Linux VM, and backups go to any object store. A real deployment needs a host, a domain, an OIDC client and a bucket from the owner. That is the step where data leaves the machine.
+**Status: built and tried on the developer's machine; not yet deployed to a VM.** The owner asked for support for both clouds and their own hardware. Because of this, the stack works on any Linux VM, and backups go to any object store. A real deployment needs a host, a domain, an OIDC client and a bucket from the owner. That is the step where data leaves the machine.
 
 | | |
 |---|---|
@@ -64,13 +64,13 @@ flowchart LR
 
 | File | What it does |
 |---|---|
-| `Dockerfile` | Builds the UI with Node 24 (`npm ci`, `vite build`). The runtime is `python:3.13.3-slim-bookworm` with `requirements-service.txt`, running as uid 10001. Its health check calls `/api/v1/health` with the public host name, so the Host check (SR-2) accepts it |
+| `Dockerfile` | Builds the UI with Node 24 (`npm ci`, `vite build`). The runtime is `python:3.13.3-slim-bookworm` with `requirements-service.txt`, and it runs as uid 10001. Its health check calls `/api/v1/health` with the public host name, so the Host check (SR-2) accepts it |
 | `docker-compose.yml` | The containers below. Shared settings: a hardened block (read-only root, a tmpfs `/tmp`, `cap_drop: ALL`, `no-new-privileges`), and the owner's URL, used only by jobs |
 | `Caddyfile` | One site, `EVALS_DOMAIN`: compression, a 6 MB body cap (the service's own limit is 5 MB), HSTS, no `Server` header, JSON access log |
-| `backup.sh` | `umask 077`. `pg_dump -Fc` and `pg_dumpall --roles-only --no-role-passwords`, each piped through `gpg --symmetric --cipher-algo AES256`, with the passphrase on file descriptor 3. Each is written as `.part`, then renamed, then given a `.sha256`. Removes files older than `BACKUP_KEEP_DAYS`. `now` runs once; otherwise it waits for `BACKUP_HOUR` UTC each day |
-| `restore.sh` | `check [STAMP]` verifies the checksums, applies the roles, restores into `evals_restore_check`, and compares the counts of evaluations, run results, reviews, audit events and memberships with the live database. Then it drops the scratch database. `restore STAMP` replaces the live database (`DROP DATABASE … WITH (FORCE)`) |
+| `backup.sh` | `umask 077`. `pg_dump -Fc` and `pg_dumpall --roles-only --no-role-passwords`, each piped through `gpg --symmetric --cipher-algo AES256`, with the passphrase on file descriptor 3. Each is written as `.part`, then renamed, then given a `.sha256`. Removes files older than `BACKUP_KEEP_DAYS`. `now` runs one time; otherwise it waits for `BACKUP_HOUR` UTC each day |
+| `restore.sh` | `check [STAMP]` checks the checksums, applies the roles and restores into `evals_restore_check`. It compares the counts of evaluations, run results, reviews, audit events and memberships with the live database. Then it drops the scratch database. `restore STAMP` replaces the live database (`DROP DATABASE … WITH (FORCE)`) |
 | `vm.env.example`, `rclone.env.example` | Every variable, with `CHANGEME` and how to generate each secret. `rclone.env` has blocks for S3, GCS, Azure Blob and S3-compatible stores |
-| `README.md` | The runbook: VM choice per provider, first start, the first service admin, day-to-day commands, upgrade, backup, restore, restore onto a new VM, and rotating each secret |
+| `README.md` | The runbook: VM choice per provider, first start and the first service admin. Also day-to-day commands, upgrade, backup, restore, restore onto a new VM, and rotation of each secret |
 
 | Container | Runs as | Database login | Networks |
 |---|---|---|---|
@@ -80,7 +80,7 @@ flowchart LR
 | `caddy` | caddy image | none | `web`, ports 80 and 443 |
 | `backup` | postgres image | owner | `db` |
 | `offsite` | rclone image | none | `web` |
-| `retention` | uid 10001, read-only | owner, working as `evals_retention` | `db` |
+| `retention` | uid 10001, read-only | owner, as `evals_retention` | `db` |
 | `tools` (on demand) | uid 10001, read-only | owner | `db` |
 
 The `db` network is `internal`: Postgres and the jobs cannot reach the internet, and nothing outside can reach them.
@@ -92,7 +92,7 @@ The `db` network is `internal`: Postgres and the jobs cannot reach the internet,
 | A managed database (RDS, Cloud SQL, Azure Database) | Ties the deployment to one provider, which the owner did not want. Possible later: point `EVALS_DATABASE_URL` at it and drop the `postgres` and `backup` containers |
 | Kubernetes or a provider's container service | More to run than one VM needs. D5 chose one VM |
 | nginx with certbot | Two pieces and a renewal timer, where Caddy is one |
-| The provider's backup service (snapshots) | Provider-specific, and a disk snapshot of a running Postgres is only crash-consistent. `pg_dump` is consistent and portable |
+| The provider's backup service (snapshots) | Provider-specific, and a disk snapshot of a live Postgres is only crash-consistent. `pg_dump` is consistent and portable |
 | `restic` or `borg` for backups | Deduplication does not help for one small nightly dump, and both add a repository format to learn. gpg and rclone are enough |
 | A rate limit in the service | Needs shared state, and belongs in front of the service. Left to the proxy or the provider (SR-3 and SR-5, still open) |
 
@@ -131,4 +131,4 @@ The `db` network is `internal`: Postgres and the jobs cannot reach the internet,
 - **Let's Encrypt, a real identity provider, and S3, GCS or Azure Blob** were not tried; they need credentials.
 - **Rate limits at the proxy** (SR-3, SR-5). The standard Caddy build has none; the runbook gives the options.
 - **`pip-audit` in CI.** It is a new tool, so it needs the owner's approval.
-- **Image publishing.** The image is built on the VM from the repository. A registry and signed images can come with M3 or M4.
+- **Image publication.** The image is built on the VM from the repository. A registry and signed images can come with M3 or M4.

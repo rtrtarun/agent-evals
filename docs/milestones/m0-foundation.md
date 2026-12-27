@@ -6,7 +6,7 @@
 
 | Part | Module | Reused by |
 |---|---|---|
-| Case parsing and validation | `evalsuite/models.py` | Every milestone. M1 adds `split` and `expected_tool_calls`, M3 adds `tags` and `source`, and M6 adds `turns`. |
+| Case parser and validation | `evalsuite/models.py` | Every milestone. M1 adds `split` and `expected_tool_calls`, M3 adds `tags` and `source`, and M6 adds `turns`. |
 | Checks C1–C11 and the verdict rule | `evalsuite/checks/`, `evalsuite/engine.py` | Every milestone. No milestone changes the verdict rule; M1 adds C12 and M6 adds C13. |
 | Mock environment | `evalsuite/environment.py` | Trace import (M3) and online scoring (M5) fill the inventory from recorded tool results. |
 | Reports, reliability, review queue | `evalsuite/report.py` | UI (M1), review (M2), metrics (M4) |
@@ -20,7 +20,7 @@
 ## What M0 guarantees that later plans must keep
 
 - 63 tests pass (2 skip without DeepEval), with no label mismatches.
-- The sample suite gives 55 runs: 34 PASS, 14 FAIL and 7 BORDERLINE. Comparing `v1` with `v2` gives 1 regression.
+- The sample suite gives 55 runs: 34 PASS, 14 FAIL and 7 BORDERLINE. A comparison of `v1` with `v2` gives 1 regression.
 - `report.json` is byte-identical across runs, and CI checks that the committed reports are current.
 - The core imports only the standard library. The judge and the Langfuse export are optional and imported only when asked for.
 

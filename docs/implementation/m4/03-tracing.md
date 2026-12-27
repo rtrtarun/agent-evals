@@ -1,6 +1,6 @@
 # M4.3 OpenTelemetry tracing (PL7)
 
-**Status: built.** The service and the worker send OpenTelemetry traces over OTLP when an endpoint is set. Each evaluation is one trace, and judging an evaluation is one trace with a span per judge call. Tracing is off by default.
+**Status: built.** The service and the worker send OpenTelemetry traces over OTLP when an endpoint is set. Each evaluation is one trace. The judge work for an evaluation is one trace with a span per judge call. Tracing is off by default.
 
 | | |
 |---|---|
@@ -11,7 +11,7 @@
 
 ## Why
 
-The metrics from M4.2 say how many runs failed. They do not say where one slow evaluation or one stuck judge request spent its time. A trace does, without putting any recorded text into telemetry.
+The metrics from M4.2 say how many runs failed. They do not say where one slow evaluation or one stuck judge request spent its time. A trace does, and it puts no recorded text into telemetry.
 
 ## High-level design
 
@@ -23,11 +23,13 @@ flowchart LR
     E & W -->|"OTLP/HTTP"| C["collector or Langfuse"]
 ```
 
-**A hook in the core, spans in the service.** `evalsuite` stays standard library only. `engine.evaluate`, `judge.apply` and `api.evaluate_cases` take an optional `on_event(event, phase, info)`. The default does nothing. `info` holds the case id, the version, the judge model and, at the end of a check group, its verdict. The hook sees no recorded text, and it cannot change a result: it gets a copy of ids, not the group. The service turns the events into spans.
+**A hook in the core, spans in the service.** `evalsuite` stays standard library only. `engine.evaluate`, `judge.apply` and `api.evaluate_cases` take an optional `on_event(event, phase, info)`. The default does nothing.
+
+`info` holds the case id, the version, the judge model and, at the end of a check group, its verdict. The hook sees no recorded text, and it cannot change a result: it gets a copy of ids, not the group. The service turns the events into spans.
 
 **A job joins the trace that queued it.** `jobs.enqueue` stores the current W3C `traceparent` in the job's payload, under `_traceparent`, after the idempotency key is computed. So the same work queued with tracing on and off is still one job. `run_one` takes `_traceparent` out of the payload before the handler sees it, and starts the `job <kind>` span under that parent. A job queued with tracing off has no parent and starts its own trace.
 
-**Off by default (PL7.R2).** `tracing.setup` starts a tracer only when `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set, and `OTEL_SDK_DISABLED` is not `true`. The OTLP exporter reads the standard variables itself, including `OTEL_EXPORTER_OTLP_HEADERS`. Spans are batched and flushed when the process exits. The tracer provider is kept in `tracing.py`, not set globally, so tests can start and stop it.
+**Off by default (PL7.R2).** `tracing.setup` starts a tracer only when `OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` is set, and `OTEL_SDK_DISABLED` is not `true`. The OTLP exporter reads the standard variables itself, also `OTEL_EXPORTER_OTLP_HEADERS`. Spans are batched and flushed when the process exits. The tracer provider is kept in `tracing.py`, not set globally, so tests can start and stop it.
 
 ## Low-level design
 
@@ -51,7 +53,7 @@ The CLI's `--judge` also calls `on_event` for each model call. The CLI does not 
 
 `case.id`, `version`, `verdict`, `tenant`, `evaluation.id`, `job.id`, `job.kind`, `job.status`, `judge.model`, `judge.provider`, `runs`.
 
-It also keeps only strings, numbers and booleans. Response text, inventory, prompts, keys and any other recorded value are dropped, whatever a caller passes. Every span goes through `clean`, including attributes set when a span ends.
+It also keeps only strings, numbers and booleans. Response text, inventory, prompts, keys and any other recorded value are dropped, whatever a caller passes. Every span goes through `clean`, also attributes set when a span ends.
 
 ### Report stays the same (PL7.R3)
 
@@ -79,14 +81,14 @@ The exporter adds `/v1/traces` to the endpoint.
 | `test_a_check_group_that_raises_still_ends_its_event` | Added in M4.7 after the safety-guard review: a check that raises still ends its group's event, without a verdict |
 | PL7.R4: `test_only_listed_ids_and_plain_values_are_kept` | `clean` drops response text, inventory, nested values and `None` |
 | PL7.R2: `test_tracing_is_off_without_an_endpoint` | No endpoint, or `OTEL_SDK_DISABLED=true`: no tracer, no hook, no traceparent |
-| PL7.T1: `test_an_evaluation_and_its_judging_are_traces_with_a_span_per_judge_call` | An in-memory exporter sees one `evaluation` trace with its `check_group` children. After queueing the judge and running the worker, every `job judge` and `judge` span is in the `judge.queue` trace, with one `judge` span per job |
+| PL7.T1: `test_an_evaluation_and_its_judging_are_traces_with_a_span_per_judge_call` | An in-memory exporter sees one `evaluation` trace with its `check_group` children. After the judge is queued and the worker runs, every `job judge` and `judge` span is in the `judge.queue` trace, with one `judge` span per job |
 | PL7.R4: `test_span_attributes_are_ids_names_and_verdicts_only` | Every attribute key of every exported span is in the list |
 | PL7.T2, service: `test_the_stored_report_is_the_same_with_tracing_on_and_off` | The report built for storage is byte-identical with tracing on and off |
 | PL7.R3: `test_the_trace_context_is_not_part_of_a_jobs_key_or_its_payload` | Queueing the same payload with tracing on, then off, is one job. The handler gets the payload without `_traceparent` |
 
-A smoke test outside the suite started a local HTTP receiver and a traced process with `OTEL_EXPORTER_OTLP_ENDPOINT` set. It checked that the receiver got a protobuf `POST /v1/traces` with the decoded `Authorization` header and both spans, and that a `response` attribute was not in the body.
+A smoke test outside the suite started a local HTTP receiver and a traced process with `OTEL_EXPORTER_OTLP_ENDPOINT` set. The receiver got a protobuf `POST /v1/traces` with the decoded `Authorization` header and both spans. A `response` attribute was not in the body.
 
 ## Not verified
 
-- Export to a live Langfuse or a real collector. The Langfuse endpoint and header format follow Langfuse's OTLP documentation; they were not tried against a running Langfuse.
+- Export to a live Langfuse or a real collector. The Langfuse endpoint and header format follow Langfuse's OTLP documentation; they were not tried against a live Langfuse.
 - A trace from the VM stack.
