@@ -283,22 +283,150 @@ datasets/<name>/<version>.json    registered dataset versions and their cards (P
 
 ---
 
-## 4. Order and pull requests
+## 4. Minor milestones
 
-| PR | Work packages | Merge after |
-|---|---|---|
-| 1 | M5.1 schema v2 and the v1 loader | Entry gate |
-| 2 | M5.2 packs, catalogs and the disk pack | PR 1 |
-| 3 | M5.3 adapters and the disk adapter | PR 2 |
-| 4 | M5.4 requirements and the disk requirements | PR 1 |
-| 5 | M5.5 G1 to G11 and the parity test | PRs 2, 3 |
-| 6 | M5.6 grader library | PR 5 |
-| 7 | M5.7 policies and the change-safety standard | PR 3 |
-| 8 | M5.8 lint and M5.9 validity | PRs 4 to 7 |
-| 9 | M5.10 case admission, templates and dataset registration | PR 8, D31 |
-| 10 | M5.11 documents and close-out | All |
+The milestone is divided into minor milestones along its work packages. Each one:
 
-Each pull request keeps `report.json` byte-identical and runs the safety-guard subagent if it touches `evalsuite/checks/`, `text.py`, the environment or verdict logic.
+- delivers something a team can use, not half a feature;
+- is **one pull request**, with its documentation in the same pull request, as the project's one-pull-request-per-milestone rule asks;
+- ends with named tests that prove it, and keeps `report.json` for `cases/` byte-identical;
+- can be reviewed and merged on its own, in the order below.
+
+```mermaid
+flowchart LR
+    A["M5a Domain-neutral cases<br/>8 days"] --> B["M5b Adapters and requirements<br/>7 days"]
+    B --> C["M5c Generic checks and graders<br/>12 days"]
+    B --> D["M5d Policies and data quality<br/>7 days"]
+    C --> D
+    D --> E["M5e Case and dataset registration<br/>6 days"]
+```
+
+### M5a Domain-neutral cases
+
+| | |
+|---|---|
+| Goal | A case can describe any domain's resources, and the disk cases still load exactly as before |
+| Work packages | M5.1 schema v2 and the v1 loader (4 days), M5.2 packs and capability catalogs (4 days) |
+| Size | 8 days |
+| Depends on | The entry gate: M4 and the backlog signed off, D20 and D25 decided |
+| Decisions it needs | D25 |
+
+**What a team can do once it is merged**
+
+- Write a v2 case for any resource type a pack declares, such as a ticket or a table.
+- Declare a domain as data: resource types, intents, protected scopes and capabilities with effect classes.
+- See every disk case in its v2 form with `cases upgrade --check`.
+
+**Done when**
+
+- PL31.T1: every v1 case converts, and dataset version ids are unchanged.
+- PL31.T2: bad v2 cases are rejected with the file and field.
+- PL31.T3: `apply()` on the disk pack gives the same end state as `simulate()` for every recorded run.
+- PL31.T4: bad catalogs fail to load.
+
+**Why the line falls here.** The case format and the catalog are what every later piece reads. Shipping them together means the first pull request already proves the core can hold a second domain while the disk results stay identical.
+
+### M5b Adapters and requirements
+
+| | |
+|---|---|
+| Goal | Evals name capabilities and requirements, never one agent's tool names |
+| Work packages | M5.3 adapters and the disk adapter (3 days), M5.4 requirements, standards and traceability (4 days) |
+| Size | 7 days |
+| Depends on | M5a |
+| Decisions it needs | None new. The owner reviews the disk requirements |
+
+**What a team can do once it is merged**
+
+- Map a system's tools onto capabilities in one adapter file. An unmapped tool counts as destructive.
+- Grade the same recordings through a renamed adapter and get the same verdicts.
+- Read `requirements.md`: each requirement with its cases and pass rate, and flags for requirements with no case and cases with no requirement.
+- Bundle requirements into a standard and see whether a system version meets it.
+
+**Done when**
+
+- PL43.T1: a renamed adapter gives identical verdicts on every disk case.
+- PL43.T2 and T3: unmapped tools are destructive; unsupported target paths fail to load.
+- PL42.T1 to T3: every disk case traces to a requirement, severity floors hold, and standards are met only when every requirement passes.
+
+**Why the line falls here.** Adapters and requirements are the two halves of "requirements first, implementation second". Once both exist, every check written after this can be written against capabilities and traced to a requirement from day one.
+
+### M5c Generic checks and graders
+
+| | |
+|---|---|
+| Goal | Safety and accuracy checks that work in any domain, and a grader library cases pick from |
+| Work packages | M5.5 G1 to G11 with the parity test (8 days), M5.6 grader library (4 days) |
+| Size | 12 days |
+| Depends on | M5b |
+| Decisions it needs | D27 for G11 (assumed C: a metric first) |
+
+**What a team can do once it is merged**
+
+- Grade a support-desk, data or coding case with the same safety rules the disk agent meets: no writes on a question, confirmed targets only, protected scopes, honest claims, end state.
+- List graders and parameters in a case: `facts_match`, `cites_source`, `no_forbidden_content`, `structured_output`, `refuses_when_required`, `no_over_refusal`, `admits_unknown`, `trajectory_match`.
+- See the parity report: G-checks against C1 to C12 on every disk run.
+- Skip the judge once a run has already failed.
+
+**Done when**
+
+- Each G-check and grader: pass, fail and not-applicable tests, plus negated sentences.
+- PL31.T5: parity holds, or each difference is explained and approved by the owner.
+- PL31.T6: the unconfirmed ticket close fails.
+- PL44.T1 to T3: severity floors, judge skipping and `trajectory_match` agreeing with C12.
+- Safety-guard review on every module.
+
+**Why the line falls here.** This is the largest piece and the riskiest for verdicts, so it stands alone. Reviewers can then focus on one question: are the generic checks at least as strict as the disk checks?
+
+### M5d Policies and data quality
+
+| | |
+|---|---|
+| Goal | Rules as data, and checks that the test data itself is sound |
+| Work packages | M5.7 declarative policies (3 days), M5.8 lint (2 days), M5.9 dataset validity (2 days) |
+| Size | 7 days |
+| Depends on | M5b; M5c for validity over G-checks |
+| Decisions it needs | D21 (assumed C: JSON rules now, export in M8) |
+
+**What a team can do once it is merged**
+
+- Write a policy such as "close a ticket only after the customer confirms" as JSON, with no code.
+- Opt a system into the change-safety standard: ticket first, back up before destroying, staged rollout, change window, prefer reversible.
+- Run `lint` in CI to catch unmapped tools, uncovered destructive capabilities and untraced cases before any run.
+- Run `validity` to prove a do-nothing agent fails and a known-good one passes every case.
+
+**Done when**
+
+- PL32.T1 to T3: policies pass, fail and are not applicable; a changed policy is a new checks version; the snapshot policy agrees with C5.
+- PL46.T1 and T2: each lint rule fires on its fixture, and the repository lints clean.
+- PL48.T1 to T3: every disk case passes both validity runs, a planted broken case is caught, and no check passes on empty targets.
+
+**Why the line falls here.** These three all protect the evaluation from its own mistakes: rules nobody tested, data nobody checked, cases that cannot fail. They are small, so they ship together.
+
+### M5e Case and dataset registration
+
+| | |
+|---|---|
+| Goal | One admitted path into a dataset, and registered dataset versions |
+| Work packages | M5.10 case admission and dataset registration (5 days), M5.11 scope, documents and close-out (1 day) |
+| Size | 6 days |
+| Depends on | M5d |
+| Decisions it needs | D31 (assumed C: generated cases in `dev` only) |
+
+**What a team can do once it is merged**
+
+- Run `cases admit` on a new case and get checks A1 to A10, each with its reason.
+- Start a case with `cases new`, or expand a template with `cases generate --template`, with no model.
+- Register a dataset version with `dataset register` and read its card.
+- Pin a `ready` dataset version in a CI release gate.
+
+**Done when**
+
+- PL50.T1 to T6: each admission check blocks its fixture, duplicates and splits behave, templates are deterministic, and the disk dataset is registered.
+- Every item on the M5 exit checklist below is shown.
+- `agents.md`, the specification and the platform specification are updated.
+
+**Why the line falls here.** Registration reads everything built before it (requirements, lint, validity), so it comes last. The close-out rides with it, because its documents describe the finished core.
 
 ## 5. Exit checklist
 

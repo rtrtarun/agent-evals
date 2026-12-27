@@ -11,6 +11,7 @@
 | [implementation/](implementation/README.md) | Built: one note per implementation stage, with why, high-level and low-level design, and verification. |
 | [milestones/](milestones/README.md) | Design only: an implementation plan per milestone (M0–M6): entry gate, work packages, files, tests, pull requests, exit checklist and risks. |
 | [future-features.md](future-features.md) | Design only: forward-looking features F1–F11, why each is wanted, and the milestone and spec for each. |
+| [generalization-design.md](generalization-design.md) | Design only: how the platform evaluates every agent and orchestration the team builds. Architecture, every data format, the grading pipeline, key algorithms, service tables and APIs, security, compatibility, testing and the order of twenty minor milestones. |
 | [platform-design.md](platform-design.md) | Built: SDK, CLI and HTTP API, the GitHub runner, the Langfuse export. Design only: trace import, enterprise and platform features. |
 | [writing-evaluations.md](writing-evaluations.md) | How to add a test case or a check. |
 | [decisions.md](decisions.md) | Why it is built this way, limitations and next steps. |

@@ -1,6 +1,6 @@
 # Generalization: evaluate every agent and orchestration we build
 
-**Status: plan only, for the owner's decision. Nothing here is built.** The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
+**Status: plan merged (pull request #11, 2026-12-27). Nothing here is built. Decisions D20 to D27, D29, D30 and D31 are still open.** The detailed design is [generalization-design.md](../generalization-design.md). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
 
 | | |
 |---|---|
@@ -602,6 +602,8 @@ flowchart LR
 | M6 Orchestrations and first domains | [m6-orchestrations.md](m6-orchestrations.md) | M6.1 multi-agent recordings, M6.2 topology, M6.3 O1 to O8, M6.4 attribution, M6.5 component tests and contracts, M6.6 topology comparison, M6.7 and M6.8 the first two packs, M6.9 registration workflow in the service, M6.10 close-out |
 | M7 Agent testers | [m7-agent-testers.md](m7-agent-testers.md) | M7.1 connectors and registration, M7.2 live run states, M7.3 gateway and G12, M7.4 multi-turn and G13, M7.5 L2 simulation, M7.6 simulated users, M7.7 faults, M7.8 reliability and significance, M7.9 judge validation, M7.10 red-team templates, M7.11 close-out |
 | M8 Coverage and more domains | [m8-coverage.md](m8-coverage.md) | M8.1 span intake, M8.2 evaluation events, M8.3 adapter drafts, M8.4 policy export and shadow mode, M8.5 usage map, M8.6 coverage with S18 and S19, M8.7 authoring assistant, M8.8 more packs, M8.9 close-out |
+
+**Minor milestones.** Each milestone is divided into five minor milestones along its work packages: M5a to M5e, M6a to M6e, M7a to M7e and M8a to M8e. Each delivers something a team can use, is one pull request with its documentation, and ends with named tests. They are explained in section 4 of each milestone plan, and the whole order, week by week, is in [generalization-design.md section 13](../generalization-design.md#13-implementation-plan).
 
 **Entry gate for M5:** the owner signs off M4 and the backlog pull request, and decides D20, D21, D25 and D31. D23 and D30 are needed before M6, and D29 before M7.
 
