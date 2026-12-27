@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 579 tests (275 skip without the optional packages and a test database)
+python -m unittest                  # 584 tests (275 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -83,6 +83,25 @@ python -m pytest -p evalsuite.pytest_plugin cases   # one item per run, named ca
 ```
 
 A run item fails when its verdict differs from its label; each trial group adds a `C9` consistency item. See [06-pytest-plugin.md](docs/implementation/m1/06-pytest-plugin.md).
+
+### Claude Code plugin
+
+This repository is also a Claude Code plugin and a plugin marketplace. The plugin gives Claude the read-only MCP tools and the `grade-agent-runs` skill. Install it in Claude Code:
+
+```text
+/plugin marketplace add rtrtarun/agent-evals
+/plugin install agent-evals@rtrtarun
+```
+
+On Claude Code 2.1.275 or later, one command does both steps: `/plugin install agent-evals --marketplace rtrtarun/agent-evals`.
+
+Then ask Claude, for example: "Grade the cases in cases/ and explain each failure."
+
+- The server needs Python 3.10 or later as `python3` on the `PATH`. It installs no package.
+- The server reads no files and uses no network. Claude puts each case in the request, with the inventory inline.
+- The checks grade the cloud disk agent of this repository. They do not grade agents in other domains yet.
+
+`python -m unittest tests.test_plugin` checks the manifests and starts the plugin server. `claude plugin validate .` checks the manifests with Claude Code. For the listing steps, see [Marketplace listing](docs/marketplace-listing.md).
 
 ### Service with Postgres
 
@@ -222,6 +241,9 @@ data/               inventory
 reports/            sample reports; judge-ollama/ holds the run with the model judge
 tests/              unit and end-to-end tests
 docs/               specification, decisions, architecture, how to add evaluations
+.claude-plugin/     Claude Code plugin and marketplace manifests, and the icon
+plugin/             the file that starts the MCP server for the plugin
+skills/             the skill that the plugin gives to Claude
 ```
 
 `agents.md`, `CLAUDE.md` and `.claude/` hold the rules and helpers used to build this with Claude Code ([setup](docs/claude-code.md)).
@@ -240,6 +262,7 @@ docs/               specification, decisions, architecture, how to add evaluatio
 | See the milestone plan, feature specs and platform UI design (design only) | [Platform specification](docs/platform-spec.md) |
 | See the future features and the milestone for each (design only) | [Future features](docs/future-features.md) |
 | See how to build each milestone: work packages, tests and exit checks (design only) | [Milestone plans](docs/milestones/README.md) |
+| List the GitHub Action and the Claude Code plugin | [Marketplace listing](docs/marketplace-listing.md) |
 
 ## Licence
 
