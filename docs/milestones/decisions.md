@@ -22,7 +22,7 @@
 | D12 | Decided | A, changed: the owner or a tenant admin approves. An admin's approval covers their own tenant; listing for every tenant, or a `critical` check, needs the owner. |
 | D13 | Decided | A. Optional `expected_tool_calls`, check C12, default `high` |
 | D14 | Decided | A. Online evaluation moves to M4 |
-| D15 | Decided | A. Apache 2.0 |
+| D15 | Decided | B. MIT (changed from A on 2026-12-27) |
 | D16 | Decided | A. Only through a tenant connector, as a job |
 | D17 | Decided | A. FastAPI, psycopg 3, plain SQL migrations, Authlib, `cryptography` |
 | D18 | Decided | A. A minimal job runner at the start of M3 |
@@ -224,10 +224,12 @@ Under every option, sampling uses a hash of the trace id, so the same traces are
 
 **Decided 2026-12-25:** A. Apache 2.0
 
+**Changed 2026-12-27:** B. MIT. The owner selected the shorter licence. MIT needs no `NOTICE` file, so we removed it.
+
 | Option | For | Against |
 |---|---|---|
-| **A. Apache 2.0 (recommended)** | Permissive, with an explicit patent grant; common for developer tools | Longer text; a NOTICE file to keep |
-| B. MIT | Shortest and simplest permissive licence | No explicit patent grant |
+| A. Apache 2.0 (recommended at first) | Permissive, with an explicit patent grant; common for developer tools | Longer text; a NOTICE file to keep |
+| **B. MIT (selected)** | Shortest and simplest permissive licence | No explicit patent grant |
 | C. No licence, or a proprietary one | Keeps all rights | Others may not legally use the action, so a Marketplace listing is of little use |
 
 ## D16 May the platform call the assistant? (M6)

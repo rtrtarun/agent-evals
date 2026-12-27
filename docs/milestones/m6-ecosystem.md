@@ -19,7 +19,7 @@
 | Owner signs off M5 | Everything | |
 | D3 Turns in the case schema (a frozen specification change) | M6.2 | **Decided: A, an optional `turns` list.** The spec text is written first. |
 | D12 Who may publish packs | M6.1 | **Decided: A, with admins.** The owner or a tenant admin approves signed packs; see M6.1 step 6. |
-| D15 Licence | M6.1 (Marketplace listing) | **Decided: A, Apache 2.0.** `LICENSE` and `NOTICE` are in place. |
+| D15 Licence | M6.1 (Marketplace listing) | **Decided: B, MIT.** `LICENSE` is in place. |
 | D16 Let the platform call the assistant | M6.3 | **Decided: A, only through a tenant connector, run as a job** |
 | D19 How pack code is isolated | M6.1 | **Decided: all three modes, as a setting.** See below. |
 
@@ -57,7 +57,7 @@ Rules for every mode:
 
 **Build**
 
-1. **Action listing (PL10.R1).** The action already has a name ("Infra agent evals"), a description and branding. `LICENSE` (Apache 2.0, D15) and `NOTICE` are in place. Then:
+1. **Action listing (PL10.R1).** The action already has a name ("Infra agent evals"), a description and branding. `LICENSE` (MIT, D15) is in place. Then:
    - tag `v1.0.0` and `v1`;
    - the owner publishes from GitHub's release page with "Publish this Action to the GitHub Marketplace" ticked. That needs two-factor authentication and the Marketplace agreement, and only the owner can do it.
 2. **Pack format (PL10.R2).** `pack.json` holds the name, version, owner, licence, spec ids, check modules, case files and test command. A pack is a signed archive.

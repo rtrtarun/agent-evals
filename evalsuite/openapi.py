@@ -55,7 +55,7 @@ def document():
         "info": {"title": "Infra agent evals", "version": API_VERSION,
                  "description": "Grade recorded AI assistant responses and tool calls. "
                                 "Local, no authentication: bind to 127.0.0.1.",
-                 "license": {"name": "Apache-2.0", "identifier": "Apache-2.0"}},
+                 "license": {"name": "MIT", "identifier": "MIT"}},
         "servers": [{"url": "http://127.0.0.1:8000"}],
         "paths": paths,
         "components": {"schemas": {name: _ref(schema, schema)
