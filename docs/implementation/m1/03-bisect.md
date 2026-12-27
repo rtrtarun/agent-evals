@@ -4,7 +4,7 @@
 
 ## Why
 
-A comparison answers "did this case get worse between v1 and v2?". With many versions (prompt v1 to v9, or a model upgrade followed by prompt fixes), people want the version where it broke. Finding it by hand means running pairwise comparisons and reading each one. Bisect does that walk and names the first bad version and the last good one before it.
+A comparison answers "did this case get worse between v1 and v2?". With many versions (prompt v1 to v9, or a model upgrade followed by prompt fixes), people want the version where it broke. To find it by hand, a person runs pairwise comparisons and reads each one. Bisect does that walk and names the first bad version and the last good one before it.
 
 It has to mean the same thing as the comparison report, or people get two answers to one question. A case whose answer changed but still passes is an acceptable variation, not a break.
 
@@ -28,9 +28,11 @@ Bisect adds no verdict logic of its own. It asks `compare.compare` the same ques
 2. Walk consecutive pairs of `present`. At the first pair where the case is among `compare.compare(groups, old, new)["regressions"]`, set `first_bad = new` and `last_good = old`, then stop.
 3. `timeline` lists each present version with the case's group verdict.
 
-**Linear, not binary.** Bisect walks every pair instead of halving. Verdicts can go up and down (a fix, then a new break), so halving can miss the *first* break, and the version lists here are short. The walk costs at most one comparison per pair. Comparisons are cached per pair, so many cases share them.
+**Linear, not binary.** Bisect examines every pair and does not split the list in half. Verdicts can go up and down (a fix, then a new break). Because of this, a binary search can miss the *first* break. Also, the version lists here are short.
 
-**Gaps.** If a case has no runs for a version, that version is skipped for that case. Its neighbours are compared directly, so a case graded in v1 and v3 but not v2 is compared v1 to v3.
+The walk costs at most one comparison per pair. Comparisons are cached per pair, so many cases share them.
+
+**Gaps.** If a case has no runs for a version, that version is skipped for that case. Its neighbours are compared directly. For example, a case graded in v1 and v3 but not v2 is compared v1 to v3.
 
 **Labelled examples** (`trials: false`) are not bisected. They are not model output across versions, and the comparison report leaves them out for the same reason.
 
@@ -38,7 +40,7 @@ Bisect adds no verdict logic of its own. It asks `compare.compare` the same ques
 - fewer than two versions;
 - a version listed twice;
 - a case id that is not a trial case;
-- a version with no trial results at all, so a typo such as `bisect v1 v9` is an error, not "no regression" (found by the M1 safety-guard review).
+- a version with no trial results. Because of this, a typo such as `bisect v1 v9` is an error, not "no regression". The M1 safety-guard review found this.
 
 The command line turns them into exit code 2.
 
@@ -63,7 +65,7 @@ underused_prompt_fix: no regression  [v1 BORDERLINE -> v2 PASS]
 | Option | Why not |
 |---|---|
 | Binary search over versions | Misses the first break when verdicts go up and down; the lists are short anyway |
-| Compare verdict ranks directly in bisect | Two definitions of "regression" could drift apart; reusing `compare` keeps one |
+| Compare verdict ranks directly in bisect | Two definitions of "regression" can become different; one shared `compare` keeps one definition |
 
 ## Verification
 
@@ -78,5 +80,5 @@ underused_prompt_fix: no regression  [v1 BORDERLINE -> v2 PASS]
 
 ## Differences from the plan, and limits
 
-- **PL13.R3**, reusing stored results when the manifest matches, needs the store, which comes with the service in M1.2. The command line grades from files each time, which takes about a second for the samples.
+- **PL13.R3** uses stored results again when the manifest matches. It needs the store, which comes with the service in M1.2. The command line grades from files each time, which takes about a second for the samples.
 - **API route.** The plan's `POST /api/v1/bisect` becomes a `GET` on the service in M1.2, because M1 routes only read.

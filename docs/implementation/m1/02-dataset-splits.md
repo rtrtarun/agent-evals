@@ -6,8 +6,8 @@
 
 Two problems grow as the case set grows.
 
-1. **Which cases were graded?** A pass rate means little without knowing which cases it covers. Comparing this week with last week is unfair if cases were added or edited in between. Each case set needs an id that changes whenever any case changes.
-2. **Overfitting.** When people tune a prompt until every case passes, the cases stop measuring how the assistant behaves on new requests. A holdout split is a set of cases kept out of tuning, so its pass rate stays an honest estimate. Later stages also generate cases with a model (M3); those must never copy holdout cases as examples, or the holdout leaks into the training material.
+1. **Which cases were graded?** A pass rate means little if you do not know which cases it covers. A comparison of this week with last week is unfair if cases were added or edited between them. Each case set needs an id that changes each time any case changes.
+2. **Overfit.** People can tune a prompt until every case passes. Then the cases no longer measure how the assistant behaves on new requests. A holdout split is a set of cases kept out of tuning, so its pass rate stays an honest estimate. Later stages also generate cases with a model (M3). Those must never copy holdout cases as examples, or the holdout leaks into the material that tunes the model.
 
 ## High-level design
 
@@ -27,9 +27,9 @@ The dataset version reuses `manifest.case_set_hash` from M1.1. So the manifest's
 
 ## Low-level design
 
-**Case field.** `Case.split`, either `dev` or `holdout`, default `dev`. Any other value is an `InputError` naming the file. The default comes last in the dataclass, so existing constructors (tests, the SDK) keep working.
+**Case field.** `Case.split`, either `dev` or `holdout`, default `dev`. Any other value is an `InputError` that names the file. The default comes last in the dataclass, so current constructors (tests, the SDK) continue to work.
 
-**Groups.** `engine._evaluate_group` adds `"split"` to a group only when it is not `dev`. Readers use `report.split_of(group)`, which returns `dev` when the key is absent. This mirrors the case file, where a missing field also means `dev`. It is why the committed sample reports stayed byte-identical: no sample case has a split.
+**Groups.** `engine._evaluate_group` adds `"split"` to a group only when it is not `dev`. Readers use `report.split_of(group)`, which returns `dev` when the key is absent. This mirrors the case file, where an absent field also means `dev`. It is why the committed sample reports stayed byte-identical: no sample case has a split.
 
 **Report.** `report.by_split(groups)` returns `None` when every group is `dev`. Otherwise it returns `{split: {summary, reliability, label_mismatches}}`, which goes into `report.json` as `by_split` and into `report.md` as a "By split" table after the run summary.
 
@@ -40,11 +40,11 @@ The dataset version reuses `manifest.case_set_hash` from M1.1. So the manifest's
 | Function | What it does |
 |---|---|
 | `version(cases)` | `{version: case_set_hash, cases, splits: {dev: n, holdout: m}}` |
-| `diff(old, new)` | `{from, to, added, removed, changed}`. "Changed" compares each case's canonical hash, so formatting edits are not changes. |
+| `diff(old, new)` | `{from, to, added, removed, changed}`. "Changed" compares each case's canonical hash, so layout edits are not changes. |
 | `holdout_ids(cases)` | Sorted holdout case ids. PL12.R4 is enforced by the code that exports or generates (PL17 in M3), which must call this. |
 | `load_at(spec)` | A folder, or `REV:FOLDER` read from git (see below) |
 
-**Reading cases at a git revision.** `load_at("main:cases")`:
+**Cases at a git revision.** `load_at("main:cases")`:
 
 1. Finds the repository root with `git rev-parse --show-toplevel`.
 2. Lists the folder's files at that revision with `git ls-tree -r --name-only`.
@@ -52,9 +52,9 @@ The dataset version reuses `manifest.case_set_hash` from M1.1. So the manifest's
 4. For each case with an `inventory_ref`, writes the referenced file too. The path is normalised, and a reference that climbs above the repository root is refused.
 5. Loads the copy with the normal `load_cases`, then deletes it.
 
-Using the normal loader means a past revision is validated exactly like the working tree. A drive letter such as `C:\cases` is not mistaken for a revision.
+The normal loader validates a past revision exactly as it validates the work tree. A drive letter such as `C:\cases` is not mistaken for a revision.
 
-**Command line.** `python -m evalsuite dataset version [--cases SPEC]` and `python -m evalsuite dataset diff OLD NEW`, both printing JSON.
+**Command line.** `python -m evalsuite dataset version [--cases SPEC]` and `python -m evalsuite dataset diff OLD NEW`, both print JSON.
 
 ## Alternatives
 
@@ -86,5 +86,5 @@ The committed sample reports are unchanged.
 
 ## Differences from the plan, and limits
 
-- Adding the field changes the canonical form of every case. So each case set's version id changed once, at this commit, with no effect on any verdict.
+- The new field changes the canonical form of every case. So each case set's version id changed one time, at this commit, with no effect on any verdict.
 - `tests/fixtures/sample_dataset_version.txt` has to be updated when a sample case changes on purpose. The test's message says how.
