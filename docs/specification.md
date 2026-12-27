@@ -552,7 +552,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is complete. The second iteration (section 15) adds the optional model judge. 579 tests pass. All 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is complete. The second iteration (section 15) adds the optional model judge. 584 tests pass. All 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 275 tests skip without the optional packages and a test database:
 

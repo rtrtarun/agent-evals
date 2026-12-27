@@ -1,0 +1,15 @@
+{
+  "name": "rtrtarun",
+  "description": "Plugins by Rongali Tarun.",
+  "owner": {
+    "name": "Rongali Tarun",
+    "url": "https://rtrtarun.github.io/"
+  },
+  "plugins": [
+    {
+      "name": "agent-evals",
+      "source": "./",
+      "description": "Grade recorded AI agent replies and tool calls, and compare two versions for regressions."
+    }
+  ]
+}

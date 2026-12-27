@@ -1,0 +1,30 @@
+{
+  "name": "agent-evals",
+  "displayName": "Agent evals",
+  "version": "1.0.0",
+  "description": "Grade recorded AI agent replies and tool calls with deterministic checks, and compare two versions for regressions. Read-only MCP tools, no network, no API keys.",
+  "author": {
+    "name": "Rongali Tarun",
+    "url": "https://rtrtarun.github.io/"
+  },
+  "homepage": "https://github.com/rtrtarun/agent-evals#claude-code-plugin",
+  "repository": "https://github.com/rtrtarun/agent-evals",
+  "license": "MIT",
+  "keywords": [
+    "evals",
+    "agents",
+    "testing",
+    "mcp",
+    "regression",
+    "safety"
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "mcpServers": {
+    "agent-evals": {
+      "command": "python3",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/plugin/mcp_server.py"
+      ]
+    }
+  }
+}
