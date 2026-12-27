@@ -221,4 +221,8 @@ docs/               specification, decisions, architecture, how to add evaluatio
 
 ## Licence
 
-Apache License 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+MIT License. See [LICENSE](LICENSE).
+
+## Code of conduct
+
+All contributors must obey the [code of conduct](CODE_OF_CONDUCT.md). To report a problem, contact the repository owner privately through GitHub.

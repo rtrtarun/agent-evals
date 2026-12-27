@@ -1,6 +1,22 @@
 # Milestone implementation plans
 
-**Status:** M0 and M1 are built. M2 is built, including the deployment stack (M2.7); running it on a real VM needs the owner's host and credentials. M3 is built and merged: the minimal job runner (M3.0), redaction (M3.1), trace import (M3.2), the drafts inbox with approval by pull request (M3.3), synthetic drafts (M3.4), adversarial cases (M3.5) and the prompt and model registry link (M3.6). M4 is built and merged: the job queue with retries, dead letters and the judge as a job (M4.1), metrics with Grafana dashboards (M4.2), OpenTelemetry tracing (M4.3), alerts (M4.4), cost and latency (M4.5), judge calibration and alignment (M4.6), failure clustering (M4.7) and online evaluation (M4.8). The M1 to M4 leftovers are finished in the backlog pull request ([implementation/backlog](../implementation/backlog/README.md)), including the `langfuse_export` job handler that makes PL5 built. M5 and M6 are plans only. Each page says how one milestone would be built: in what order, in which files, with which tests, and how to prove it is done.
+**Status:**
+
+- M0 and M1 are complete.
+- M2 is complete, with the deployment stack (M2.7). To run it on a real VM, the owner must supply the host and credentials.
+- M3 is complete and merged. It has these parts:
+  - the minimal job runner (M3.0), redaction (M3.1) and trace import (M3.2);
+  - the drafts inbox with approval by pull request (M3.3);
+  - synthetic drafts (M3.4), adversarial cases (M3.5) and the prompt and model registry link (M3.6).
+- M4 is complete and merged. It has these parts:
+  - the job queue with retries, dead letters and the judge as a job (M4.1);
+  - metrics with Grafana dashboards (M4.2), OpenTelemetry tracing (M4.3) and alerts (M4.4);
+  - cost and latency (M4.5), and judge calibration and alignment (M4.6);
+  - failure clusters (M4.7) and online evaluation (M4.8).
+- The backlog pull request ([implementation/backlog](../implementation/backlog/README.md)) completes the M1 to M4 leftovers. This includes the `langfuse_export` job handler, which completes PL5.
+- M5 and M6 are plans only.
+
+Each page tells how to build one milestone: the order, the files, the tests, and how to prove that the work is complete.
 
 The three platform documents divide the work:
 
@@ -23,7 +39,16 @@ The three platform documents divide the work:
 
 Sizes are rough, for one engineer, and include tests and docs. They are not commitments; re-estimate at each milestone's start.
 
-**Proposed, not decided:** [generalization.md](generalization.md) plans one evaluation platform for every agent and multi-agent orchestration the team builds, in any domain, with evals written against requirements rather than one implementation (PL31–PL50, decisions D20–D31). If the owner picks D20 A, new milestones M5 Core, M6 Orchestrations and first domains, M7 Agent testers and M8 Coverage come first, and the M5 and M6 above become M9 and M10. Each has a detailed plan: [m5-core.md](m5-core.md) (8 weeks), [m6-orchestrations.md](m6-orchestrations.md) (8 weeks), [m7-agent-testers.md](m7-agent-testers.md) (9 weeks) and [m8-coverage.md](m8-coverage.md) (7 weeks). Each plan is divided into five minor milestones, one pull request each. The detailed design is [generalization-design.md](../generalization-design.md). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
+**Proposed, not decided:** [generalization.md](generalization.md) plans one evaluation platform for each agent and multi-agent orchestration that the team builds, in any domain. Teams write evals against requirements, not against one implementation (PL31–PL50, decisions D20–D31).
+
+If the owner selects D20 A, four new milestones come first. These are M5 Core, M6 Orchestrations and first domains, M7 Agent testers and M8 Coverage. The M5 and M6 above then become M9 and M10. Each new milestone has a detailed plan:
+
+- [m5-core.md](m5-core.md) (8 weeks);
+- [m6-orchestrations.md](m6-orchestrations.md) (8 weeks);
+- [m7-agent-testers.md](m7-agent-testers.md) (9 weeks);
+- [m8-coverage.md](m8-coverage.md) (7 weeks).
+
+Each plan has five minor milestones, one pull request each. The detailed design is [generalization-design.md](../generalization-design.md). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
 
 ```mermaid
 flowchart LR
@@ -63,13 +88,13 @@ These come from [agents.md](../../agents.md) and [platform-spec.md section 1](..
 - **Approval per phase.** A milestone starts only after the owner signs off the one before it and approves the new one.
 - **Verdicts are never changed** by a feature, role, pack, review, judge or online score. A failed critical or high check is `FAIL`.
 - **Determinism.** The same input gives a byte-identical `report.json`. Ids, times, tenants, traces and costs stay outside it.
-- **The core stays small.** `evalsuite/` imports only the standard library. Service dependencies live in `evalservice/` (Python) and `web/` (JavaScript) from M1. They are pinned and approved (D17, D1).
+- **The core stays small.** `evalsuite/` imports only the standard library. Service dependencies live in `evalservice/` (Python) and `web/` (JavaScript) from M1. Each has an exact pin and the owner's approval (D17, D1).
 - **Tests and docs.**
   - Every check has pass, fail and not-applicable tests, and every bug fix adds a regression test.
   - Tests and commits use spec ids.
   - Docs change in the same commit as the code.
-- **Sample reports stay put.** New report sections appear only when their data exists. The CI step that checks committed reports must keep passing.
-- **Safety review.** Any change to `evalsuite/checks/`, `text.py`, the mock environment or the verdict logic is followed by the safety-guard subagent.
+- **Sample reports stay put.** New report sections appear only when their data exists. The CI step that checks committed reports must continue to pass.
+- **Safety review.** After each change to `evalsuite/checks/`, `text.py`, the mock environment or the verdict logic, run the safety-guard subagent.
 - **Nothing leaves the machine without approval.** From M2 on, the deploy step in each plan needs it.
 
 ## Decisions raised by these plans
@@ -82,7 +107,7 @@ The plans add three decisions to [platform-spec.md section 14](../platform-spec.
 |---|---|---|---|
 | D17 | Service stack for `evalservice/` | M1 | FastAPI on uvicorn, psycopg 3 with plain SQL migrations, Authlib for OIDC, `cryptography` for secrets; all pinned |
 | D18 | How M3 runs background work before M4's job queue | M3 | Build the PL5 job table and a single-attempt worker at the start of M3; M4 adds leases, retries and dead letters |
-| D19 | How pack code is isolated | M6 | A separate container with no network and a read-only filesystem; only signed packs load |
+| D19 | How to isolate pack code | M6 | A separate container with no network and a read-only filesystem; only signed packs load |
 
 ## Package layout over time
 
@@ -93,4 +118,4 @@ The plans add three decisions to [platform-spec.md section 14](../platform-spec.
 | M3 | unchanged | jobs (minimal), ingest (sources, mapper, redaction), drafts, synth, registry |
 | M4 | `clusters`, the `on_event` hook | jobs (leases, retry, dead letters), metrics, tracing, alerts, calibration, online scoring |
 | M5 | unchanged | Dockerfile, Helm chart and release workflow at the repository root |
-| M6 | `checks/c13_conversation`, `turns` parsing, the pack loader guard | packs, install jobs, simulator, connectors |
+| M6 | `checks/c13_conversation`, the `turns` parser, the pack loader guard | packs, install jobs, simulator, connectors |
