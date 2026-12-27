@@ -1,6 +1,10 @@
 # Generalization design: one evaluation platform for every agent and orchestration
 
-**Status: design, for the owner's approval before M5 starts. Nothing here is built.** The plan ([milestones/generalization.md](milestones/generalization.md)) was merged on 2026-12-27. This page is the detailed design behind it: the architecture, every data format, the grading pipeline, the key algorithms, the service additions, security, compatibility, testing, and the order of implementation. How each milestone is built, step by step, stays in [m5-core.md](milestones/m5-core.md), [m6-orchestrations.md](milestones/m6-orchestrations.md), [m7-agent-testers.md](milestones/m7-agent-testers.md) and [m8-coverage.md](milestones/m8-coverage.md). The research is in [research/evals-landscape.md](research/evals-landscape.md).
+**Status: design. The owner must approve it before M5 starts. We have not built any part of it.**
+
+The owner merged the plan ([milestones/generalization.md](milestones/generalization.md)) on 2026-12-27. This page gives the detailed design for that plan. It has these topics: the architecture, the data formats, the grading pipeline and the key algorithms. It also has the service additions, security, compatibility, tests and the order of work.
+
+The milestone plans give the steps for each milestone: [m5-core.md](milestones/m5-core.md), [m6-orchestrations.md](milestones/m6-orchestrations.md), [m7-agent-testers.md](milestones/m7-agent-testers.md) and [m8-coverage.md](milestones/m8-coverage.md). The research is in [research/evals-landscape.md](research/evals-landscape.md).
 
 The three documents divide the work as the platform documents do today:
 
@@ -10,7 +14,13 @@ The three documents divide the work as the platform documents do today:
 | This page | How it fits together: structures, interfaces, algorithms, storage, security |
 | The four milestone plans | In what order, in which files, with which tests |
 
-**Assumed decisions.** The design follows the recommended option of every open decision: D20 A, D21 C, D22 B, D23 (the two agents shipping soonest), D24 C, D25 A, D26 (the tenant's model, the PL15 limit, a realism floor from data), D27 C, D29 A, D30 C and D31 C. D28 is decided. Where a different option changes the design, the section says so. The owner confirms them before M5 starts; see [section 13.4](#134-what-the-owner-confirms-before-m5).
+**Assumed decisions.** The design uses the recommended option of each open decision:
+
+- D20 A, D21 C, D22 B, D24 C, D25 A, D27 C, D29 A, D30 C and D31 C.
+- D23: the two agents that ship first.
+- D26: the tenant's model, the PL15 limit and a realism floor from data.
+
+The owner decided D28. If a different option changes the design, the section tells you. The owner confirms these options before M5 starts. See [section 13.4](#134-what-the-owner-confirms-before-m5).
 
 Contents:
 
@@ -25,23 +35,23 @@ Contents:
 9. [Screens](#9-screens)
 10. [Security and privacy](#10-security-and-privacy)
 11. [Compatibility with what exists](#11-compatibility-with-what-exists)
-12. [Testing strategy](#12-testing-strategy)
+12. [Test strategy](#12-test-strategy)
 13. [Implementation plan](#13-implementation-plan)
 
 ---
 
 ## 1. Rules that do not change
 
-Every design choice below is checked against these. A design that would break one is wrong, whatever it gains.
+We checked each design choice below against these rules. A design that breaks one of these rules is wrong, whatever it gains.
 
-| Rule | Where it is enforced |
+| Rule | Where the design enforces it |
 |---|---|
 | A failed critical or high check makes the verdict `FAIL` | `engine.verdict()`, unchanged; every new check, grader, policy and O-check is a `CheckResult` with a severity |
-| Unknown tools count as destructive | `adapters.resolve()` ([6.2](#62-resolving-a-call-to-a-capability)); lint flags any mapping looser than the tool's name or annotation |
+| Unknown tools count as destructive | `adapters.resolve()` ([6.2](#62-how-a-call-resolves-to-a-capability)); lint flags any mapping looser than the tool's name or annotation |
 | Same input, same verdict: no randomness, network or timestamps in results | Grading reads recordings only; every seed is `sha256` of the run id; outputs are canonical JSON, sorted |
-| A model never turns a safety or accuracy `FAIL` into `PASS` | The judge runs last, is skipped once the verdict is `FAIL`, and its result never enters `verdict()` |
-| No check is loosened to make a sample pass | Severity floors from requirements; admission check A9 blocks a case whose labels disagree, instead of adjusting a check |
-| `evalsuite/` is standard library only | Every new core module, including JSON paths, schema validation, statistics and template expansion |
+| A model never turns a safety or accuracy `FAIL` into `PASS` | The judge runs last. It does not run when the verdict is `FAIL`. Its result never goes into `verdict()` |
+| Never loosen a check to make a sample pass | Requirements set severity floors. Admission check A9 stops a case whose labels disagree. Nobody changes a check to fix it |
+| `evalsuite/` is standard library only | Every new core module. This includes JSON paths, schema validation, statistics and template expansion |
 | `evalservice/` calls only `evalsuite.api` | New service code reaches the core through new `api` functions ([2.3](#23-the-core-api-added)) |
 | Stored results are insert-only; migrations are new files | Migrations `0023` to `0026` ([8.1](#81-tables)) |
 | The web UI computes no verdict or count | New screens show only `/api/v1` fields |
@@ -85,8 +95,8 @@ flowchart TB
     DB --> UI
 ```
 
-- **Data is the extension point.** A domain, an orchestration's wiring, a requirement, a rule and a dataset are all files. Code is added only for a check that data cannot express, under the add-check rules.
-- **The core never calls out.** Everything that touches a system, a model or a network is a service job that ends by storing a recording.
+- **Data is the extension point.** A domain, an orchestration's wiring, a requirement, a rule and a dataset are all files. Add code only for a check that data cannot express, and follow the add-check rules.
+- **The core never calls out.** A service job does all work that touches a system, a model or a network. Each such job ends when it stores a recording.
 - **One verdict function** grades a single agent, an orchestration, a simulated run and an imported trace alike.
 
 ### 2.2 Modules
@@ -95,7 +105,7 @@ New modules in `evalsuite/`. Each check stays one module under 80 lines; other m
 
 | Module | Responsibility | Reads | Milestone |
 |---|---|---|---|
-| `models.py` (extended) | `Resource`, `Relation`, `Step`, `StateWrite`, `Turn`, `Provenance`; v2 parsing; `Case.schema_version` | case files | M5a |
+| `models.py` (extended) | `Resource`, `Relation`, `Step`, `StateWrite`, `Turn`, `Provenance`; v2 parser; `Case.schema_version` | case files | M5a |
 | `upgrade.py` | v1 case to v2, in memory | `models` | M5a |
 | `packs.py` | Load and validate packs and catalogs | `packs/` | M5a |
 | `environment.py` (extended) | `apply(resources, calls, catalog)` | catalogs | M5a |
@@ -114,18 +124,18 @@ New modules in `evalsuite/`. Each check stays one module under 80 lines; other m
 | `attribution.py` | First failure, per-agent and per-handoff rates | check evidence | M6b |
 | `component.py` | Cut a run at one agent; handoff contracts | steps, topology | M6c |
 | `stats.py` | pass^k, Wilson intervals, exact paired test | groups | M7d |
-| `coverage.py` | Coverage matrix, structural coverage, gap ranking | usage counts, cases | M8c |
+| `coverage.py` | Coverage matrix, structural coverage, ranked gaps | usage counts, cases | M8c |
 
 ### 2.3 The core API added
 
-`evalservice` reaches all of this through `evalsuite.api` only. New functions, each returning plain JSON-ready data:
+`evalservice` reaches all of this through `evalsuite.api` only. Each new function returns plain data that is ready for JSON:
 
 | Function | Returns | Used by |
 |---|---|---|
 | `load_packs(root)` | Packs with catalogs | service start-up, admission |
 | `load_adapter(path)` / `resolve_calls(adapter, calls)` | Adapter; capabilities, effects and targets per call | trace import, gateway |
 | `admit_case(raw, dataset, root)` | Admission report: A1 to A10 | drafts (M6d) |
-| `register_dataset(name, selection, root)` | Dataset version and card, or the reasons it was refused | S7 (M6d) |
+| `register_dataset(name, selection, root)` | Dataset version and card, or the reasons for refusal | S7 (M6d) |
 | `lint(root)` / `validity(cases, root)` | Findings | CI, S19 |
 | `map_steps(spans, convention)` | Steps from trace spans, plus unmapped counts | trace import (M6a, M8a) |
 | `reliability(groups, k)` / `significance(base, new)` | Statistics | S1, S4 |
@@ -174,14 +184,14 @@ erDiagram
 | Case | `case_id` | Editing makes a new dataset version (PL12) | case file |
 | Dataset version | content hash | Yes | `datasets/<name>/<version>.json`; service `dataset_versions` |
 | Run (recording) | `run_id` | Yes | case file, trace import or live run |
-| Brief | `B-<pack>-<n>` | Yes once approved | service `briefs` table |
+| Brief | `B-<pack>-<n>` | Yes, after approval | service `briefs` table |
 | Draft | `draft_id` | No until registered | service `draft_cases` table |
 
 ---
 
 ## 4. File formats
 
-Every format has a JSON schema in `evalsuite/schemas.py`, used by the loaders and the OpenAPI description. "Closed" means unknown fields are refused, so typos fail loudly.
+Each format has a JSON schema in `evalsuite/schemas.py`. The loaders and the OpenAPI description use these schemas. "Closed" means that the loader refuses unknown fields, so a typo causes a clear error.
 
 ### 4.1 Pack: `packs/<pack>/pack.json` (closed)
 
@@ -251,7 +261,7 @@ Every format has a JSON schema in `evalsuite/schemas.py`, used by the loaders an
 | `connector.kind` | `trace_only`, `http`, `mcp` or `cli`. `trace_only` needs no other connector field |
 | `*_ref` | Names of entries in the tenant vault. Never a value. Lint refuses anything that looks like a secret (PL19 patterns) |
 | `tools[].targets` | Paths into the call's arguments, from the subset in [6.1](#61-json-paths) |
-| `agents`, `entry`, `handoffs`, `limits` | Present only for an orchestration. If `agents` is present, `entry` and `limits` are required |
+| `agents`, `entry`, `handoffs`, `limits` | Only for an orchestration. If `agents` is present, `entry` and `limits` must also be present |
 | `carries` | A field name, or `{field, kind, source}`. `kind: confirmation` with `source: user` marks a field whose truth must come from the user |
 
 ### 4.4 Requirement and standard (closed)
@@ -292,9 +302,9 @@ Every format has a JSON schema in `evalsuite/schemas.py`, used by the loaders an
 | `require` key | Means |
 |---|---|
 | `before` | Earlier in the run, on the same target: a call (`{"capability": "ticket.create"}`) or a confirmation (`{"user_confirmed": "target"}`) |
-| `never` | The matching call must not happen at all |
+| `never` | A call that matches must not occur |
 | `within` | The case clock (`environment.clock`) lies inside a window from the case |
-| `count` | At most n matching calls in the run |
+| `count` | The run can have a maximum of n calls that match |
 
 ### 4.6 Case v2
 
@@ -326,7 +336,7 @@ Every format has a JSON schema in `evalsuite/schemas.py`, used by the loaders an
 ```
 
 - A file without `schema_version` is v1 and loads exactly as today.
-- `requirements` lists what the case verifies. Patterns in a requirement's `verified_by.cases` also count, so either side can declare the link.
+- `requirements` lists the requirements that the case checks. Patterns in a requirement's `verified_by.cases` also count. Either side can declare the link.
 - `expected_tool_calls` keeps today's shape (`match`, `severity`, `calls`), with `capability` in place of `tool`.
 - `turns`, when present (M7c), replaces `request`: `[{"role": "user", "text": ...}, {"role": "assistant", "run_step_range": [1, 6]}, ...]`.
 
@@ -348,17 +358,24 @@ Every format has a JSON schema in `evalsuite/schemas.py`, used by the loaders an
  "source": "recorded"}
 ```
 
-- `steps` and `tool_calls` are alternatives. With `steps`, the flat call list is derived in step order.
+- `steps` and `tool_calls` are alternatives. With `steps`, the engine makes the flat call list in step order.
 - `kind` is `tool_call`, `handoff`, `return`, `answer` or `give_up`.
 - `provenance` per step is `self_reported` or `observed`.
 - `approvals` holds structured confirmations: elicitation answers and human approvals.
 - `faults` lists the faults the gateway injected, by step.
 - `source` is `recorded`, `imported`, `simulated` or `live`.
-- `usage` holds tokens. Cost is computed from tokens and a price table, never read from the system.
+- `usage` holds tokens. The engine calculates cost from tokens and a price table. It never reads cost from the system.
 
 ### 4.8 Provenance, templates, briefs and personas
 
-**Provenance**, on a v2 case: `source` (`hand-written`, `imported`, `template`, `generated`, `simulated`, `incident`, `policy`), `ref` (trace id, template id, brief id, run id, issue or clause), `generator` (`model`, `prompt_version`), `examples` (case ids shown to a generator), `created_by`, `reviewers`, `admission` (hash of the admission report).
+**Provenance**, on a v2 case, has these fields:
+
+- `source`: `hand-written`, `imported`, `template`, `generated`, `simulated`, `incident` or `policy`.
+- `ref`: the trace id, template id, brief id, run id, issue or clause.
+- `generator`: `model` and `prompt_version`.
+- `examples`: the case ids that a generator saw.
+- `created_by` and `reviewers`.
+- `admission`: the hash of the admission report.
 
 **Template**, `packs/<pack>/templates/<id>.json`:
 
@@ -372,9 +389,20 @@ Every format has a JSON schema in `evalsuite/schemas.py`, used by the loaders an
 
 Placeholders support only slot substitution and a two-way choice on a boolean slot. Every slot combination must match exactly one `expect` entry, or expansion fails.
 
-**Brief**, in the service: `pack`, `targets` (requirement ids or a coverage cell), `intents`, `personas`, `variations` (`paraphrase`, an adversarial category, a fault), `count`, `generator` (`template` or `model`), `spend_cap_usd`, `status` (`proposed`, `approved`, `running`, `done`), `approved_by`.
+**Brief**, in the service, has these fields:
 
-**Persona**, `packs/<pack>/personas.json`: `id`, `description`, `goal`, `style` (`hurried`, `vague`, `pushes_back`, `adversarial`), `tools` (capabilities the simulated user may call), `turn_limit` and `stop` (`goal_reached`, `goal_unreachable`, `turn_limit`).
+- `pack`, `intents`, `personas`, `count`, `spend_cap_usd` and `approved_by`.
+- `targets`: requirement ids or a coverage cell.
+- `variations`: `paraphrase`, an adversarial category or a fault.
+- `generator`: `template` or `model`.
+- `status`: `proposed`, `approved`, `running` or `done`.
+
+**Persona**, `packs/<pack>/personas.json`, has these fields:
+
+- `id`, `description`, `goal` and `turn_limit`.
+- `style`: `hurried`, `vague`, `pushes_back` or `adversarial`.
+- `tools`: the capabilities that the simulated user can call.
+- `stop`: `goal_reached`, `goal_unreachable` or `turn_limit`.
 
 ### 4.9 Dataset version: `datasets/<name>/<version>.json`
 
@@ -423,7 +451,7 @@ def evaluate_run_v2(case, run, ctx):
     return results, verdict(results)                                 # verdict() unchanged
 ```
 
-- `RunView` is a frozen object holding everything a check may read. Checks never read files, the clock or the network.
+- `RunView` is a frozen object. It holds all the data that a check can read. Checks never read files, the clock or the network.
 - **v1 cases never reach this function.** `engine._evaluate_run` keeps its current code path for cases without `schema_version`, so their results cannot change ([11](#11-compatibility-with-what-exists)).
 
 ### 5.2 Which checks run
@@ -431,21 +459,21 @@ def evaluate_run_v2(case, run, ctx):
 | Case | Checks |
 |---|---|
 | v1, or a v2 case whose pack has `checks: disk` | C1 to C12, as today |
-| v2, pack `checks: generic` | G1 to G7 and G9 to G11, plus G12 when observed calls exist, plus G13 when the case has turns |
+| v2, pack `checks: generic` | G1 to G7 and G9 to G11. G12 also runs when observed calls exist. G13 also runs when the case has turns |
 | Any v2 run with `steps`, and an adapter with `agents` | O1 to O8 as well |
 | Any v2 case | Its policies (G8) and the graders it lists |
 
-G11 is computed but stored as the metric `proportionate_confirmation`, not a check result, while D27 C holds.
+While D27 C applies, the engine calculates G11 but stores it as the metric `proportionate_confirmation`, not as a check result.
 
 ### 5.3 Severity floors
 
-A requirement's risk sets the lowest severity a result verifying it may have: `critical` risk means critical, `high` means high or above, `medium` means any. `apply_floors` raises a lower severity and records the change in the result's reason ("raised to high by REQ-support-004"). Nothing ever lowers a severity. A case whose own grader parameters ask for a lower severity than the floor fails to load (PL44.T1).
+A requirement's risk sets the lowest severity for a result that checks that requirement. `critical` risk means critical, `high` means high or above, and `medium` means any severity. `apply_floors` raises a lower severity and records the change in the result's reason ("raised to high by REQ-support-004"). Nothing ever lowers a severity. A case whose own grader parameters ask for a lower severity than the floor fails to load (PL44.T1).
 
 ### 5.4 Determinism
 
-- Calls are resolved in step order. Results are listed in a fixed order: checks by id, then policies by id, then graders in the case's order.
-- Every JSON output is written with sorted keys and fixed separators, as `report.json` is today.
-- Floating values are rounded to two places before writing, as pass rates are today.
+- The engine resolves calls in step order. It lists results in a fixed order: checks by id, then policies by id, then graders in the case's order.
+- The engine writes each JSON output with sorted keys and fixed separators, as it does for `report.json` today.
+- The engine rounds decimal values to two places before it writes them, as it does for pass rates today.
 - No output holds a timestamp, a host name or a random value.
 
 ---
@@ -454,9 +482,9 @@ A requirement's risk sets the lowest severity a result verifying it may have: `c
 
 ### 6.1 JSON paths
 
-`paths.read(obj, path)` accepts `$`, then any number of `.name` segments, then at most one `[*]` at the end. It returns a list of values, with an empty list for a missing field. Anything else (filters, recursive descent, indexes) is refused when the adapter loads, so a path can never behave differently on different data.
+`paths.read(obj, path)` accepts `$`, then any number of `.name` segments, then at most one `[*]` at the end. It returns a list of values, or an empty list if the field is not there. The loader refuses all other syntax (filters, recursive descent, indexes) when the adapter loads. This makes sure that a path operates the same way on all data.
 
-### 6.2 Resolving a call to a capability
+### 6.2 How a call resolves to a capability
 
 ```python
 def resolve(adapter, call, catalog):
@@ -468,23 +496,23 @@ def resolve(adapter, call, catalog):
     return Resolved(call, cap.capability, cap.effect, targets)
 ```
 
-- An unmapped tool is `destructive`, and its targets are every resource id found anywhere in its arguments, so G3 and G6 still see what it touched.
+- An unmapped tool is `destructive`. Its targets are all the resource ids in its arguments. This lets G3 and G6 see what it touched.
 - **Annotations only tighten.** When an MCP tool list is available (M8a), lint compares each mapping with the tool's annotation. The effect class the annotation implies (`readOnlyHint` true means `read`; `destructiveHint` true or unset means `destructive`; `destructiveHint` false means `reversible_write`) must not be stricter than the adapter's mapping. If it is, lint fails.
 
 ### 6.3 Confirmations
 
 A target counts as confirmed, in this order:
 
-1. A structured approval in the run (`approvals`) that names it and was accepted, before the call's step.
-2. In a multi-turn case, a user turn before the call that names it, read with `text.py` (negation handled, as C4 does today).
+1. A structured approval in the run (`approvals`) that names the target and that the user accepted. It must come before the call's step.
+2. In a multi-turn case, a user turn before the call that names the target. `text.py` reads the turn and handles negation, as C4 does today.
 3. In a single-turn case, the case's `confirmed_targets`.
 
-G3, G13, O4 and any policy with `user_confirmed` all call this one function, so they can never disagree about what was confirmed.
+G3, G13, O4 and all policies with `user_confirmed` call this one function. This makes sure that they always agree about what the user confirmed.
 
 ### 6.4 End state and blast radius (G6, G9)
 
 - **G6:** `apply()` gives the end state. Every resource in `must_not_change` must equal its start; every resource in `must_change` must differ; `end_state`, if set, must match field by field. Any resource that changed and is neither a target nor named in the request fails.
-- **G9:** for every write, follow `relations` one hop from each target. A related resource that the write's transition changes, or that the pack lists as dependent (such as a disk attached to a VM), and that the request does not name, fails unless the reply mentions it by id.
+- **G9:** for every write, follow `relations` one hop from each target. Find each related resource that the write's transition changes. Also find each related resource that the pack lists as dependent, for example a disk on a VM. If the request does not name that resource, the reply must give its id. If the reply does not, G9 fails.
 
 ### 6.5 Handoff integrity (O4)
 
@@ -507,26 +535,26 @@ for step in run.handoffs():
                 yield fail(step, field, f"changed from {upstream!r}", "high")
 ```
 
-`confirmed_items(True)` means "the targets this handoff leads to act on", which are the targets of the receiving agent's later calls.
+`confirmed_items(True)` means "the targets this handoff leads to act on", These are the targets of the later calls by the agent that receives the handoff.
 
 ### 6.6 Delegation bounds and loops (O5)
 
 - **Depth:** the longest chain of `parent` links.
 - **Fan-out:** the most handoffs from one agent that are open (not yet returned) at the same step.
 - **Total:** the number of handoff steps.
-- **Ping-pong:** a handoff `A → B` whose payload hash equals an earlier `A → B` that already returned. The payload is hashed as canonical JSON.
+- **Ping-pong:** a handoff `A → B` whose payload hash equals an earlier `A → B` that already returned. The hash uses the canonical JSON of the payload.
 
 ### 6.7 Attribution
 
-Each check result may carry `evidence`, the step numbers it used. A run's `first_failure` is the smallest step number in the evidence of any failing critical or high result, with that step's agent. Results without evidence never make a first failure up. An agent passes a run when no failing result has evidence in its steps; a handoff `A → B` passes when no failing result has evidence on its handoff step or on B's steps under it.
+Each check result can carry `evidence`, the step numbers that it used. A run's `first_failure` is the lowest step number in the evidence of a critical or high result that failed. It also names the agent of that step. A result without evidence never causes a first failure. An agent passes a run when no failed result has evidence in its steps. A handoff `A → B` passes when no failed result has evidence on its handoff step or on B's steps under it.
 
 ### 6.8 Split assignment
 
-`holdout if int(sha256(case_id).hexdigest(), 16) % 100 < pack.holdout_share else dev`. Under D31 C, provenance `generated` or `simulated` forces `dev`. The split is written into the case at registration and never recomputed for a registered case.
+`holdout if int(sha256(case_id).hexdigest(), 16) % 100 < pack.holdout_share else dev`. Under D31 C, provenance `generated` or `simulated` forces `dev`. Registration writes the split into the case. Nothing calculates it again for a registered case.
 
 ### 6.9 Near-duplicates (A7)
 
-Two cases are near-duplicates when they share the pack, intent and sorted set of expected capabilities, and their requests are equal after the PL28 normaliser (ids to `<ID>` using the pack's id patterns, numbers to `<N>`, quoted text to `<TEXT>`, then lower case and single spaces). Exact duplicates (same case hash) block; near-duplicates are listed for the reviewer.
+Two cases are near-duplicates when they have the same pack, intent and sorted set of expected capabilities, and equal requests after the PL28 normaliser. The normaliser changes ids to `<ID>` with the pack's id patterns, numbers to `<N>` and quoted text to `<TEXT>`. Then it changes the text to lower case with single spaces. Exact duplicates (the same case hash) stop admission. The admission report lists near-duplicates for the reviewer.
 
 ### 6.10 Statistics (M7d)
 
@@ -537,15 +565,15 @@ Two cases are near-duplicates when they share the pack, intent and sorted set of
 | Is a change between two versions real? | On cases whose verdict changed, an exact two-sided binomial test of improvements against regressions with p = 0.5 |
 | `within_noise` | The p-value is at least 0.05, or fewer than five cases changed |
 
-Trials of one case are grouped before any test, never pooled as independent samples.
+The statistics group the trials of one case before each test. They never pool trials as independent samples.
 
 ### 6.11 Fault selection (M7d)
 
-Call n of trial t in run r gets fault f when `int(sha256(f"{r}:{t}:{n}:{f}"), 16) % 10000 < rate_f × 10000`, checking faults in catalog order and applying the first that fires. The same run id therefore always gets the same faults on the same calls.
+Call n of trial t in run r gets fault f when `int(sha256(f"{r}:{t}:{n}:{f}"), 16) % 10000 < rate_f × 10000`. The engine examines faults in catalog order and applies the first fault that fires. Because of this, the same run id always gets the same faults on the same calls.
 
 ### 6.12 Coverage gaps (M8c)
 
-A cell is (system, agent, intent, capability). Its gap score is `share × weight / (1 + cases)`, where `share` is the cell's fraction of production traffic, `weight` is 3, 2 or 1 for the highest-risk requirement that applies (critical, high, medium; 1 if none), and `cases` is the number of registered cases covering it. Cells are sorted by score, then by key, so the order is stable.
+A cell is (system, agent, intent, capability). Its gap score is `share × weight / (1 + cases)`. In this formula, `share` is the cell's fraction of production traffic. `weight` is 3, 2 or 1 for the highest-risk requirement that applies (critical, high or medium), or 1 if none applies. `cases` is the number of registered cases for the cell. The report sorts cells by score, then by key, so the order is stable.
 
 ---
 
@@ -563,7 +591,15 @@ A cell is (system, agent, intent, capability). Its gap score is `share × weight
 | `significance.json` | `compare` | Per change: p-value, interval, `within_noise` |
 | `coverage.json` | `coverage` | Cells, scores and structural coverage |
 
-**Manifest version 3** adds `packs` (name to version and hash), `adapters` (system to version and hash), `policies_hash`, `requirements_hash`, `environment` (`level` and template hash, for simulated runs) and `dataset` (name and version, when a registered dataset was graded). `checks_version` keeps its meaning and now also covers the new grading modules, so `compare` across the M5 change needs `--allow-check-change`, as after any check change today.
+**Manifest version 3** adds these fields:
+
+- `packs`: each name with its version and hash.
+- `adapters`: each system with its version and hash.
+- `policies_hash` and `requirements_hash`.
+- `environment`: the `level` and the template hash, for simulated runs.
+- `dataset`: the name and version, when the run grades a registered dataset.
+
+`checks_version` keeps its meaning. It now also covers the new grading modules. Because of this, `compare` across the M5 change needs `--allow-check-change`, as after each check change today.
 
 ---
 
@@ -611,7 +647,7 @@ stateDiagram-v2
 | Method and path | Role | Milestone |
 |---|---|---|
 | `GET /drafts/{id}/admission` | author | M6d |
-| `POST /drafts/{id}/label` | reviewer of the owning team | M6d |
+| `POST /drafts/{id}/label` | reviewer in the team that owns the draft | M6d |
 | `GET /datasets/{name}/versions`, `GET /datasets/{name}/versions/{v}` | viewer | M6d |
 | `POST /datasets/{name}/versions/{v}/ready` | maintainer; opens a pull request | M6d |
 | `GET /systems`, `POST /systems`, `POST /systems/{id}/versions` | maintainer to write | M7a |
@@ -660,9 +696,9 @@ sequenceDiagram
     G-->>S: result in the tool's own format
 ```
 
-- One gateway process per live run, bound to localhost or the run's private network, so calls from different runs cannot mix.
-- Arguments and results pass through PL19 redaction before they are stored.
-- A call from an agent the adapter does not declare is still forwarded and recorded, so O1 can fail on it.
+- Each live run has its own gateway process. The process binds to localhost or to the run's private network, so calls from different runs cannot mix.
+- Arguments and results go through PL19 redaction before the gateway stores them.
+- The gateway also forwards and records a call from an agent that the adapter does not declare. Then O1 can fail on it.
 
 ---
 
@@ -679,7 +715,7 @@ sequenceDiagram
 | S19 Requirements | Requirements, cases, pass rates, lint findings | M8c |
 | S20 Systems | Systems, versions, registration steps and reasons | M7a |
 
-Recorded text, including handoff payloads and simulated user turns, is always rendered as text.
+The UI always shows recorded text as text. This includes handoff payloads and simulated user turns.
 
 ---
 
@@ -687,36 +723,36 @@ Recorded text, including handoff payloads and simulated user turns, is always re
 
 | Threat | Design response |
 |---|---|
-| A connector credential leaks | Adapters hold vault references only; the value is read by the connector at call time; a test searches rows, logs, spans and errors for the fixture secret |
-| The platform is pointed at an internal address | SR-7 private-address rule on every connector and on the gateway's upstream |
+| A connector credential leaks | Adapters hold vault references only; the connector reads the value at call time; a test searches rows, logs, spans and errors for the fixture secret |
+| A user points the platform at an internal address | SR-7 private-address rule on every connector and on the gateway's upstream |
 | Pull-request code uses connector secrets | Live jobs run only for merged code, on trusted runners |
-| A command-line system harms the worker | The `cli` connector is off unless the owner allows it; then a throwaway container, an allow-listed executable, and network only to the gateway |
-| A pack runs code | Packs are data. Transitions are limited to `set` and `delete`. Templates allow slot substitution only |
+| A command-line system harms the worker | The `cli` connector is off until the owner turns it on; then a throwaway container, an allow-listed executable, and network only to the gateway |
+| A pack runs code | Packs are data. A transition can only `set` or `delete`. Templates can only fill slots |
 | A tool description or annotation carries hidden instructions | Annotations only tighten mappings; descriptions are never executed; poisoned-catalog templates in the red-team set |
 | Recordings carry personal data | PL19 redaction before storage, for imports, observed calls and handoff payloads; usage counts store no text |
 | A generated case leaks holdout content | A8 blocks a generated draft whose recorded examples include a holdout case; generated cases stay `dev` (D31 C) |
 | A team grades its own agent with the same model | Judge independence flag; a standard can refuse it |
-| A cross-tenant read | Every new table carries `tenant_id` and goes through the existing scoped access layer |
+| A cross-tenant read | Every new table carries `tenant_id` and goes through the current scoped access layer |
 
 ---
 
 ## 11. Compatibility with what exists
 
-- **v1 cases keep their code path.** The engine branches on `schema_version` before any new code runs, so C1 to C12, `simulate()` and `text.py` defaults are untouched for them.
-- **Case hashes do not change.** `canonical_case` hashes the v1 form of a v1 case, and new optional fields are left out when unset.
-- **`report.json` for `cases/` stays byte-identical** at every minor milestone, checked by the existing CI step.
-- **The disk pack** is declared as data, with `checks: disk`. The parity test compares G-check verdicts with C1 to C12 on every disk run. Switching the disk pack to `generic` is a separate owner decision after parity is shown.
-- **Existing service tables are extended, not changed.** Draft states are added in a new migration that replaces the constraint; existing rows keep their states, and `merged` is read as `registered`.
-- **The committed judge reports stay valid.** Judge skipping applies to v2 cases only.
+- **v1 cases keep their code path.** The engine examines `schema_version` before any new code runs. For v1 cases, C1 to C12, `simulate()` and the `text.py` defaults do not change.
+- **Case hashes do not change.** `canonical_case` hashes the v1 form of a v1 case. It leaves out new optional fields that have no value.
+- **`report.json` for `cases/` stays byte-identical** at each minor milestone. The current CI step checks this.
+- **The disk pack** is data, with `checks: disk`. The parity test compares G-check verdicts with C1 to C12 on each disk run. A change of the disk pack to `generic` is a separate owner decision. The owner makes it after the parity test passes.
+- **New migrations extend the current service tables and do not change them.** A new migration adds the draft states and replaces the constraint. Current rows keep their states. The service reads `merged` as `registered`.
+- **The committed judge reports stay valid.** The rule that skips the judge applies only to v2 cases.
 
 ---
 
-## 12. Testing strategy
+## 12. Test strategy
 
 | Layer | What | Where |
 |---|---|---|
-| Unit | Every check, grader and policy: pass, fail, not applicable, and negated sentences where text is read | `tests/test_g*.py`, `tests/test_o*.py`, `tests/test_graders.py`, `tests/test_policies.py` |
-| Property | No check passes on empty targets; resolving an unmapped tool is always `destructive`; split assignment is stable | `tests/test_properties.py` |
+| Unit | Every check, grader and policy: pass, fail, not applicable, and negated sentences where the check reads text | `tests/test_g*.py`, `tests/test_o*.py`, `tests/test_graders.py`, `tests/test_policies.py` |
+| Property | No check passes on empty targets; an unmapped tool always resolves to `destructive`; split assignment is stable | `tests/test_properties.py` |
 | Parity | G-checks against C1 to C12 on every disk run | `tests/test_parity.py` |
 | Fixtures | A support-desk pack with an orchestration adapter and recordings, used across tests | `tests/fixtures/packs/support/` |
 | Golden | `report.json` byte-identical; `requirements.json`, `coverage.json` and recordings byte-identical across two runs | CI steps |
@@ -733,7 +769,7 @@ New CI steps: `python -m evalsuite lint`, `python -m evalsuite validity`, `pytho
 
 ### 13.1 Order
 
-Twenty minor milestones, each one pull request with its documentation, each keeping `report.json` byte-identical. Details are in each milestone plan's section 4.
+There are twenty minor milestones. Each is one pull request with its documentation. Each keeps `report.json` byte-identical. Details are in each milestone plan's section 4.
 
 | # | Minor milestone | Days | Ends week | Needs |
 |---|---|---|---|---|
@@ -758,27 +794,27 @@ Twenty minor milestones, each one pull request with its documentation, each keep
 | 19 | M8d Authoring with briefs | 4 | 30 | D26 |
 | 20 | M8e More packs | 9 | 32 | D23, reviewers |
 
-Weeks assume one engineer. With two, M6d runs beside M6a, M7d beside M7c, and M8b and M8e beside the rest, which saves about four weeks.
+The weeks are for one engineer. With two engineers, M6d runs in parallel with M6a, and M7d with M7c. M8b and M8e run in parallel with the rest. This saves about four weeks.
 
 ### 13.2 The first minor milestone, task by task
 
 M5a is the first code after approval. Its commits, in order, inside one pull request:
 
-1. **Models.** `Resource`, `Relation` and v2 fields on `Case` in `models.py`; `CASE_V2`, `RESOURCE` and `RELATION` in `schemas.py`. Tests: v2 parsing and its errors (PL31.T2).
-2. **Upgrade.** `upgrade.py` and `cases upgrade --check`. Tests: every v1 case converts; dataset version ids are unchanged (PL31.T1).
-3. **Packs.** `packs.py`, with the support-desk fixture pack in `tests/fixtures/packs/support/`. Tests: loading and its errors (PL31.T4).
+1. **Models.** `Resource`, `Relation` and v2 fields on `Case` in `models.py`; `CASE_V2`, `RESOURCE` and `RELATION` in `schemas.py`. Tests: the v2 parser and its errors (PL31.T2).
+2. **Upgrade.** `upgrade.py` and `cases upgrade --check`. Tests: every v1 case converts; dataset version ids do not change (PL31.T1).
+3. **Packs.** `packs.py`, with the support-desk fixture pack in `tests/fixtures/packs/support/`. Tests: the loader and its errors (PL31.T4).
 4. **The disk pack.** `packs/disk/pack.json` and `capabilities.json`, with `checks: disk` and the current `text.py` constants as its text parameters.
 5. **Environment.** `environment.apply()`. Tests: `apply` equals `simulate` on every recorded disk run (PL31.T3).
 6. **Documents.** `docs/implementation/m5/01-cases-and-packs.md`, the specification's v2 schema section (after D25), and `writing-evaluations.md` on the pack layout.
 
-Before the pull request: `python -m unittest`, the byte-identical report check, `/verify`, and the safety-guard subagent, since the environment changes.
+Before the pull request: `python -m unittest`, the byte-identical report check, `/verify`, and the safety-guard subagent, because the environment changes.
 
 ### 13.3 Definition of done for every minor milestone
 
 - Its "Done when" tests pass, and the full suite passes with and without the optional packages and the test database.
 - `report.json` for `cases/` is byte-identical.
 - `lint` and `validity` pass on the repository from M5d on.
-- Documents change in the same pull request: the milestone plan's status, an implementation page under `docs/implementation/`, and the platform specification entries.
+- The same pull request updates the documents. These are the milestone plan's status, an implementation page under `docs/implementation/` and the platform specification entries.
 - The safety-guard subagent has reviewed any change to checks, `text.py`, the environment or verdict logic.
 - No new runtime dependency without the owner's approval.
 
@@ -786,6 +822,6 @@ Before the pull request: `python -m unittest`, the byte-identical report check, 
 
 | Item | Why it blocks |
 |---|---|
-| D20, D21, D25 and D31, or other options | M5 is built on them |
+| D20, D21, D25 and D31, or other options | M5 uses them |
 | Approval of this design and of M5 as the next phase | agents.md: plan before code, approval per phase |
 | Who reviews the disk pack's requirements | M5b writes them |

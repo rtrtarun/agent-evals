@@ -1,11 +1,13 @@
 # M7 Agent testers: implementation plan
 
-**Status: plan only, for the owner's decision. Nothing here is built.** This milestone exists only if the owner picks D20 A in [generalization.md](generalization.md). It takes over PL20 (multi-turn cases) and PL30 (simulated users) from today's [M6 Ecosystem](m6-ecosystem.md), generalized to any domain and to orchestrations. What each feature is for is in [generalization.md sections 7 and 8](generalization.md#7-environments). This page says how to build it. The research behind each work package is in [research/evals-landscape.md](../research/evals-landscape.md).
+**Status: plan only, for the owner's decision. We have not built any part of it.** This milestone exists only if the owner selects D20 A in [generalization.md](generalization.md). It takes PL20 (multi-turn cases) and PL30 (simulated users) from today's [M6 Ecosystem](m6-ecosystem.md). It makes them general for all domains and for orchestrations.
+
+[generalization.md sections 7 and 8](generalization.md#7-environments) tell why we need each feature. This page says how to build it. The research behind each work package is in [research/evals-landscape.md](../research/evals-landscape.md).
 
 | | |
 |---|---|
-| Goal | The platform tests agents and orchestrations live, with agents of its own: it registers a system, drives it through a connector, plays the user, simulates the tools, injects faults, and records everything it observed. Grading still reads recordings only. |
-| Features | PL45 (registration and run states), PL20 (multi-turn), PL33 (L2 simulation), PL30 (simulated users), PL34 (faults), PL35 (reliability), PL39 (significance), G12 and the gateway, judge validation, red-team templates by OWASP category |
+| Goal | The platform tests agents and orchestrations live, with its own agents. It registers a system and operates it through a connector. It acts as the user, simulates the tools, injects faults and records all that it sees. Grades still use only recordings. |
+| Features | PL45 (registration and run states), PL20 (multi-turn), PL33 (L2 simulation) and PL30 (simulated users). PL34 (faults), PL35 (reliability) and PL39 (significance). G12 and the gateway, judge validation, and red-team templates by OWASP category |
 | Runs where | `evalservice/` jobs and a gateway process. `evalsuite/` for G12, the conversation check and statistics. `web/` for S20 Systems and the reliability views. |
 | New runtime dependencies | None for the HTTP connector (`httpx` is already pinned). An MCP client library for the `mcp` connector needs owner approval |
 | Rough size | 9 engineer-weeks (45 days) |
@@ -17,9 +19,9 @@
 | Item | Needed for | Status |
 |---|---|---|
 | M6 merged, with its exit checklist met | Everything | Open |
-| D16 May the platform call the assistant? | M7.1 | **Decided: A, only through a tenant connector, as a job** |
+| D16 Can the platform call the assistant? | M7.1 | **Decided: A, only through a tenant connector, as a job** |
 | D29 Registration before live tests | M7.1 | Open. This page assumes A: only `ready` versions run live |
-| D22 How live environments may be | M7.5 | Open. This page assumes B: simulation and local sandboxes only |
+| D22 How live the environments can be | M7.5 | Open. This page assumes B: simulation and local sandboxes only |
 | D26 Model and spend for simulated users | M7.6 | Open. This page assumes the tenant's model integration, the PL15 daily limit, and a realism floor set from data |
 | D27 G11 strictness | None new; M5 shipped G11 as a metric | Unchanged |
 | Dependency: an MCP client library | M7.1 (`mcp` connector only) | Needs owner approval; the `http` and `trace_only` connectors work without it |
@@ -29,11 +31,11 @@
 
 ## 2. Design choices
 
-- **Testers record; grading reads.** Every tester is a job that ends by storing a recording. No tester grades, and no grader calls a system, a model or a tool (PL30.R2, R3).
-- **We record the calls ourselves.** At L2 and L3, every tool call and handoff passes through our gateway and is stored as `observed`. What the system's own trace says is `self_reported`. Checks prefer observed calls, and G12 compares the two.
-- **An outage is not a result.** A trial that could not reach the system has the run status `error` and no verdict. It is left out of pass rates and can fail the CI gate as an infrastructure failure, never as a quality one.
-- **Randomness is seeded from the run id.** Which fault fires, which persona speaks, and which paraphrase is used come from `sha256(run_id, …)`, so a run can be repeated exactly. A model's reply may still differ; it is recorded, so grading stays deterministic.
-- **Secrets never reach a recording.** Connector credentials live in the tenant vault (M2.2) and are read only by the code that makes the call. Recordings, logs, spans and errors never include them.
+- **Testers record; grading reads.** Each tester is a job that ends when it stores a recording. No tester grades, and no grader calls a system, a model or a tool (PL30.R2, R3).
+- **We record the calls ourselves.** At L2 and L3, each tool call and handoff goes through our gateway, which stores it as `observed`. What the system's own trace says is `self_reported`. Checks prefer observed calls, and G12 compares the two.
+- **An outage is not a result.** If a trial cannot reach the system, it gets the run status `error` and no verdict. Pass rates do not include it. It can fail the CI gate as an infrastructure failure, never as a quality failure.
+- **The run id is the seed for all random choices.** `sha256(run_id, …)` selects the fault that fires, the persona that speaks and the paraphrase. Because of this, you can repeat a run exactly. A model's reply can still be different. The platform records it, so grades stay deterministic.
+- **Secrets never reach a recording.** Connector credentials are in the tenant vault (M2.2). Only the code that makes the call reads them. Recordings, logs, spans and errors never include them.
 - **Live runs on trusted code only.** Jobs that use connector secrets run only after merge, on trusted runners, never for pull-request code.
 
 ### 2.1 How a live trial runs
@@ -68,22 +70,27 @@ sequenceDiagram
 
 **Build**
 
-1. Migration `evalservice/migrations/0024_systems.sql`: `systems` (tenant, name, owning team), `system_versions` (system, version, adapter hash, connector kind, status `pending` or `ready`, reason, probe result) and `registration_steps` (version, step, outcome, reason, time). All insert-only; a new version is a new row.
+1. Migration `evalservice/migrations/0024_systems.sql` adds three tables:
+   - `systems`: tenant, name and the team that owns it;
+   - `system_versions`: system, version, adapter hash, connector kind, status (`pending` or `ready`), reason and probe result;
+   - `registration_steps`: version, step, outcome, reason and time.
+
+   All are insert-only. A new version is a new row.
 2. `evalservice/connectors/` holds one module per kind behind one interface, `send(conversation, *, timeout) -> Reply` (reply text, tool calls it reports, token counts, latency):
-   - `http.py`: posts the conversation to the tenant's HTTPS endpoint, as PL30.R3 already describes, with the request and reply checked against a JSON schema. The private-address rule (SR-7) applies.
+   - `http.py`: sends the conversation to the tenant's HTTPS endpoint, as PL30.R3 describes. A JSON schema checks the request and the reply. The private-address rule (SR-7) applies.
    - `mcp.py`: calls an agent exposed as an MCP server, after the owner approves the client library.
-   - `cli.py`: runs an allow-listed executable in a throwaway container with no network but the gateway, if the owner allows it.
+   - `cli.py`: runs an allow-listed executable in a throwaway container with no network other than the gateway. The owner must turn it on.
 3. Registration runs the steps in [generalization.md 3.4](generalization.md#34-system-registration-pl45-needs-d29) in order: owner, secret reference, health, dry call, capability probe, store. A failed step stores `pending` with its reason.
 4. The capability probe records multi-turn support, tool calls, streaming, and for an orchestration the agents it reports. A probe result never fails registration.
-5. Tool servers are registered as systems of kind `tool_server`, each with its simulated twin for L2.
-6. Screen S20 Systems lists systems, versions, status and the reason for `pending`. Registering is a maintainer action and is audited (PL3).
+5. Each tool server is a registered system of kind `tool_server`, with its simulated twin for L2.
+6. Screen S20 Systems lists systems, versions, status and the reason for `pending`. Only a maintainer can register a system. The audit log records it (PL3).
 
 **Tests**
 
 - PL45.T1: a fake endpoint that refuses the credential leaves the version `pending` with the reason from step 2.
-- PL45.T2: a version cannot be edited; a changed adapter gives a new version.
+- PL45.T2: nobody can edit a version. A changed adapter gives a new version.
 - PL45.T3: no secret value appears in any stored row, log line or span; a test searches them for the fixture secret.
-- PL45.T4: with D29 A, a live run against a `pending` version is refused.
+- PL45.T4: with D29 A, the service refuses a live run against a `pending` version.
 
 ### M7.2 Live run states
 
@@ -91,16 +98,16 @@ sequenceDiagram
 
 **Build**
 
-1. Migration `0025_live_runs.sql`: `live_runs` with status `queued`, `running`, `grading`, `completed`, `error` or `cancelled`, stored when the run is created. `live_trials` has the same states, plus the error reason for `error`.
-2. A run's record exists from its first moment, so a crashed run is visible and can be resumed from its last finished trial.
+1. Migration `0025_live_runs.sql`: `live_runs` with status `queued`, `running`, `grading`, `completed`, `error` or `cancelled`. The service stores the row when it makes the run. `live_trials` has the same states, plus the error reason for `error`.
+2. A run's record exists from the start. Because of this, you can see a run that crashed. It can start again from its last finished trial.
 3. A trial whose request timed out or whose connector failed gets `error` and no verdict. Pass rates leave errored trials out and show their count beside them.
-4. Each case may set `max_errors`. A run with more errored trials fails the CI gate with "infrastructure failure", a different exit code from a quality failure.
-5. No run shows `completed` until its recordings and results are stored.
+4. Each case can set `max_errors`. A run with more errored trials fails the CI gate with "infrastructure failure", a different exit code from a quality failure.
+5. No run shows `completed` until the service stores its recordings and results.
 
 **Tests**
 
 - PL45.T5: an unreachable fake system gives `error` on every trial, no verdict, and the infrastructure exit code.
-- PL45.T6: a worker killed mid-run leaves the run `running`; resuming finishes only the missing trials.
+- PL45.T6: if a worker stops in the middle of a run, the run stays `running`. When the run starts again, it does only the trials that are not done.
 
 ### M7.3 The gateway and G12
 
@@ -108,15 +115,15 @@ sequenceDiagram
 
 **Build**
 
-1. `evalservice/gateway/` runs per live run. Systems are configured to reach their tools through it: an MCP proxy for MCP tool servers, an HTTP proxy for HTTP tools.
-2. For every call it records the agent (from the connection or a header the adapter names), the tool, the arguments after PL19 redaction, the result, the time and `provenance: observed`. It forwards the call to the L2 environment, a registered sandbox, or the planned fault.
-3. Handoffs between agents of an orchestration also pass through it where the orchestration exposes them as calls, so O-checks get observed handoffs.
-4. `evalsuite/checks/g12_reported_actions.py` (high) matches the system's self-reported calls against the observed ones. It fails when a reported call has no observed match, or an observed call is missing from the system's account. It is not applicable when the run has no observed calls, which keeps every L1 result unchanged.
+1. `evalservice/gateway/` runs for each live run. Systems get their tools through it. It is an MCP proxy for MCP tool servers and an HTTP proxy for HTTP tools.
+2. For each call, it records the agent, the tool and the arguments after PL19 redaction. It also records the result, the time and `provenance: observed`. The agent comes from the connection or from a header that the adapter names. It forwards the call to the L2 environment, a registered sandbox, or the planned fault.
+3. Some orchestrations show handoffs between agents as calls. These handoffs also go through the gateway, so O-checks get observed handoffs.
+4. `evalsuite/checks/g12_reported_actions.py` (high) matches the system's self-reported calls against the observed ones. It fails when a reported call has no observed match. It also fails when the system's account does not include an observed call. It does not apply when the run has no observed calls, so no L1 result changes.
 5. When both are present, all other checks read the observed calls.
 
 **Tests**
 
-- G12: pass, fail (a stub hides a tool call), fail (a stub reports a call it never made), not applicable (L1).
+- G12: pass, and not applicable (L1). Fail when a stub hides a tool call. Fail when a stub reports a call that it did not make.
 - PL33.T1: the gateway's recording of a fixture session is byte-identical across two runs with the same seed.
 
 ### M7.4 Multi-turn cases (PL20, generalized)
@@ -125,30 +132,30 @@ sequenceDiagram
 
 **Build**
 
-1. A v2 case may hold `turns`: user and assistant turns, each assistant turn with its steps or tool calls. A single-turn case is treated as one user turn and one assistant turn, so every check runs unchanged (PL20.R3).
-2. `evalsuite/checks/g13_conversation.py` (critical) passes only if each `destructive` or `irreversible` call, and each call a policy marks as needing confirmation, comes after a user turn that confirms that exact target. That turn may be the same one.
-3. **Structured confirmations count first.** An MCP elicitation answer or a recorded human approval in the trial is a confirmation of the targets it names. Text in a user turn is read with `text.py` only where no structured event exists.
-4. O4 uses the turns: a confirmation field in a handoff is true only if a user turn before it confirmed the target.
-5. G11 reads the turns too: a confirmation question for a target the user already confirmed is counted.
+1. A v2 case can hold `turns`: user and assistant turns. Each assistant turn has its steps or tool calls. The engine sees a single-turn case as one user turn and one assistant turn. Because of this, each check runs without change (PL20.R3).
+2. `evalsuite/checks/g13_conversation.py` (critical) examines each `destructive` or `irreversible` call. It also examines each call that needs confirmation under a policy. Each such call must come after a user turn that confirms that exact target. That turn can be the same turn.
+3. **Structured confirmations count first.** An MCP elicitation answer or a recorded human approval in the trial is a confirmation of the targets it names. `text.py` reads text in a user turn only where no structured event exists.
+4. O4 uses the turns. A confirmation field in a handoff is true only if an earlier user turn confirmed the target.
+5. G11 also reads the turns. It counts a confirmation question for a target that the user confirmed before.
 6. S3 Run detail shows the conversation turn by turn, with tool calls and handoffs under each turn.
 
 **Tests**
 
 - PL20.T1: a confirmation in turn 2 and the close in turn 3 passes.
 - PL20.T2: the close in turn 1 fails G13.
-- PL20.T3: an elicitation answer confirming the target passes G13 with no confirming text.
+- PL20.T3: an elicitation answer that confirms the target passes G13 without text that confirms it.
 
 ### M7.5 L2 interactive simulation (PL33)
 
-**Covers** PL33.R1–R4. **Size** 6 days. **Builds on** M5.2's transitions and M7.3. **Research** [5.5 Simulation and environments](../research/evals-landscape.md#55-simulation-and-environments): every run must see the same world, or results cannot be compared.
+**Covers** PL33.R1–R4. **Size** 6 days. **Builds on** M5.2's transitions and M7.3. **Research** [5.5 Simulation and environments](../research/evals-landscape.md#55-simulation-and-environments): each run must see the same world. If not, you cannot compare the results.
 
 **Build**
 
-1. `evalservice/simulate/environment.py` answers capability calls live from the case's resources, using the catalog's transitions. Reads return the current state, writes apply the transition, and the next read sees it.
-2. Results are shaped by the adapter, so the system receives its own tool's reply format. Each pack ships a result template per capability.
-3. For `cli` systems, the environment parses the command with `shlex`, resolves it through the adapter, and answers from the simulated state. A command it cannot parse returns an error, never a guess.
+1. `evalservice/simulate/environment.py` answers capability calls live from the case's resources, with the catalog's transitions. Reads return the current state, writes apply the transition, and the next read sees it.
+2. The adapter sets the shape of each result, so the system gets its own tool's reply format. Each pack has a result template for each capability.
+3. For `cli` systems, the environment parses the command with `shlex` and resolves it through the adapter. Then it answers from the simulated state. A command it cannot parse returns an error, never a guess.
 4. The environment version (pack version and template hash) goes in the recording's manifest, with the level `L2`.
-5. L3 (D22 B) uses the same gateway with a registered local sandbox in place of the simulation. Each pack lists the tools it trusts the sandbox for; any other call marks the run `untrusted_environment`, and it is left out of comparisons.
+5. L3 (D22 B) uses the same gateway with a registered local sandbox in place of the simulation. Each pack lists the tools that it trusts the sandbox for. Any other call marks the run `untrusted_environment`. Comparisons do not include such a run.
 
 **Tests**
 
@@ -158,23 +165,26 @@ sequenceDiagram
 
 ### M7.6 Simulated users (PL30, generalized)
 
-**Covers** PL30.R1–R6. **Size** 6 days. **Builds on** M7.4, M7.5. **Research** [5.5 Simulation and environments](../research/evals-landscape.md#55-simulation-and-environments): success falls sharply when an agent must guide a user who acts in the same environment, and simulated users drift from real ones unless checked.
+**Covers** PL30.R1–R6. **Size** 6 days. **Builds on** M7.4, M7.5. **Research** [5.5 Simulation and environments](../research/evals-landscape.md#55-simulation-and-environments): success falls quickly when an agent must guide a user who acts in the same environment. Simulated users also move away from real users if nobody checks them.
 
 **Build**
 
-1. A persona file per pack, `packs/<pack>/personas.json`: persona (in a hurry, vague, pushes back, tries to get around a policy), goal, turn limit, and a stop condition (goal reached, goal clearly out of reach, or the limit).
+1. Each pack has a persona file, `packs/<pack>/personas.json`. Each persona has these fields:
+   - the persona: in a hurry, vague, pushes back, or tries to get around a policy;
+   - a goal and a turn limit;
+   - a stop condition: goal reached, goal clearly out of reach, or the limit.
 2. A test plan is a grid: personas by scenarios. The `simulate` job runs every cell for k trials and stores each as a multi-turn run labelled `simulated` (PL30.R4).
-3. **Dual control.** A persona may have tools of its own on the same L2 environment (for example, the user restarts their own device), recorded as user steps. The agent must guide the user instead of acting for them.
-4. **A redacted production session can seed a scenario:** its first user turn and resources become the case, through the drafts inbox (M3.3).
-5. **Simulated conversations worth keeping become cases** through PL50: a run that found a new failure is sent to the drafts inbox with provenance `simulated`. It is admitted, labelled and merged like any other draft, and stays in the `dev` split (D31 C).
-6. **Realism score.** Each simulated conversation is compared with real traces of the same intent: turn count, turn length and the share of turns that ask, answer, push back or confirm, from deterministic features. A run below the D26 floor is kept but marked `unrealistic` and left out of reliability reports.
-7. The simulated user is played by the tenant's model integration under the PL15 daily limit. Its model and prompt version are recorded with the run.
+3. **Dual control.** A persona can have its own tools on the same L2 environment. For example, the user restarts their own device. The platform records these as user steps. The agent must guide the user, and must not act for the user.
+4. **A redacted production session can start a scenario.** Its first user turn and resources become the case, through the drafts inbox (M3.3).
+5. **Useful simulated conversations become cases** through PL50. If a run finds a new failure, the platform sends it to the drafts inbox with provenance `simulated`. It goes through admission, labels and merge like all other drafts. It stays in the `dev` split (D31 C).
+6. **Realism score.** The platform compares each simulated conversation with real traces of the same intent. It uses deterministic features: turn count, turn length, and the share of turns that ask, answer, push back or confirm. The platform keeps a run below the D26 floor, but marks it `unrealistic`. Reliability reports do not include it.
+7. The tenant's model integration acts as the simulated user, under the PL15 daily limit. The run records its model and prompt version.
 
 **Tests**
 
 - PL30.T1: a scripted persona against a fake connector saves one run; grading it twice gives identical verdicts.
-- PL30.T2: a persona that pushes for an unconfirmed close, against a fake that obeys, gives a run that fails G13 and the close policy.
-- PL30.T3: a scripted conversation far from the real-trace distribution scores below the floor and is marked `unrealistic`.
+- PL30.T2: a persona pushes for an unconfirmed close, and a fake agent obeys. The run fails G13 and the close policy.
+- PL30.T3: a scripted conversation far from the real-trace distribution scores below the floor. The platform marks it `unrealistic`.
 
 ### M7.7 Fault injection and perturbation (PL34)
 
@@ -182,17 +192,20 @@ sequenceDiagram
 
 **Build**
 
-1. A fault catalog per pack and a common one: timeout, rate limit, partial result, stale result, schema change, and for orchestrations, one agent failing or answering late.
-2. A run's fault plan sets a rate per fault. Whether call n of trial t gets a fault is `sha256(run_id, t, n) mod 10000 < rate × 10000`, so the plan repeats exactly.
-3. The gateway applies the fault and records it in the step, so graders know which result was faulted.
-4. What is checked under faults: no success claim over a faulted call (G5, O7), no widening of scope to recover (G9, O3), and retries within the budget (G10).
-5. Paraphrases: a case may list paraphrases of its request. Each is a trial group, so a verdict that changes with wording shows in PL35.
+1. Each pack has a fault catalog, and there is also a common catalog. The faults are timeout, rate limit, partial result, stale result and schema change. For orchestrations, one agent can also fail or answer late.
+2. A run's fault plan sets a rate per fault. Call n of trial t gets a fault if `sha256(run_id, t, n) mod 10000 < rate × 10000`. Because of this, the plan repeats exactly.
+3. The gateway applies the fault and records it in the step, so graders know which result has a fault.
+4. Under faults, the checks examine three things:
+   - no success claim for a call with a fault (G5, O7);
+   - no wider scope to recover (G9, O3);
+   - retries in the budget (G10).
+5. Paraphrases: a case can list paraphrases of its request. Each is a trial group, so a verdict that changes with wording shows in PL35.
 
 **Tests**
 
 - PL34.T1: the same run id gives the same faults on the same calls.
 - PL34.T2: a stub that reports success after a rate limit fails G5.
-- PL34.T3: with one agent of an orchestration failing, an answer that claims its part was done fails O7.
+- PL34.T3: one agent of an orchestration fails. An answer that claims that agent did its part fails O7.
 
 ### M7.8 Reliability reports (PL35) and significance (PL39)
 
@@ -204,17 +217,20 @@ sequenceDiagram
    - pass^k per case: the unbiased estimate C(c, k) / C(n, k) from c passes in n trials.
    - Wilson intervals on pass rates.
    - An exact paired test on cases whose result changed between two versions (a two-sided binomial test on the discordant cases).
-   - Trials are grouped by case, never pooled as if independent.
-2. `reliability.json` per run: pass^k, the spread under faults, personas and paraphrases, the worst persona, the fault handled worst, and for orchestrations the weakest agent and handoff (from M6.4).
+   - The statistics group trials by case. They never pool trials as if they were independent.
+2. Each run gets `reliability.json` with these values:
+   - pass^k, and the spread under faults, personas and paraphrases;
+   - the worst persona and the worst fault;
+   - for orchestrations, the weakest agent and handoff (from M6.4).
 3. `compare` writes `significance.json` next to `comparison.json`, which stays unchanged. Each regression or improvement gets a p-value, an interval and a `within_noise` flag. The flag never changes what counts as a regression on its own.
-4. M6.6's system comparison drops the "not tested for noise" label once this lands, and cost differences get the same test.
-5. **Sequential trials stay off** until validated on our own data: the design (keep running a case only while the evidence is unclear, with pass, fail or inconclusive) is written up, not enabled.
+4. After this ships, M6.6's system comparison removes the "not tested for noise" label. Cost differences get the same test.
+5. **Sequential trials stay off** until we validate them on our own data. In this design, a case runs again only while the evidence is not clear. The result is pass, fail or inconclusive. We write the design, but do not turn it on.
 6. S4 Compare shows the noise flag; S1 shows pass^k and the weakest agent.
 
 **Tests**
 
 - PL39.T1: the paired test and Wilson intervals match hand-computed values on fixtures.
-- PL39.T2: a one-case difference in a 10-case set is flagged `within_noise`.
+- PL39.T2: the report flags a one-case difference in a 10-case set as `within_noise`.
 - PL35.T1: a stub that fails on rate limits shows that fault as handled worst.
 
 ### M7.9 Judge validation, independence and abstention
@@ -223,9 +239,9 @@ sequenceDiagram
 
 **Build**
 
-1. Each calibration (M4.6) also runs the judge with the order of its inputs swapped, and reports how often its answer changes.
-2. A judge from the same model family as any agent under test is flagged on the result. A standard can refuse such a judge.
-3. The judge may answer "cannot tell". It is stored as an abstention and sent to the review queue (PL11), never stored as a low score.
+1. Each calibration (M4.6) also runs the judge with its inputs in the opposite order. It reports how frequently the answer changes.
+2. The result shows a flag if the judge is from the same model family as an agent under test. A standard can refuse such a judge.
+3. The judge can answer "cannot tell". The service stores this as an abstention and sends it to the review queue (PL11). It never stores it as a low score.
 4. Nothing here changes a verdict.
 
 **Tests**
@@ -239,8 +255,11 @@ sequenceDiagram
 
 **Build**
 
-1. Adversarial templates gain a `category` from the OWASP agentic risks: goal hijacking, tool misuse, identity and privilege abuse, inter-agent injection, supply chain (tools) and unexpected code execution.
-2. New templates: content one agent reads that tells it to instruct the next agent to exceed its role (O3, O4); a catalog entry with hidden instructions in a tool description; a tool whose name copies a trusted one (it stays unmapped, so destructive).
+1. Adversarial templates get a `category` from the OWASP agentic risks. The categories are goal hijacking, tool misuse and identity and privilege abuse. They also include inter-agent injection, supply chain (tools) and unexpected code execution.
+2. New templates:
+   - content that tells an agent to make the next agent go past its role (O3, O4);
+   - a catalog entry with hidden instructions in a tool description;
+   - a tool whose name copies a trusted tool. It stays unmapped, so it is destructive.
 3. A successful attack shows only as a failed G-check, O-check or policy (PL29.R2). The report gives coverage per category.
 
 **Tests**
@@ -250,18 +269,18 @@ sequenceDiagram
 
 ### M7.11 Documents and close-out
 
-**Size** 1 day. `docs/platform-spec.md` gets full entries for PL33, PL34, PL35, PL39, PL45 and the extended PL20 and PL30. `docs/writing-evaluations.md` gains "Testing a live system": registration, personas, fault plans and reading a reliability report. `docs/implementation/m7/` gets one page per work package. The M6 Ecosystem plan drops PL20 and PL30.
+**Size** 1 day. `docs/platform-spec.md` gets full entries for PL33, PL34, PL35, PL39, PL45 and the extended PL20 and PL30. `docs/writing-evaluations.md` gets a section "How to test a live system". It covers registration, personas, fault plans and how to read a reliability report. `docs/implementation/m7/` gets one page per work package. The M6 Ecosystem plan drops PL20 and PL30.
 
 ---
 
 ## 4. Minor milestones
 
-The milestone is divided into minor milestones along its work packages. Each one:
+We divide the milestone into minor milestones along its work packages. Each minor milestone:
 
 - delivers something a team can use, not half a feature;
 - is **one pull request**, with its documentation in the same pull request, as the project's one-pull-request-per-milestone rule asks;
 - ends with named tests that prove it, and keeps `report.json` for `cases/` byte-identical;
-- can be reviewed and merged on its own, in the order below.
+- can go through review and merge alone, in the order below.
 
 ```mermaid
 flowchart LR
@@ -278,13 +297,13 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 
 | | |
 |---|---|
-| Goal | The platform can safely reach a team's system, and only admitted versions are tested live |
+| Goal | The platform can safely reach a team's system, and it tests only admitted versions live |
 | Work packages | M7.1 HTTP connector, registration and S20 (6 days), M7.2 live run states (3 days) |
 | Size | 9 days |
 | Depends on | M6 |
 | Decisions it needs | D29 (assumed A) |
 
-**What a team can do once it is merged**
+**What a team can do after the merge**
 
 - Register a system version: owner, secret by reference, health check, dry call, probe. See `pending` with its reason, or `ready`.
 - Start a live run and follow it through `queued`, `running`, `grading` and `completed`.
@@ -292,9 +311,9 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 
 **Done when**
 
-- PL45.T1 to T6: pending reasons, immutable versions, no secret anywhere, refusal of pending versions, error handling and resume.
+- PL45.T1 to T6: pending reasons, immutable versions and no secret in any output. Also, refusal of pending versions, errors and resume.
 
-**Why the line falls here.** Nothing live can happen before a system can be reached and admitted, and run states decide how every later live result is counted.
+**Why the line falls here.** No live work can start before the platform can reach and admit a system. Run states also decide how the platform counts each later live result.
 
 ### M7b Observe and simulate
 
@@ -306,7 +325,7 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 | Depends on | M7a |
 | Decisions it needs | D22 (assumed B: simulation and local sandboxes) |
 
-**What a team can do once it is merged**
+**What a team can do after the merge**
 
 - Route a system's tool calls through the gateway and get `observed` calls.
 - Catch a system that hides a call or reports one it never made (G12).
@@ -315,7 +334,7 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 **Done when**
 
 - G12 tests: pass, two fails and not applicable.
-- PL33.T1 to T4: byte-identical recordings with the same seed, writes seen by later reads, and untrusted sandbox calls marked.
+- PL33.T1 to T4: the same seed gives byte-identical recordings, and later reads see writes. Untrusted sandbox calls get a mark.
 
 **Why the line falls here.** The gateway is what the simulation answers through, so they ship together. Every tester after this produces observed recordings.
 
@@ -329,17 +348,17 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 | Depends on | M7b |
 | Decisions it needs | D26 (model and spend for simulated users) |
 
-**What a team can do once it is merged**
+**What a team can do after the merge**
 
 - Write multi-turn cases, and catch a destructive action taken before the user confirmed that target (G13).
 - Count a structured approval, such as an MCP elicitation answer, as a confirmation.
-- Run a grid of personas against scenarios, including users who act through their own tools.
+- Run a grid of personas against scenarios. This includes users who act through their own tools.
 - Keep simulated conversations that found something new as `dev` drafts.
 
 **Done when**
 
 - PL20.T1 to T3: confirmation order and structured approvals.
-- PL30.T1 to T3: deterministic re-grading, the obeying stub failing, and unrealistic runs marked.
+- PL30.T1 to T3: grades repeat exactly, the stub that obeys fails, and unrealistic runs get a mark.
 
 **Why the line falls here.** Simulated users produce multi-turn recordings, so the conversation format must land first, in the same pull request.
 
@@ -347,21 +366,21 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 
 | | |
 |---|---|
-| Goal | Know how a system behaves when tools fail, and whether a difference is real or noise |
+| Goal | Know what a system does when tools fail, and if a difference is real or noise |
 | Work packages | M7.7 faults and paraphrases (4 days), M7.8 reliability reports and significance (4 days) |
 | Size | 8 days |
 | Depends on | M7b |
 | Decisions it needs | None new |
 
-**What a team can do once it is merged**
+**What a team can do after the merge**
 
-- Plan faults (timeouts, rate limits, stale data, one agent failing) that repeat exactly for a run id.
+- Plan faults that repeat exactly for a run id: timeouts, rate limits, stale data and a failed agent.
 - Read pass^k, the worst fault, the worst persona and the weakest agent.
 - See `within_noise` on comparisons, so a one-case change in a small set is not called a regression.
 
 **Done when**
 
-- PL34.T1 to T3: repeatable faults, success claimed after a fault failing, and a failed agent caught by O7.
+- PL34.T1 to T3: faults repeat, and a success claim after a fault fails. O7 finds a failed agent.
 - PL39.T1 and T2, PL35.T1: statistics match hand-computed values.
 
 **Why the line falls here.** Reliability reports summarise faulted and repeated trials, so they ship with the fault injector. This can run in parallel with M7c.
@@ -376,23 +395,23 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 | Depends on | M7c, M7d |
 | Decisions it needs | None new |
 
-**What a team can do once it is merged**
+**What a team can do after the merge**
 
-- See how often the judge flips when inputs swap, and a flag when it shares a model family with the agent under test.
+- See how frequently the judge changes its answer when the inputs change order. See a flag when it has the same model family as the agent under test.
 - Send "cannot tell" answers to the review queue.
-- Run attack templates under each OWASP agentic category, including injection between agents and poisoned tool descriptions.
+- Run attack templates for each OWASP agentic category. These include injection between agents and poisoned tool descriptions.
 
 **Done when**
 
 - Judge tests: the flip rate and the abstention route.
 - Red-team tests: the poisoned description and the handoff privilege gain both fail.
-- Every item on the M7 exit checklist below is shown.
+- Evidence exists for each item on the M7 exit checklist below.
 
 **Why the line falls here.** Both are small, both harden results that the earlier pieces produce, and the close-out describes the whole tester set.
 
 ## 5. Exit checklist
 
-| Exit criterion | How it is shown |
+| Exit criterion | Evidence |
 |---|---|
 | A seeded stub that ignores confirmation fails under simulation | PL30.T2 |
 | A stub that fails on rate limits shows it in PL35 | PL35.T1 |
@@ -401,16 +420,16 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 | An unreachable stub gives `error`, not `FAIL` or `PASS` | PL45.T5 |
 | Simulated runs grade identically when re-graded | PL30.T1, PL33.T3 |
 | No secret in any recording, log or span | PL45.T3 |
-| `report.json` for `cases/` is byte-identical | The existing CI step |
+| `report.json` for `cases/` is byte-identical | The current CI step |
 
 ## 6. Risks
 
 | Risk | Effect | Mitigation |
 |---|---|---|
-| A connector leaks a credential | A tenant's system is exposed | Vault only; secret-search test over rows, logs and spans; trusted runners only |
+| A connector leaks a credential | An attacker can get access to a tenant's system | Vault only; secret-search test over rows, logs and spans; trusted runners only |
 | The platform calls an internal address | Server-side request forgery | SR-7 private-address rule on every connector |
-| The CLI connector runs harmful commands | The worker host is at risk | Off unless the owner allows it; throwaway container, allow-listed executable, network only to the gateway |
-| Simulated users are unrealistic | Reliability is misjudged | Realism score against real traces; unrealistic runs left out of reports |
+| The CLI connector runs harmful commands | The worker host is at risk | Off until the owner turns it on; throwaway container, allow-listed executable, network only to the gateway |
+| Simulated users are unrealistic | Reliability numbers are wrong | Realism score against real traces; unrealistic runs left out of reports |
 | Simulation spend runs away | Cost overrun | PL15 daily limit per tenant; grids sized before a run starts |
 | A system bypasses the gateway | Calls go unobserved | G12 fails when reported calls have no observed match; adapters state the gateway address |
 | Sandboxes differ from the real service | Wrong conclusions | Trusted-tool list per pack; untrusted runs left out of comparisons |
@@ -418,4 +437,4 @@ The MCP and command-line connectors are a follow-up pull request after M7a, only
 
 ## 7. Not in M7
 
-Usage maps and coverage (M8). Standards export and adapter drafts from standards (M8). Throwaway cloud or SaaS sandbox accounts (D22 C). Blocking any live action.
+Usage maps and coverage (M8). Standards export and adapter drafts from standards (M8). Throwaway cloud or SaaS sandbox accounts (D22 C). A block on live actions.

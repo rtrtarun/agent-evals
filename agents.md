@@ -40,6 +40,13 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 - Use specification IDs (FR, C, P, S) in tests and commits.
 - Documentation changes with the code, in the same commit.
 - Sentence case, short plain sentences. Say what is verified and what is not.
+- Write documentation in ASD-STE100 Simplified Technical English:
+  - Sentences have a maximum of 20 words in procedures and lists, and 25 words in descriptions. Paragraphs have a maximum of 6 sentences.
+  - Use the active voice and the simple tenses. Give instructions in the imperative.
+  - Do not use -ing verb forms or contractions. Project terms such as recording, mapping and grading are technical names, so they are permitted.
+  - Use one word for one meaning: "can", not "may" or "could"; "must", not "should"; "after" or "when", not "once"; "if", not "whether"; "make sure", not "ensure".
+  - Put a list of three or more items in a vertical list.
+  - Code, identifiers, quoted user text and the text of third-party documents (licence, code of conduct) keep their own wording.
 
 ## 5. Privacy
 
