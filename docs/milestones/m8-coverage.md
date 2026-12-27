@@ -182,20 +182,134 @@
 
 ---
 
-## 4. Order and pull requests
+## 4. Minor milestones
 
-| PR | Work packages | Merge after |
-|---|---|---|
-| 1 | M8.1 OpenInference intake | Entry gate |
-| 2 | M8.2 evaluation events | none |
-| 3 | M8.3 adapter drafts and the annotation lint rule | none |
-| 4 | M8.4 policy export and shadow mode | D21, D24 |
-| 5 | M8.5 usage map | PR 1 |
-| 6 | M8.6 coverage, S18 and S19 | PR 5 |
-| 7 | M8.7 authoring assistant | PR 6 |
-| 8 | M8.8 first new pack | D23 |
-| 9 | M8.8 second new pack | D23 |
-| 10 | M8.9 documents and close-out | All |
+The milestone is divided into minor milestones along its work packages. Each one:
+
+- delivers something a team can use, not half a feature;
+- is **one pull request**, with its documentation in the same pull request, as the project's one-pull-request-per-milestone rule asks;
+- ends with named tests that prove it, and keeps `report.json` for `cases/` byte-identical;
+- can be reviewed and merged on its own, in the order below.
+
+```mermaid
+flowchart LR
+    A["M8a Standards in and out<br/>8 days"] --> C["M8c Usage and coverage<br/>10 days"]
+    B["M8b Policy export and shadow mode<br/>4 days"]
+    C --> D["M8d Authoring with briefs<br/>4 days"]
+    E["M8e More packs<br/>9 days"]
+```
+
+M8b and M8e depend only on M7 and their decisions, so they can run whenever an engineer is free.
+
+### M8a Standards in and out
+
+| | |
+|---|---|
+| Goal | Read traces from either common vocabulary, send results back as standard events, and draft adapters from what tools declare |
+| Work packages | M8.1 span intake (3 days), M8.2 evaluation events (2 days), M8.3 adapter drafts (3 days) |
+| Size | 8 days |
+| Depends on | M7 |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- Import OpenInference traces as well as OpenTelemetry ones.
+- See our check results as `gen_ai.evaluation.result` events in the team's own tracing backend.
+- Draft an adapter from an MCP tool list or an A2A agent card, and have lint reject an adapter looser than a tool's own annotation.
+
+**Done when**
+
+- PL49.T1 to T5: identical steps from both vocabularies, unknown kinds counted, events linked and redacted, unannotated tools drafted destructive, and looser adapters failing lint.
+
+**Why the line falls here.** All three are about speaking the open standards, and usage counting in M8c needs traces from both vocabularies.
+
+### M8b Policy export and shadow mode
+
+| | |
+|---|---|
+| Goal | One policy source for evaluation and for any runtime gate a team runs |
+| Work packages | M8.4 policy export and shadow mode (4 days) |
+| Size | 4 days |
+| Depends on | M5d |
+| Decisions it needs | D21, D24 |
+
+**What a team can do once it is merged**
+
+- Export a pack's policies as Cedar, then Rego, with the rules that cannot be expressed listed.
+- See what each policy would have blocked on live traffic, per system and day.
+
+**Done when**
+
+- The change-safety policies export as expected, unexpressible rules are listed, and shadow counts match a hand count.
+
+**Why the line falls here.** It needs only policies and online scoring, and its own two decisions, so it is kept apart and can ship as soon as they are made.
+
+### M8c Usage and coverage
+
+| | |
+|---|---|
+| Goal | See how agents are actually used, and which real usage has no tests |
+| Work packages | M8.5 usage map (4 days), M8.6 coverage matrix, structural coverage, S18 and S19 (6 days) |
+| Size | 10 days |
+| Depends on | M8a |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- Read counts by system, agent, intent and capability, with no text stored.
+- See the coverage heatmap and the untested routes and handoffs.
+- Turn a gap into an import rule or a generation brief.
+- Browse requirements, their cases and pass rates on S19.
+
+**Done when**
+
+- PL36.T1 and T2: counts match a hand count, and no text is stored.
+- PL37.T1 and T2: the coverage matrix matches a hand count and is byte-identical across runs.
+
+**Why the line falls here.** Coverage is usage set against the dataset, so it cannot come before the usage map. The screens ship with the data behind them.
+
+### M8d Authoring with briefs
+
+| | |
+|---|---|
+| Goal | Generate cases as a governed process: approved briefs in, admitted drafts out |
+| Work packages | M8.7 authoring assistant with registered generation briefs (4 days) |
+| Size | 4 days |
+| Depends on | M8c, M6d |
+| Decisions it needs | D26 (model and spend) |
+
+**What a team can do once it is merged**
+
+- Register a brief by hand, from a coverage gap or a failure cluster, or in bulk for requirements short of cases.
+- Draft cases from a policy document, each linked to its clause.
+- Read each brief's report: drafts admitted, sent back and rejected, with reasons.
+
+**Done when**
+
+- PL40.T1 and T2: clause-linked drafts from a fake model, and an infeasible draft sent back before review.
+
+**Why the line falls here.** Briefs are most useful when they are drafted from coverage gaps, so this comes after M8c.
+
+### M8e More packs
+
+| | |
+|---|---|
+| Goal | Bring the next agents the team ships onto the platform |
+| Work packages | M8.8 two more packs, with PL38 where the infrastructure family is next (8 days), M8.9 documents and close-out (1 day) |
+| Size | 9 days, plus reviewer time from each owning team |
+| Depends on | M7 |
+| Decisions it needs | D23, and a reviewer from each owning team |
+
+**What a team can do once it is merged**
+
+- Grade two more agents against their own requirements, with family-specific scoring where needed.
+
+**Done when**
+
+- Each pack meets the M6 pack minimums, entered through registration.
+- Every item on the M8 exit checklist below is shown.
+
+**Why the line falls here.** Packs depend on owning teams' time more than on code, so they are kept apart. If one team is late, the other pack ships first as its own pull request.
 
 ## 5. Exit checklist
 

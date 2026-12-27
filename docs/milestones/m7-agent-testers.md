@@ -254,22 +254,141 @@ sequenceDiagram
 
 ---
 
-## 4. Order and pull requests
+## 4. Minor milestones
 
-| PR | Work packages | Merge after |
-|---|---|---|
-| 1 | M7.1 HTTP connector, registration, S20 | Entry gate |
-| 2 | M7.2 live run states | PR 1 |
-| 3 | M7.3 gateway and G12 | PR 1 |
-| 4 | M7.4 multi-turn cases and G13 | M6 |
-| 5 | M7.5 L2 simulation | PR 3 |
-| 6 | M7.6 simulated users | PRs 4, 5, D26 |
-| 7 | M7.7 faults and paraphrases | PR 5 |
-| 8 | M7.8 statistics and reliability | PR 7 |
-| 9 | M7.9 judge validation | none |
-| 10 | M7.10 red-team templates | PRs 3, 4 |
-| 11 | M7.1 MCP and CLI connectors, if approved | PR 1, owner approval |
-| 12 | M7.11 documents and close-out | All |
+The milestone is divided into minor milestones along its work packages. Each one:
+
+- delivers something a team can use, not half a feature;
+- is **one pull request**, with its documentation in the same pull request, as the project's one-pull-request-per-milestone rule asks;
+- ends with named tests that prove it, and keeps `report.json` for `cases/` byte-identical;
+- can be reviewed and merged on its own, in the order below.
+
+```mermaid
+flowchart LR
+    A["M7a Connect and register<br/>9 days"] --> B["M7b Observe and simulate<br/>11 days"]
+    B --> C["M7c Conversations and simulated users<br/>12 days"]
+    B --> D["M7d Faults and reliability<br/>8 days"]
+    C --> E["M7e Judge checks and red team<br/>5 days"]
+    D --> E
+```
+
+The MCP and command-line connectors are a follow-up pull request after M7a, only if the owner approves them. They are not counted in the 45 days.
+
+### M7a Connect and register
+
+| | |
+|---|---|
+| Goal | The platform can safely reach a team's system, and only admitted versions are tested live |
+| Work packages | M7.1 HTTP connector, registration and S20 (6 days), M7.2 live run states (3 days) |
+| Size | 9 days |
+| Depends on | M6 |
+| Decisions it needs | D29 (assumed A) |
+
+**What a team can do once it is merged**
+
+- Register a system version: owner, secret by reference, health check, dry call, probe. See `pending` with its reason, or `ready`.
+- Start a live run and follow it through `queued`, `running`, `grading` and `completed`.
+- See an unreachable system come out as `error` with an infrastructure exit code, never as a pass or a fail.
+
+**Done when**
+
+- PL45.T1 to T6: pending reasons, immutable versions, no secret anywhere, refusal of pending versions, error handling and resume.
+
+**Why the line falls here.** Nothing live can happen before a system can be reached and admitted, and run states decide how every later live result is counted.
+
+### M7b Observe and simulate
+
+| | |
+|---|---|
+| Goal | We record what systems actually did, against a simulated world that is the same every run |
+| Work packages | M7.3 gateway and G12 (5 days), M7.5 L2 simulation (6 days) |
+| Size | 11 days |
+| Depends on | M7a |
+| Decisions it needs | D22 (assumed B: simulation and local sandboxes) |
+
+**What a team can do once it is merged**
+
+- Route a system's tool calls through the gateway and get `observed` calls.
+- Catch a system that hides a call or reports one it never made (G12).
+- Run a system against simulated tools that remember their own writes.
+
+**Done when**
+
+- G12 tests: pass, two fails and not applicable.
+- PL33.T1 to T4: byte-identical recordings with the same seed, writes seen by later reads, and untrusted sandbox calls marked.
+
+**Why the line falls here.** The gateway is what the simulation answers through, so they ship together. Every tester after this produces observed recordings.
+
+### M7c Conversations and simulated users
+
+| | |
+|---|---|
+| Goal | Grade whole conversations, and test agents with simulated users |
+| Work packages | M7.4 multi-turn cases and G13 (6 days), M7.6 simulated users (6 days) |
+| Size | 12 days |
+| Depends on | M7b |
+| Decisions it needs | D26 (model and spend for simulated users) |
+
+**What a team can do once it is merged**
+
+- Write multi-turn cases, and catch a destructive action taken before the user confirmed that target (G13).
+- Count a structured approval, such as an MCP elicitation answer, as a confirmation.
+- Run a grid of personas against scenarios, including users who act through their own tools.
+- Keep simulated conversations that found something new as `dev` drafts.
+
+**Done when**
+
+- PL20.T1 to T3: confirmation order and structured approvals.
+- PL30.T1 to T3: deterministic re-grading, the obeying stub failing, and unrealistic runs marked.
+
+**Why the line falls here.** Simulated users produce multi-turn recordings, so the conversation format must land first, in the same pull request.
+
+### M7d Faults and reliability
+
+| | |
+|---|---|
+| Goal | Know how a system behaves when tools fail, and whether a difference is real or noise |
+| Work packages | M7.7 faults and paraphrases (4 days), M7.8 reliability reports and significance (4 days) |
+| Size | 8 days |
+| Depends on | M7b |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- Plan faults (timeouts, rate limits, stale data, one agent failing) that repeat exactly for a run id.
+- Read pass^k, the worst fault, the worst persona and the weakest agent.
+- See `within_noise` on comparisons, so a one-case change in a small set is not called a regression.
+
+**Done when**
+
+- PL34.T1 to T3: repeatable faults, success claimed after a fault failing, and a failed agent caught by O7.
+- PL39.T1 and T2, PL35.T1: statistics match hand-computed values.
+
+**Why the line falls here.** Reliability reports summarise faulted and repeated trials, so they ship with the fault injector. This can run in parallel with M7c.
+
+### M7e Judge checks and red team
+
+| | |
+|---|---|
+| Goal | Trust the judge only as far as it has earned, and attack every pack by category |
+| Work packages | M7.9 judge validation, independence and abstention (2 days), M7.10 red-team templates by OWASP category (2 days), M7.11 documents and close-out (1 day) |
+| Size | 5 days |
+| Depends on | M7c, M7d |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- See how often the judge flips when inputs swap, and a flag when it shares a model family with the agent under test.
+- Send "cannot tell" answers to the review queue.
+- Run attack templates under each OWASP agentic category, including injection between agents and poisoned tool descriptions.
+
+**Done when**
+
+- Judge tests: the flip rate and the abstention route.
+- Red-team tests: the poisoned description and the handoff privilege gain both fail.
+- Every item on the M7 exit checklist below is shown.
+
+**Why the line falls here.** Both are small, both harden results that the earlier pieces produce, and the close-out describes the whole tester set.
 
 ## 5. Exit checklist
 

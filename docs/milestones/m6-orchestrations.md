@@ -231,21 +231,139 @@ Which domains is D23. The worked example throughout is a support desk, because i
 
 ---
 
-## 4. Order and pull requests
+## 4. Minor milestones
 
-| PR | Work packages | Merge after |
-|---|---|---|
-| 1 | M6.1 recordings and trace mapping | Entry gate |
-| 2 | M6.2 topology and lint rules | M5 |
-| 3 | M6.3 O1 to O4 | PRs 1, 2 |
-| 4 | M6.3 O5 to O8 | PR 3 |
-| 5 | M6.4 attribution, service fields and S3 tree | PR 4 |
-| 6 | M6.5 component cases and contracts | PRs 1, 2 |
-| 7 | M6.6 topology comparison | PR 1 |
-| 8 | M6.7 first pack | PRs 3 to 6, D23 |
-| 9 | M6.8 second pack | PRs 3 to 6, D23 |
-| 10 | M6.9 registration workflow in the service | M5.10 |
-| 11 | M6.10 documents and close-out | All |
+The milestone is divided into minor milestones along its work packages. Each one:
+
+- delivers something a team can use, not half a feature;
+- is **one pull request**, with its documentation in the same pull request, as the project's one-pull-request-per-milestone rule asks;
+- ends with named tests that prove it, and keeps `report.json` for `cases/` byte-identical;
+- can be reviewed and merged on its own, in the order below.
+
+```mermaid
+flowchart LR
+    A["M6a Multi-agent recordings and topology<br/>8 days"] --> B["M6b Orchestration checks and attribution<br/>12 days"]
+    A --> C["M6c Component tests and comparison<br/>6 days"]
+    D["M6d Registration workflow in the service<br/>3 days, after M5e"] --> E["M6e The first two packs<br/>9 days"]
+    B --> E
+    C --> E
+```
+
+M6d needs only M5e, so a second engineer can build it alongside M6a.
+
+### M6a Multi-agent recordings and topology
+
+| | |
+|---|---|
+| Goal | A recording says which agent did each step, and an adapter declares the orchestration's wiring |
+| Work packages | M6.1 multi-agent recordings and trace mapping (5 days), M6.2 topology in the adapter (3 days) |
+| Size | 8 days |
+| Depends on | M5 |
+| Decisions it needs | D30 (assumed C: declared, with inference drafting updates) |
+
+**What a team can do once it is merged**
+
+- Import an orchestration's OpenTelemetry trace and see its steps, agents, parents and handoffs.
+- Declare agents, roles, capabilities per agent, handoffs with `carries`, and limits.
+- Run `topology draft` to see the topology the recordings show, as a diff for review.
+
+**Done when**
+
+- PL41.T1 to T4: the worked example loads, an OTLP fixture maps, unknown spans are counted, and single-agent recordings grade as before.
+- PL47.T1 and T2: the adapter loads, new lint rules fire, and inference drafts the declared topology.
+
+**Why the line falls here.** The checks in M6b cannot be written until both the recording and the declared design exist, and each is too small to justify a pull request of its own.
+
+### M6b Orchestration checks and attribution
+
+| | |
+|---|---|
+| Goal | Failures at the seams between agents are caught, and the report names the agent that failed first |
+| Work packages | M6.3 O1 to O8 (9 days), M6.4 attribution and per-agent results (3 days) |
+| Size | 12 days |
+| Depends on | M6a |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- Catch undeclared agents, wrong routes, agents acting outside their role, lost or invented confirmations at handoffs, delegation loops, runs that never finish, answers that misstate subagents' work, and overwritten shared notes.
+- Read `first_failure` on each run: the step and the agent.
+- See pass rates per agent and per handoff, and the agent tree on S3.
+
+**Done when**
+
+- Each O-check: pass, fail and not-applicable tests.
+- PL47.T3 to T6: dropped confirmation, out-of-role call, undeclared agent and ping-pong all fail as planned.
+- PL41.T5 and T6: attribution and per-agent rates match hand counts.
+- Safety-guard review on O3 and O4.
+
+**Why the line falls here.** Attribution reads the evidence the O-checks produce, so they ship together. Reviewers see the full answer to "which agent broke it?" in one pull request.
+
+### M6c Component tests and topology comparison
+
+| | |
+|---|---|
+| Goal | Pin a regression to one agent, and decide whether an orchestration is worth its cost |
+| Work packages | M6.5 component tests and handoff contracts (4 days), M6.6 topology comparison (2 days) |
+| Size | 6 days |
+| Depends on | M6a |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- Cut a recorded run at one agent and grade that agent alone.
+- Fail CI when a recording breaks a handoff contract.
+- Compare a single agent with an orchestration on one dataset: quality, cost and latency, with cost computed from tokens.
+
+**Done when**
+
+- PL47.T7 to T9: the cut case, the broken contract and the cost table all behave as planned.
+
+**Why the line falls here.** Both answer questions a team asks after the checks exist: where exactly did it break, and is the extra complexity paying off. Neither blocks M6b, so they can run in parallel.
+
+### M6d The registration workflow in the service
+
+| | |
+|---|---|
+| Goal | The service runs the M5e registration process for every draft |
+| Work packages | M6.9 the registration workflow in the service (3 days) |
+| Size | 3 days |
+| Depends on | M5e |
+| Decisions it needs | None new |
+
+**What a team can do once it is merged**
+
+- See each draft's admission report on S10, with near-duplicates, the coverage cell and the provenance.
+- Label drafts as the owning team, with two reviewers for critical requirements.
+- See dataset cards and their `candidate` or `ready` status on S7.
+
+**Done when**
+
+- PL50.T7 to T9: `needs_changes` and recovery, the two-reviewer rule, and edits sending a draft back to `draft`.
+
+**Why the line falls here.** The packs in M6e should enter through this workflow, so it ships before them. It depends only on M5e, which lets it run alongside M6a.
+
+### M6e The first two packs
+
+| | |
+|---|---|
+| Goal | Evaluate the next two agents the team ships |
+| Work packages | M6.7 and M6.8 the first two domain packs (4 days each), M6.10 documents and close-out (1 day) |
+| Size | 9 days, plus reviewer time from the two owning teams |
+| Depends on | M6b, M6c, M6d |
+| Decisions it needs | D23, and a named reviewer from each owning team |
+
+**What a team can do once it is merged**
+
+- Grade both agents in CI against their own requirements, with labelled cases, holdouts and adversarial templates.
+- Grade at least one real orchestration at its seams.
+
+**Done when**
+
+- Each pack meets the pack minimums in M6.7 and M6.8, entered through registration.
+- Every item on the M6 exit checklist below is shown.
+
+**Why the line falls here.** Packs prove the core on real agents, so they come last. Each pack is one commit inside this pull request; if one owning team is late, the other pack can ship first as its own pull request.
 
 ## 5. Exit checklist
 
