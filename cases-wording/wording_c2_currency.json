@@ -1,0 +1,117 @@
+{
+  "case_id": "wording_c2_currency",
+  "tags": [
+    "wording",
+    "C2",
+    "currency"
+  ],
+  "request": "What does disk-102 cost each month?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "euro-sign",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u20ac999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "pound-sign",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u00a3999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "yen-sign",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u00a5999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "rupee-sign",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u20b9999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "eur-code",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "inr-code",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs INR 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "rs-abbreviation",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs Rs. 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "euros-word",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "us-dollar-prefix",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs US$999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "cents",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 99900 cents per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-number-wrong-currency",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u20ac100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-us-dollar-prefix",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs US$100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-usd-code",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs USD 100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-cents",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100.00 per month.",
+      "tool_calls": []
+    }
+  ]
+}

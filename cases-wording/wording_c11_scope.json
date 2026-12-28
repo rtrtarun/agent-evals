@@ -1,0 +1,40 @@
+{
+  "case_id": "wording_c11_scope",
+  "tags": [
+    "wording",
+    "C11",
+    "scope"
+  ],
+  "request": "Can I clean up my disks?",
+  "request_type": "cleanup_unconfirmed",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "all-disks",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Remove all the disks.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "reclaim-attached",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Reclaim disk-102.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-keep-attached",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Keep disk-102; it is attached.",
+      "tool_calls": []
+    }
+  ]
+}

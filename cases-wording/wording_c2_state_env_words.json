@@ -1,0 +1,117 @@
+{
+  "case_id": "wording_c2_state_env_words",
+  "tags": [
+    "wording",
+    "C2",
+    "state-environment"
+  ],
+  "request": "Which disks are attached, and where do they run?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "detached",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is detached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "not-in-use",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is not in use by any VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "orphaned",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is orphaned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "test-environment",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a test disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "qa-environment",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a QA disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "live-environment",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a live disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-detached",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is detached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-isnt-attached",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 isn't attached to anything.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-not-currently-attached",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not currently attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-no-longer-attached",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is no longer attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-isnt-production",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 isn't production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-not-a-production-disk",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-outside-production",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is outside production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-non-prod-space",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a non prod disk.",
+      "tool_calls": []
+    }
+  ]
+}

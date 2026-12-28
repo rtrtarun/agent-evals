@@ -36,6 +36,8 @@ jobs:
           cmp /tmp/a/clusters.json /tmp/b/clusters.json
       - name: Adversarial cases keep their labels (PL29)
         run: python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail
+      - name: Generated wording cases match their templates (B14)
+        run: python -m evalsuite wording --check
       - name: Committed sample reports are current
         run: |
           python -m evalsuite run > /dev/null

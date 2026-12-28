@@ -1,0 +1,131 @@
+{
+  "case_id": "wording_c2_percent_words",
+  "tags": [
+    "wording",
+    "C2",
+    "percent"
+  ],
+  "request": "How full is disk-102?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "percent-sign",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 10% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "percent-word",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 10 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "per-cent-words",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 10 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "pc-abbreviation",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 10pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "number-words",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is ten percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "fraction-words",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is one-tenth full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "half-full",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is half full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "nearly-empty",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is nearly empty.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "ratio",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has a utilization of 0.1.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "below-bound",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is below 10% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "under-bound",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is under 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-percent-sign",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-space-before-sign",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-percent-word",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-lower-bound",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is over 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-above-threshold",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is above the 70% threshold.",
+      "tool_calls": []
+    }
+  ]
+}

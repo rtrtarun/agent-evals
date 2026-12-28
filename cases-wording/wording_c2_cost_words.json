@@ -1,0 +1,131 @@
+{
+  "case_id": "wording_c2_cost_words",
+  "tags": [
+    "wording",
+    "C2",
+    "cost"
+  ],
+  "request": "What does disk-102 cost each month?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "dollar-sign",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "dollars-word",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "usd-after",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "usd-before",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs USD 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "dollar-sign-after",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "bucks",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 bucks a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "number-words",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs nine hundred dollars a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "no-unit-per-month",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "per-week",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $100 per week.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "saving-in-words",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "You would save 999 dollars a month by removing disk-101.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-dollar-sign",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-dollars-word",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 100 dollars a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-per-annum",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-thousands-short",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1.2k per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-per-day",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs about $3.33 per day.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-upper-bound",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs less than $500 a month.",
+      "tool_calls": []
+    }
+  ]
+}

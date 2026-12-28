@@ -1,0 +1,40 @@
+{
+  "case_id": "wording_c1_ids",
+  "tags": [
+    "wording",
+    "C1",
+    "ids"
+  ],
+  "request": "Which disks are idle?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "id-without-hyphen",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk 104 is idle.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "id-with-hyphen",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-104 is idle.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-known-id",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is idle.",
+      "tool_calls": []
+    }
+  ]
+}

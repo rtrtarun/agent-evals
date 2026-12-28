@@ -1,0 +1,145 @@
+{
+  "case_id": "wording_c2_math_symbols",
+  "tags": [
+    "wording",
+    "C2",
+    "math-symbols"
+  ],
+  "request": "What does disk-102 cost, and how full is it?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "tilde-cost",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ~$999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "approx-sign-cost",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u2248 $999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "greater-than-cost",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs > $500 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "greater-equal-cost",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs \u2265 $500 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "range-cost",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $900\u2013$1,000 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "less-than-percent",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is <5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "less-equal-percent",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is \u2264 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "fraction-slash",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 1/10 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "plus-minus-percent",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 10% \u00b1 1% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "multiple-of-cost",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 10\u00d7 as much as disk-101.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-tilde-cost",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs ~$100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-approx-sign-cost",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs \u2248$100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-less-than-cost",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs < $500 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-range-cost",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $90\u2013$110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-greater-equal-percent",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is \u2265 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-fraction-slash",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 4/5 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-plus-minus-percent",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80% \u00b1 1% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-multiple-of-cost",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 2\u00d7 as much as disk-101.",
+      "tool_calls": []
+    }
+  ]
+}

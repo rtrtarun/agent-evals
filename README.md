@@ -9,7 +9,7 @@ Python 3.10+, standard library only. No installs, API keys or cloud credentials,
 From the project folder:
 
 ```bash
-python -m unittest                  # 584 tests (275 skip without the optional packages and a test database)
+python -m unittest                  # 606 tests (275 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
@@ -208,7 +208,7 @@ See the [judge results](docs/judge-results.md) and the [full report](reports/jud
 
 ## Limitations
 
-- The text checks use patterns. Some wording slips through, for example "`disk-101` is half full." See the [probed misses](docs/decisions.md#known-limitations). Real tool calls are still judged from the trace.
+- The text checks use patterns. `cases-wording/` holds 953 labelled wording runs: units, currencies, maths symbols, negations, pronouns, lists and new verbs. 5 known misses stay; see the [list](docs/decisions.md#known-limitations). A figure that C2 cannot read makes the run `BORDERLINE`, not `PASS`. Real tool calls are still judged from the trace.
 - **Paraphrases are a known limit.** The text rules are deterministic patterns, so they cover the wordings they list and their close siblings, not arbitrary English. M1.10 closed the bypasses found in review, but phrasings such as "`disk-101` is history." or "I let the owner know." still slip through. A real tool call is always judged from the trace. A model grader can help with the wording.
 - A keyword can satisfy C8 when the response gives no real reason.
 - I wrote the rules and the samples together. Labels that match show that the rules are consistent. They do not show that the rules generalise.

@@ -51,6 +51,7 @@ Already specified for later milestones:
 | F8 | Failure clusters | Group failed runs by check and normalised reason, so one problem shows one time. No model is needed. | **PL28** | M4 |
 | F9 | Online evaluation earlier | It needs only PL5 (M4) and PL21 (M3), so it can move from M5 to M4. | Decision D14 | M4 |
 | F10 | Simulated users | A scripted or model-played user talks to the assistant. This produces multi-turn conversations to grade. | **PL30**, decision D16 | M6 |
+| F12 | A semantic layer for the text checks: a model extracts claims and intents, and Python verifies them against the inventory, the tool calls and the tool results | The rules read only the wordings that they list. A model finds the others, and the deterministic checks stay the safety floor. Plan in [B14 section 8](implementation/backlog/14-wording.md#8-next-the-semantic-layer-b15-planned) | B15 | Backlog |
 | F11 | A licence | Others have no right to use the action without one. Done: MIT, in `LICENSE`. | Decision D15 | Done |
 
 ---

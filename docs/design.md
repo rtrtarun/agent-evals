@@ -506,8 +506,9 @@ flowchart LR
 | `models` | `load_cases(directory) -> list[Case]`, `load_case(path) -> Case`, `load_inventory(records, source) -> dict[str, Disk]`, `InputError` | Validation raises `InputError` with the file name |
 | `checks` | `all_checks(scope) -> list[BaseCheck]`, `REGISTRY: dict[str, BaseCheck]` | Imports every module in the package; ordered C1, C2, ... C12 |
 | `checks.base` | `BaseCheck`, `register_check(cls)`, `CheckResult`, `Context`, statuses `PASS`, `PARTIAL`, `FAIL`, `NOT_APPLICABLE` | A duplicate id raises `ValueError` |
-| `text` | `sentences`, `disk_ids`, `segments`, `money`, `saving_figures`, `removal_targets`, `named_targets`, `close` | All language rules live here (NFR4) |
-| `attributes` | `compare_attributes(disk, body) -> (errors, claims)` | Size, usage, percent, state, environment |
+| `text` | `sentences`, `disk_ids`, `segments`, `normalise_figures`, `money`, `foreign_money`, `unread_figures`, `saving_figures`, `removal_targets`, `named_targets`, `mentions`, `denies_change`, `close` | All language rules live here (NFR4). B14 added figure forms and relations |
+| `attributes` | `compare_attributes(disk, body, pick, inventory, has_snapshot) -> (errors, claims)`, `compare_pairs`, `group_totals` | Size, usage, percent, state, environment, snapshot, rankings, group totals |
+| `wording` | `generate(templates, out, check)` | Labelled wording cases from templates (B14) |
 | `environment` | `simulate(inventory, calls) -> Outcome`, `state_diff(before, after) -> list[str]` | Never changes its input |
 | `engine` | `evaluate(cases, version=None) -> list[group]`, `verdict(results) -> str`, `label_mismatches(groups)`, `LABEL_VERDICT`, `RANK` | One group per (case, version), stable order |
 | `report` | `write(groups, out_dir)`, `markdown(groups)`, `console(groups)`, `summarize`, `reliability`, `review_queue`, `trial_groups` | JSON with sorted keys and LF line ends |

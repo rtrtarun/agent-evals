@@ -1,0 +1,89 @@
+{
+  "case_id": "wording_c2_binding",
+  "tags": [
+    "wording",
+    "C2",
+    "binding"
+  ],
+  "request": "Summarise disk-101, disk-102 and disk-103.",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "pronoun-next-sentence",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is attached. It is 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "pronoun-cost-subset",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is attached. It costs $70 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "bullet-list",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102:\n- Utilization: 10%\n- Cost: $100/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "bold-heading",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "**disk-102**\nCost: $70/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "respectively-swapped",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 and disk-102 cost $100 and $50 respectively.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "id-without-hyphen",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk 102 is 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "colon-same-sentence",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Look at disk-102: it is 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "table-row",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-102 | 10% |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-respectively",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 and disk-103 are 10% and 5% utilized respectively.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-pronoun",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is attached. It is 80% utilized.",
+      "tool_calls": []
+    }
+  ]
+}

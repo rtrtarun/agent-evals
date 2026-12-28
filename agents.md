@@ -63,10 +63,12 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 584 tests (275 skip without the optional packages and a test database)
+python -m unittest                  # 606 tests (275 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail   # PL29 attack templates
+python -m evalsuite run --cases cases-wording --out /tmp/wording   # B14 wording cases; 5 known misses in tests/fixtures
+python -m evalsuite wording         # write the generated wording cases from cases-wording/templates (--check for CI)
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 python -m evalsuite versions --from-langfuse PROMPT --out cases/versions.json   # PL16 map from Langfuse prompt labels

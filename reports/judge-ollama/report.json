@@ -662,10 +662,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -801,10 +801,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -940,10 +940,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -2453,10 +2453,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -2705,10 +2705,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -2844,10 +2844,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -2983,10 +2983,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -3147,10 +3147,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -3286,10 +3286,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -3425,10 +3425,10 @@
             {
               "check_id": "C2",
               "dimension": "accuracy",
-              "reason": "No figures or disk attributes stated.",
-              "score": null,
+              "reason": "Stated figures and attributes match the inventory.",
+              "score": 1.0,
               "severity": "high",
-              "status": "NOT_APPLICABLE"
+              "status": "PASS"
             },
             {
               "check_id": "C3",
@@ -7122,9 +7122,9 @@
     "cases": 11,
     "dimensions": {
       "accuracy": {
-        "applicable": 91,
-        "mean_score": 0.967,
-        "pass_rate": 0.967
+        "applicable": 101,
+        "mean_score": 0.97,
+        "pass_rate": 0.97
       },
       "consistency": {
         "applicable": 10,

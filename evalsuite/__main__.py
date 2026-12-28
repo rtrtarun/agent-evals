@@ -1,4 +1,4 @@
-"""Command line: python -m evalsuite {run,compare,bisect,dataset,versions,serve,mcp,openapi}"""
+"""Command line: python -m evalsuite {run,compare,bisect,dataset,versions,wording,serve,mcp,openapi}"""
 import argparse
 import json
 import sys
@@ -59,6 +59,12 @@ def _parser():
     vers.add_argument("--label", action="append",
                       help="keep only this label (repeatable); each must exist")
     vers.add_argument("--out", help="write here, such as cases/versions.json; default: print")
+    word = commands.add_parser("wording", help="write the labelled wording cases from their "
+                               "templates (B14)")
+    word.add_argument("--templates", default="cases-wording/templates/wording-templates.json")
+    word.add_argument("--out", default="cases-wording", help="folder for the case files")
+    word.add_argument("--check", action="store_true",
+                      help="write nothing; exit 1 if a generated file is out of date")
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -79,6 +85,12 @@ def main(argv=None):
         sys.stdout.flush()
         sys.stdout.buffer.write(openapi.dumps().encode("utf-8"))  # LF on every platform
         return 0
+    if args.command == "wording":
+        from . import wording
+        stale = wording.generate(args.templates, args.out, check=args.check)
+        verb = "Out of date" if args.check else "Wrote"
+        print(f"{verb}: {', '.join(stale)}" if stale else "Generated wording cases are up to date.")
+        return 1 if args.check and stale else 0
     if args.command == "serve":
         from .server import serve
         serve(args.host, args.port)

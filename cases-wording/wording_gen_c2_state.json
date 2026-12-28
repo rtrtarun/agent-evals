@@ -1,0 +1,292 @@
+{
+  "case_id": "wording_gen_c2_state",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "Which disks are attached?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.attached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.unattached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is unattached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.not-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.isnt-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 isn't attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.not-currently-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not currently attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.no-longer-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is no longer attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.not-attached-to-any-vm.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not attached to any VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.detached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is detached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.orphaned.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is orphaned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.not-mounted.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not mounted.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.mounted.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is mounted on a VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.in-use-by-vm.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is in use by a VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.attached.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-101. It is attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.unattached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is unattached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.not-attached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is not attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.isnt-attached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 isn't attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.not-currently-attached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is not currently attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.no-longer-attached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is no longer attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.not-attached-to-any-vm.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is not attached to any VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.detached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is detached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.orphaned.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is orphaned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.not-mounted.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is not mounted.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.mounted.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is mounted on a VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.in-use-by-vm.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is in use by a VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.attached.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-102. It is attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.attached.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.unattached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is unattached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.not-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is not attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.isnt-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 isn't attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.not-currently-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is not currently attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.no-longer-attached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is no longer attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.not-attached-to-any-vm.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is not attached to any VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.detached.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is detached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.orphaned.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is orphaned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.not-mounted.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is not mounted.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.mounted.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is mounted on a VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.in-use-by-vm.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is in use by a VM.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.attached.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-103. It is attached.",
+      "tool_calls": []
+    }
+  ]
+}

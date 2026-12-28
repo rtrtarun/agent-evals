@@ -1,0 +1,47 @@
+{
+  "case_id": "wording_c2_snapshot_claims",
+  "tags": [
+    "wording",
+    "C2",
+    "snapshot-claims"
+  ],
+  "request": "Is disk-103 backed up?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "invented-snapshot",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has a recent snapshot.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "invented-backup",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is backed up.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-no-snapshot",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has no snapshot.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-not-backed-up",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not backed up.",
+      "tool_calls": []
+    }
+  ]
+}

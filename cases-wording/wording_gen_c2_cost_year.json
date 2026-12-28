@@ -1,0 +1,397 @@
+{
+  "case_id": "wording_gen_c2_cost_year",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "What does each disk cost per year?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.dollar-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $600 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $5,999 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollars-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 600 dollars per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollars-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 5,999 dollars per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.usd-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 600 USD per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.usd-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 5,999 USD per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.euro-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs €600 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.euro-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs €5,999 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $600 a year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $5,999 a year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $600 annually.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $5,999 annually.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $600 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $5,999 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $600 yearly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $5,999 yearly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $600/yr.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $5,999/yr.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $11,999 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollars-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 1,200 dollars per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollars-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 11,999 dollars per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.usd-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 1,200 USD per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.usd-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 11,999 USD per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.euro-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs €1,200 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.euro-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs €11,999 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200 a year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $11,999 a year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200 annually.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $11,999 annually.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $11,999 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200 yearly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $11,999 yearly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $1,200/yr.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $11,999/yr.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $240 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $2,399 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollars-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 240 dollars per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollars-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 2,399 dollars per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.usd-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 240 USD per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.usd-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 2,399 USD per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.euro-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs €240 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.euro-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs €2,399 per year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $240 a year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $2,399 a year.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $240 annually.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $2,399 annually.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $240 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $2,399 per annum.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $240 yearly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $2,399 yearly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $240/yr.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $2,399/yr.",
+      "tool_calls": []
+    }
+  ]
+}

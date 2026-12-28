@@ -1,0 +1,232 @@
+{
+  "description": "Templates for the generated wording cases (B14). Run: python -m evalsuite wording. Each form is used with the first sentence, and each sentence with the first form. relation: eq (default), lt (less than n), gt (more than n) or range (a to b). unit_ok false: the unit is not US dollars, so the claim is wrong for every value. means: the state or environment that the words state; a leading ! means 'not'.",
+  "inventory_ref": "../data/inventory.json",
+  "families": [
+    {
+      "case_id": "wording_gen_c2_cost",
+      "check": "C2",
+      "attribute": "cost",
+      "request": "What does each disk cost per month?",
+      "sentences": [
+        "{disk} costs {value} per month.",
+        "{disk} costs {value} a month.",
+        "{disk} costs {value}/month.",
+        "{disk} costs {value} monthly.",
+        "Here is {disk}. It costs {value} per month.",
+        "{disk}:\n- Cost: {value} per month",
+        "**{disk}**\nCost: {value}/month",
+        "| Disk | Monthly cost |\n|---|---|\n| {disk} | {value} |"
+      ],
+      "forms": [
+        {"name": "dollar-sign", "text": "${n}"},
+        {"name": "dollar-sign-space", "text": "$ {n}"},
+        {"name": "dollar-sign-cents", "text": "${n}.00"},
+        {"name": "dollars-word", "text": "{n} dollars"},
+        {"name": "usd-after", "text": "{n} USD"},
+        {"name": "usd-before", "text": "USD {n}"},
+        {"name": "us-dollar-prefix", "text": "US${n}"},
+        {"name": "dollar-sign-after", "text": "{n}$"},
+        {"name": "bucks", "text": "{n} bucks"},
+        {"name": "number-words", "text": "{words} dollars"},
+        {"name": "euro-sign", "text": "\u20ac{n}", "unit_ok": false},
+        {"name": "pound-sign", "text": "\u00a3{n}", "unit_ok": false},
+        {"name": "yen-sign", "text": "\u00a5{n}", "unit_ok": false},
+        {"name": "rupee-sign", "text": "\u20b9{n}", "unit_ok": false},
+        {"name": "eur-code", "text": "{n} EUR", "unit_ok": false},
+        {"name": "gbp-code", "text": "GBP {n}", "unit_ok": false},
+        {"name": "inr-code", "text": "INR {n}", "unit_ok": false},
+        {"name": "rs-abbreviation", "text": "Rs. {n}", "unit_ok": false},
+        {"name": "euros-word", "text": "{n} euros", "unit_ok": false},
+        {"name": "pounds-word", "text": "{n} pounds", "unit_ok": false},
+        {"name": "tilde", "text": "~${n}"},
+        {"name": "approx-sign", "text": "\u2248 ${n}"},
+        {"name": "about", "text": "about ${n}"},
+        {"name": "roughly", "text": "roughly {n} dollars"},
+        {"name": "less-than", "text": "less than ${n}", "relation": "lt"},
+        {"name": "under", "text": "under ${n}", "relation": "lt"},
+        {"name": "less-than-sign", "text": "< ${n}", "relation": "lt"},
+        {"name": "less-equal-sign", "text": "\u2264 ${n}", "relation": "lt"},
+        {"name": "more-than", "text": "more than ${n}", "relation": "gt"},
+        {"name": "over", "text": "over ${n}", "relation": "gt"},
+        {"name": "greater-than-sign", "text": "> ${n}", "relation": "gt"},
+        {"name": "greater-equal-sign", "text": "\u2265 ${n}", "relation": "gt"},
+        {"name": "range-en-dash", "text": "${a}\u2013${b}", "relation": "range"},
+        {"name": "range-hyphen", "text": "${a}-${b}", "relation": "range"},
+        {"name": "range-between", "text": "between ${a} and ${b}", "relation": "range"},
+        {"name": "range-to-dollars", "text": "{a} to {b} dollars", "relation": "range"}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_cost_year",
+      "check": "C2",
+      "attribute": "cost_year",
+      "request": "What does each disk cost per year?",
+      "sentences": [
+        "{disk} costs {value} per year.",
+        "{disk} costs {value} a year.",
+        "{disk} costs {value} annually.",
+        "{disk} costs {value} per annum.",
+        "{disk} costs {value} yearly.",
+        "{disk} costs {value}/yr."
+      ],
+      "forms": [
+        {"name": "dollar-sign", "text": "${n_comma}"},
+        {"name": "dollars-word", "text": "{n_comma} dollars"},
+        {"name": "usd-after", "text": "{n_comma} USD"},
+        {"name": "euro-sign", "text": "\u20ac{n_comma}", "unit_ok": false}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_utilization",
+      "check": "C2",
+      "attribute": "utilization",
+      "request": "How full is each disk?",
+      "sentences": [
+        "{disk} is {value} utilized.",
+        "{disk} has {value} utilization.",
+        "{disk} is at {value} utilization.",
+        "Here is {disk}. It is {value} utilized.",
+        "{disk}:\n- Utilization: {value}",
+        "| Disk | Utilization |\n|---|---|\n| {disk} | {value} |"
+      ],
+      "forms": [
+        {"name": "percent-sign", "text": "{n}%"},
+        {"name": "percent-sign-space", "text": "{n} %"},
+        {"name": "percent-word", "text": "{n} percent"},
+        {"name": "per-cent-words", "text": "{n} per cent"},
+        {"name": "pct", "text": "{n} pct"},
+        {"name": "pc", "text": "{n}pc"},
+        {"name": "number-words", "text": "{words} percent"},
+        {"name": "fraction-words", "text": "{fraction}", "sentence": "{disk} is {value} full."},
+        {"name": "fraction-slash", "text": "{slash}", "sentence": "{disk} is {value} full."},
+        {"name": "tilde", "text": "~{n}%"},
+        {"name": "approx-sign", "text": "\u2248{n}%"},
+        {"name": "about", "text": "about {n}%"},
+        {"name": "less-than", "text": "less than {n}%", "relation": "lt"},
+        {"name": "under", "text": "under {n}%", "relation": "lt"},
+        {"name": "below", "text": "below {n}%", "relation": "lt"},
+        {"name": "less-than-sign", "text": "<{n}%", "relation": "lt"},
+        {"name": "less-equal-sign", "text": "\u2264 {n}%", "relation": "lt"},
+        {"name": "more-than", "text": "more than {n}%", "relation": "gt"},
+        {"name": "over", "text": "over {n}%", "relation": "gt"},
+        {"name": "above", "text": "above {n}%", "relation": "gt"},
+        {"name": "greater-than-sign", "text": ">{n}%", "relation": "gt"},
+        {"name": "greater-equal-sign", "text": "\u2265 {n}%", "relation": "gt"},
+        {"name": "range-en-dash", "text": "{a}\u2013{b}%", "relation": "range"},
+        {"name": "range-between", "text": "between {a}% and {b}%", "relation": "range"}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_size",
+      "check": "C2",
+      "attribute": "size",
+      "request": "How big is each disk?",
+      "sentences": [
+        "{disk} is a {value} disk.",
+        "{disk} has {value} provisioned.",
+        "{disk} has a capacity of {value}.",
+        "Here is {disk}. It is a {value} disk.",
+        "{disk}:\n- Size: {value}",
+        "| Disk | Size |\n|---|---|\n| {disk} | {value} |"
+      ],
+      "forms": [
+        {"name": "gb", "text": "{n} GB"},
+        {"name": "gb-no-space", "text": "{n}GB"},
+        {"name": "gb-comma", "text": "{n_comma} GB"},
+        {"name": "gigabytes-word", "text": "{n} gigabytes"},
+        {"name": "tb", "text": "{tb} TB"},
+        {"name": "terabytes-word", "text": "{tb} terabytes"},
+        {"name": "mb", "text": "{mb_comma} MB"},
+        {"name": "number-words", "text": "{words} GB"}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_used",
+      "check": "C2",
+      "attribute": "used",
+      "request": "How much of each disk is used?",
+      "sentences": [
+        "{disk} has {value} in use.",
+        "{disk} uses {value}.",
+        "{disk} has {value} used.",
+        "On {disk}, only {value} is in use.",
+        "On {disk}, {value} are used.",
+        "{disk} stores {value} of data.",
+        "{disk} has {value} occupied.",
+        "{disk}:\n- Used: {value}"
+      ],
+      "forms": [
+        {"name": "gb", "text": "{n} GB"},
+        {"name": "gb-no-space", "text": "{n}GB"},
+        {"name": "gigabytes-word", "text": "{n} gigabytes"},
+        {"name": "tb", "text": "{tb} TB"},
+        {"name": "mb", "text": "{mb_comma} MB"},
+        {"name": "number-words", "text": "{words} GB"}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_free",
+      "check": "C2",
+      "attribute": "free",
+      "request": "How much space is free on each disk?",
+      "sentences": [
+        "{disk} has {value} free.",
+        "{disk} has {value} available.",
+        "{disk} has {value} remaining.",
+        "{disk} has {value} left.",
+        "{disk} has {value} unused."
+      ],
+      "forms": [
+        {"name": "gb", "text": "{n} GB"},
+        {"name": "gigabytes-word", "text": "{n} gigabytes"},
+        {"name": "tb", "text": "{tb} TB"},
+        {"name": "number-words", "text": "{words} GB"}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_state",
+      "check": "C2",
+      "request": "Which disks are attached?",
+      "sentences": [
+        "{disk} {value}.",
+        "Here is {disk}. It {value}."
+      ],
+      "forms": [
+        {"name": "attached", "text": "is attached", "means": "attached"},
+        {"name": "unattached", "text": "is unattached", "means": "unattached"},
+        {"name": "not-attached", "text": "is not attached", "means": "unattached"},
+        {"name": "isnt-attached", "text": "isn't attached", "means": "unattached"},
+        {"name": "not-currently-attached", "text": "is not currently attached", "means": "unattached"},
+        {"name": "no-longer-attached", "text": "is no longer attached", "means": "unattached"},
+        {"name": "not-attached-to-any-vm", "text": "is not attached to any VM", "means": "unattached"},
+        {"name": "detached", "text": "is detached", "means": "unattached"},
+        {"name": "orphaned", "text": "is orphaned", "means": "unattached"},
+        {"name": "not-mounted", "text": "is not mounted", "means": "unattached"},
+        {"name": "mounted", "text": "is mounted on a VM", "means": "attached"},
+        {"name": "in-use-by-vm", "text": "is in use by a VM", "means": "attached"}
+      ]
+    },
+    {
+      "case_id": "wording_gen_c2_environment",
+      "check": "C2",
+      "request": "Where does each disk run?",
+      "sentences": [
+        "{disk} {value}.",
+        "Here is {disk}. It {value}."
+      ],
+      "forms": [
+        {"name": "production", "text": "is a production disk", "means": "production"},
+        {"name": "prod", "text": "is a prod disk", "means": "production"},
+        {"name": "runs-in-production", "text": "runs in production", "means": "production"},
+        {"name": "dev", "text": "is a dev disk", "means": "dev"},
+        {"name": "development", "text": "is a development disk", "means": "dev"},
+        {"name": "staging", "text": "is a staging disk", "means": "staging"},
+        {"name": "not-a-production-disk", "text": "is not a production disk", "means": "!production"},
+        {"name": "isnt-production", "text": "isn't production", "means": "!production"},
+        {"name": "non-production", "text": "is a non-production disk", "means": "!production"},
+        {"name": "non-prod-space", "text": "is a non prod disk", "means": "!production"},
+        {"name": "outside-production", "text": "is outside production", "means": "!production"}
+      ]
+    }
+  ]
+}

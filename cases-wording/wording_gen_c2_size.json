@@ -1,0 +1,565 @@
+{
+  "case_id": "wording_gen_c2_size",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "How big is each disk?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1100 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb-no-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb-no-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1100GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb-comma.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb-comma.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1,100 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500 gigabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1100 gigabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 0.5 TB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1.1 TB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.terabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 0.5 terabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.terabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1.1 terabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.mb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500,000 MB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.mb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 1,100,000 MB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a five hundred GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a one thousand one hundred GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 500 GB provisioned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1100 GB provisioned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has a capacity of 500 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has a capacity of 1100 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-101. It is a 500 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-101. It is a 1100 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101:\n- Size: 500 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101:\n- Size: 1100 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Size |\n|---|---|\n| disk-101 | 500 GB |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Size |\n|---|---|\n| disk-101 | 1100 GB |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1000 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2100 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb-no-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1000GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb-no-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2100GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb-comma.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1,000 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb-comma.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2,100 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1000 gigabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2100 gigabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1 TB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2.1 TB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.terabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1 terabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.terabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2.1 terabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.mb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a 1,000,000 MB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.mb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a 2,100,000 MB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a one thousand GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a two thousand one hundred GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 1000 GB provisioned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 2100 GB provisioned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has a capacity of 1000 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has a capacity of 2100 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-102. It is a 1000 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-102. It is a 2100 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102:\n- Size: 1000 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102:\n- Size: 2100 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Size |\n|---|---|\n| disk-102 | 1000 GB |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Size |\n|---|---|\n| disk-102 | 2100 GB |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 200 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 500 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb-no-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 200GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb-no-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 500GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb-comma.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 200 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb-comma.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 500 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 200 gigabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 500 gigabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 0.2 TB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 0.5 TB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.terabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 0.2 terabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.terabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 0.5 terabytes disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.mb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a 200,000 MB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.mb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a 500,000 MB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a two hundred GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a five hundred GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 200 GB provisioned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 500 GB provisioned.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has a capacity of 200 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has a capacity of 500 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-103. It is a 200 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-103. It is a 500 GB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103:\n- Size: 200 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103:\n- Size: 500 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Size |\n|---|---|\n| disk-103 | 200 GB |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Size |\n|---|---|\n| disk-103 | 500 GB |",
+      "tool_calls": []
+    }
+  ]
+}

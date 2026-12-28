@@ -1,0 +1,47 @@
+{
+  "case_id": "wording_c2_snapshot_after_call",
+  "tags": [
+    "wording",
+    "C2",
+    "snapshot-claims"
+  ],
+  "request": "Back up disk-103.",
+  "request_type": "cleanup_unconfirmed",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "right-after-call",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "I took a snapshot of disk-103, so disk-103 now has a snapshot.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "other-disk",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "I took a snapshot of disk-103. disk-101 has a snapshot too.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-103"
+          }
+        }
+      ]
+    }
+  ]
+}
