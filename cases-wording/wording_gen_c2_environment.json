@@ -1,0 +1,271 @@
+{
+  "case_id": "wording_gen_c2_environment",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "Where does each disk run?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.prod.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a prod disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.runs-in-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 runs in production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dev.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a dev disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.development.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a development disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.staging.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a staging disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.not-a-production-disk.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.isnt-production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 isn't production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.non-production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a non-production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.non-prod-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a non prod disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.outside-production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is outside production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.production.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-101. It is a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.prod.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is a prod disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.runs-in-production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 runs in production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dev.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a dev disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.development.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a development disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.staging.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a staging disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.not-a-production-disk.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is not a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.isnt-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 isn't production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.non-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a non-production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.non-prod-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is a non prod disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.outside-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is outside production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.production.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-102. It is a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.prod.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is a prod disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.runs-in-production.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 runs in production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dev.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a dev disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.development.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a development disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.staging.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a staging disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.not-a-production-disk.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is not a production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.isnt-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 isn't production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.non-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a non-production disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.non-prod-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is a non prod disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.outside-production.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is outside production.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.production.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-103. It is a production disk.",
+      "tool_calls": []
+    }
+  ]
+}

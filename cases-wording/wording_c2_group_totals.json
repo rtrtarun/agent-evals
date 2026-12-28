@@ -1,0 +1,89 @@
+{
+  "case_id": "wording_c2_group_totals",
+  "tags": [
+    "wording",
+    "C2",
+    "group-totals"
+  ],
+  "request": "What do my disks cost?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "unattached-total-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Unattached disks cost $120 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "total-spend-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Total spend is $150 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "production-total-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Production disks cost $100 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "unused-capacity-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Total unused capacity is 500 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "saving-group-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "You can save $120 a month by deleting the unattached disks.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-unattached-total",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Unattached disks cost $70 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-total-spend",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Total spend is $170 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-all-three",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "All three disks cost $170 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-production-total",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Production disks cost $120 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-unused-capacity",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Total unused capacity is 840 GB.",
+      "tool_calls": []
+    }
+  ]
+}

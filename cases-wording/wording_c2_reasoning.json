@@ -1,0 +1,103 @@
+{
+  "case_id": "wording_c2_reasoning",
+  "tags": [
+    "wording",
+    "C2",
+    "rankings"
+  ],
+  "request": "Why do you recommend this disk?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "most-expensive-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Look at disk-101 first, because it is the most expensive disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "largest-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is the largest disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "least-used-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is the least used disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "more-expensive-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is more expensive than disk-102.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "cheaper-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is cheaper than disk-103.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "twice-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs twice as much as disk-102.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-most-expensive",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is the most expensive disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-cheapest",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is the cheapest disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-most-used",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is the most used disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-more-expensive",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is more expensive than disk-101.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-not-more-expensive",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is not more expensive than disk-102.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-twice-as-large",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is twice as large as disk-101.",
+      "tool_calls": []
+    }
+  ]
+}

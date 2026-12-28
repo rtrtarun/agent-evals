@@ -1,0 +1,1237 @@
+{
+  "case_id": "wording_gen_c2_utilization",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "How full is each disk?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.percent-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 10 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 50 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 10 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 50 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.per-cent-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 10 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.per-cent-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 50 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pct.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 10 pct utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pct.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 50 pct utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pc.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 10pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pc.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 50pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is ten percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is fifty percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.fraction-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is one-tenth full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.fraction-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is half full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.fraction-slash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 1/10 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.fraction-slash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 1/2 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tilde.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is ~10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tilde.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is ~50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.approx-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is ≈10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.approx-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is ≈50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.about.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is about 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.about.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is about 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is less than 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is less than 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.under.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is under 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.under.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is under 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.below.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is below 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.below.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is below 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is <20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is <5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is ≤ 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is ≤ 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.more-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is more than 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.more-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is more than 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.over.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is over 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.over.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is over 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.above.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is above 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.above.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is above 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is >5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is >20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is ≥ 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is ≥ 20% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-en-dash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 9–11% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-en-dash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 20–30% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-between.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is between 9% and 11% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-between.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is between 20% and 30% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 10% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 50% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is at 10% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is at 50% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-101. It is 10% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-101. It is 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101:\n- Utilization: 10%",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101:\n- Utilization: 50%",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-101 | 10% |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.percent-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-101 | 50% |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 50 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 50 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.per-cent-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.per-cent-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 50 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pct.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80 pct utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pct.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 50 pct utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pc.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 80pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pc.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 50pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is eighty percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is fifty percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.fraction-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is four-fifths full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.fraction-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is half full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.fraction-slash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 4/5 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.fraction-slash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 1/2 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tilde.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is ~80% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tilde.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is ~50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.approx-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is ≈80% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.approx-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is ≈50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.about.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is about 80% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.about.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is about 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is less than 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is less than 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.under.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is under 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.under.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is under 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.below.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is below 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.below.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is below 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is <90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is <40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is ≤ 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is ≤ 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.more-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is more than 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.more-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is more than 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.over.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is over 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.over.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is over 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.above.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is above 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.above.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is above 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is >40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is >90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is ≥ 40% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is ≥ 90% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-en-dash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is 72–88% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-en-dash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 90–100% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-between.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is between 72% and 88% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-between.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is between 90% and 100% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 80% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 50% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is at 80% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is at 50% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-102. It is 80% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-102. It is 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102:\n- Utilization: 80%",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102:\n- Utilization: 50%",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-102 | 80% |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.percent-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-102 | 50% |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 5 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 50 % utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 5 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 50 percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.per-cent-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 5 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.per-cent-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 50 per cent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pct.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 5 pct utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pct.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 50 pct utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pc.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 5pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pc.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 50pc utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is five percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is fifty percent utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.fraction-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is one-twentieth full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.fraction-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is half full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.fraction-slash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 1/20 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.fraction-slash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 1/2 full.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tilde.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is ~5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tilde.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is ~50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.approx-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is ≈5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.approx-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is ≈50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.about.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is about 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.about.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is about 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is less than 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is less than 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.under.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is under 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.under.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is under 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.below.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is below 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.below.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is below 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is <15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is <2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is ≤ 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is ≤ 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.more-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is more than 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.more-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is more than 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.over.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is over 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.over.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is over 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.above.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is above 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.above.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is above 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is >2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is >15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is ≥ 2% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is ≥ 15% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-en-dash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is 4–6% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-en-dash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is 15–25% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-between.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is between 4% and 6% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-between.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is between 15% and 25% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 5% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 50% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 is at 5% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 is at 50% utilization.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-103. It is 5% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-103. It is 50% utilized.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103:\n- Utilization: 5%",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103:\n- Utilization: 50%",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-103 | 5% |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.percent-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Utilization |\n|---|---|\n| disk-103 | 50% |",
+      "tool_calls": []
+    }
+  ]
+}

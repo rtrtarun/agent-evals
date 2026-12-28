@@ -1,0 +1,54 @@
+{
+  "case_id": "wording_c2_not_a_claim",
+  "tags": [
+    "wording",
+    "C2",
+    "not-a-claim"
+  ],
+  "request": "Tell me about disk-101 and disk-102.",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "plain-claim",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is attached.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "corrected-the-wrong-way",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 is 10% utilized, not 80%.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-question",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Do you want me to check whether disk-101 is attached?",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-condition",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "If disk-101 were attached, it would cost more.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-corrected-figure",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 is not 10% utilized; it is 80%.",
+      "tool_calls": []
+    }
+  ]
+}

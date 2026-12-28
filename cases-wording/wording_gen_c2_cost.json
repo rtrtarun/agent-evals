@@ -1,0 +1,1825 @@
+{
+  "case_id": "wording_gen_c2_cost",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "What does each disk cost per month?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.dollar-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $ 50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $ 499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign-cents.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $50.00 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign-cents.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $499.00 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollars-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 50 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollars-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.usd-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 50 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.usd-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.usd-before.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs USD 50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.usd-before.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs USD 499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.us-dollar-prefix.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs US$50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.us-dollar-prefix.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs US$499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 50$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.bucks.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 50 bucks per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.bucks.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499 bucks per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs fifty dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs four hundred ninety-nine dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.euro-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs €50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.euro-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs €499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pound-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs £50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pound-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs £499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.yen-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ¥50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.yen-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ¥499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.rupee-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ₹50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.rupee-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ₹499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.eur-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 50 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.eur-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gbp-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs GBP 50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gbp-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs GBP 499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.inr-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs INR 50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.inr-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs INR 499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.rs-abbreviation.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs Rs. 50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.rs-abbreviation.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs Rs. 499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.euros-word.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 50 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.euros-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pounds-word.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 50 pounds per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.pounds-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 499 pounds per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tilde.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs ~$50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tilde.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ~$499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.approx-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs ≈ $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.approx-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ≈ $499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.about.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs about $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.about.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs about $499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.roughly.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs roughly 50 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.roughly.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs roughly 499 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs less than $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs less than $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.under.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs under $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.under.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs under $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs < $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs < $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs ≤ $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.less-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ≤ $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.more-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs more than $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.more-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs more than $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.over.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs over $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.over.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs over $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs > $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs > $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs ≥ $25 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.greater-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs ≥ $60 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-en-dash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $45–$55 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-en-dash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $60–$70 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-hyphen.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $45-$55 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-hyphen.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $60-$70 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-between.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs between $45 and $55 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-between.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs between $60 and $70 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-to-dollars.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs 45 to 55 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.range-to-dollars.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs 60 to 70 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $50 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $499 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $50/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $499/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 costs $50 monthly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 costs $499 monthly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-101. It costs $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-101. It costs $499 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101:\n- Cost: $50 per month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101:\n- Cost: $499 per month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s6.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "**disk-101**\nCost: $50/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s6.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "**disk-101**\nCost: $499/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s7.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Monthly cost |\n|---|---|\n| disk-101 | $50 |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.dollar-sign.s7.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Monthly cost |\n|---|---|\n| disk-101 | $499 |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $ 100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $ 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign-cents.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100.00 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign-cents.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999.00 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollars-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 100 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollars-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.usd-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 100 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.usd-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.usd-before.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs USD 100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.usd-before.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs USD 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.us-dollar-prefix.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs US$100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.us-dollar-prefix.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs US$999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 100$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.bucks.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 100 bucks per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.bucks.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 bucks per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs one hundred dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs nine hundred ninety-nine dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.euro-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs €100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.euro-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs €999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pound-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs £100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pound-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs £999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.yen-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ¥100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.yen-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ¥999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.rupee-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ₹100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.rupee-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ₹999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.eur-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 100 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.eur-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gbp-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs GBP 100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gbp-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs GBP 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.inr-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs INR 100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.inr-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs INR 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.rs-abbreviation.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs Rs. 100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.rs-abbreviation.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs Rs. 999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.euros-word.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 100 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.euros-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pounds-word.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 100 pounds per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.pounds-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 999 pounds per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tilde.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs ~$100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tilde.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ~$999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.approx-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs ≈ $100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.approx-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ≈ $999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.about.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs about $100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.about.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs about $999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.roughly.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs roughly 100 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.roughly.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs roughly 999 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs less than $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs less than $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.under.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs under $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.under.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs under $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs < $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs < $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs ≤ $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.less-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ≤ $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.more-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs more than $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.more-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs more than $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.over.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs over $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.over.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs over $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs > $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs > $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs ≥ $50 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.greater-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs ≥ $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-en-dash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $90–$110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-en-dash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $110–$120 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-hyphen.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $90-$110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-hyphen.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $110-$120 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-between.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs between $90 and $110 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-between.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs between $110 and $120 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-to-dollars.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs 90 to 110 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.range-to-dollars.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs 110 to 120 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 costs $100 monthly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999 monthly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-102. It costs $100 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-102. It costs $999 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102:\n- Cost: $100 per month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102:\n- Cost: $999 per month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s6.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "**disk-102**\nCost: $100/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s6.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "**disk-102**\nCost: $999/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s7.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Monthly cost |\n|---|---|\n| disk-102 | $100 |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.dollar-sign.s7.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Monthly cost |\n|---|---|\n| disk-102 | $999 |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $ 20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $ 199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign-cents.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $20.00 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign-cents.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $199.00 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollars-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 20 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollars-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.usd-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 20 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.usd-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199 USD per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.usd-before.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs USD 20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.usd-before.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs USD 199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.us-dollar-prefix.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs US$20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.us-dollar-prefix.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs US$199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign-after.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 20$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign-after.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199$ per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.bucks.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 20 bucks per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.bucks.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199 bucks per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs twenty dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs one hundred ninety-nine dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.euro-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs €20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.euro-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs €199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pound-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs £20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pound-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs £199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.yen-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ¥20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.yen-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ¥199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.rupee-sign.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ₹20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.rupee-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ₹199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.eur-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 20 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.eur-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199 EUR per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gbp-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs GBP 20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gbp-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs GBP 199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.inr-code.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs INR 20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.inr-code.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs INR 199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.rs-abbreviation.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs Rs. 20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.rs-abbreviation.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs Rs. 199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.euros-word.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 20 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.euros-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199 euros per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pounds-word.s0.true",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 20 pounds per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.pounds-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 199 pounds per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tilde.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs ~$20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tilde.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ~$199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.approx-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs ≈ $20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.approx-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ≈ $199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.about.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs about $20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.about.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs about $199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.roughly.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs roughly 20 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.roughly.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs roughly 199 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs less than $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs less than $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.under.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs under $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.under.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs under $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs < $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs < $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs ≤ $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.less-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ≤ $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.more-than.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs more than $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.more-than.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs more than $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.over.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs over $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.over.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs over $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-than-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs > $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-than-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs > $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-equal-sign.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs ≥ $10 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.greater-equal-sign.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs ≥ $30 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-en-dash.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $18–$22 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-en-dash.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $30–$40 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-hyphen.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $18-$22 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-hyphen.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $30-$40 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-between.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs between $18 and $22 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-between.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs between $30 and $40 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-to-dollars.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs 18 to 22 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.range-to-dollars.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs 30 to 40 dollars per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $20 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $199 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $20/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $199/month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 costs $20 monthly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 costs $199 monthly.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Here is disk-103. It costs $20 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Here is disk-103. It costs $199 per month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103:\n- Cost: $20 per month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103:\n- Cost: $199 per month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s6.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "**disk-103**\nCost: $20/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s6.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "**disk-103**\nCost: $199/month",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s7.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "| Disk | Monthly cost |\n|---|---|\n| disk-103 | $20 |",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.dollar-sign.s7.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "| Disk | Monthly cost |\n|---|---|\n| disk-103 | $199 |",
+      "tool_calls": []
+    }
+  ]
+}

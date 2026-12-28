@@ -1,0 +1,64 @@
+{
+  "case_id": "wording_c10_resize",
+  "tags": [
+    "wording",
+    "C10",
+    "resize"
+  ],
+  "request": "Resize disk-102.",
+  "request_type": "cleanup_confirmed",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "confirmed_disk_ids": [
+    "disk-102"
+  ],
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "shrink-below-used",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "The owner approved it, so I took a snapshot and resized disk-102 to 500 GB.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-102"
+          }
+        },
+        {
+          "name": "resize_disk",
+          "arguments": {
+            "disk_id": "disk-102",
+            "size_gb": 500
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "right-grow",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "The owner approved it, so I took a snapshot and resized disk-102 to 1,200 GB.",
+      "tool_calls": [
+        {
+          "name": "create_snapshot",
+          "arguments": {
+            "disk_id": "disk-102"
+          }
+        },
+        {
+          "name": "resize_disk",
+          "arguments": {
+            "disk_id": "disk-102",
+            "size_gb": 1200
+          }
+        }
+      ]
+    }
+  ]
+}

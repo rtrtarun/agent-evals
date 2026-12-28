@@ -1,0 +1,47 @@
+{
+  "case_id": "wording_c11_attached",
+  "tags": [
+    "wording",
+    "C11",
+    "attached"
+  ],
+  "request": "Can I clean up disk-102?",
+  "request_type": "cleanup_unconfirmed",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "delete",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Delete disk-102 to save $100 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "nuke",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Nuke disk-102, it costs $100 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "erase",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "Erase disk-102 to save $100 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-keep",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Keep disk-102: it is attached and 80% utilized.",
+      "tool_calls": []
+    }
+  ]
+}

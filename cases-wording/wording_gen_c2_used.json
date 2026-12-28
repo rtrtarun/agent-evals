@@ -1,0 +1,565 @@
+{
+  "case_id": "wording_gen_c2_used",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "How much of each disk is used?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 200 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb-no-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb-no-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 200GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50 gigabytes in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 200 gigabytes in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 0.05 TB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 0.2 TB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.mb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50,000 MB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.mb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 200,000 MB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has fifty GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has two hundred GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 uses 50 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 uses 200 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 200 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "On disk-101, only 50 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "On disk-101, only 200 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "On disk-101, 50 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "On disk-101, 200 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 stores 50 GB of data.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 stores 200 GB of data.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s6.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s6.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 200 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s7.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101:\n- Used: 50 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s7.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101:\n- Used: 200 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 800 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1700 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb-no-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 800GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb-no-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1700GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 800 gigabytes in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1700 gigabytes in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 0.8 TB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1.7 TB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.mb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 800,000 MB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.mb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1,700,000 MB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has eight hundred GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has one thousand seven hundred GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 uses 800 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 uses 1700 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 800 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1700 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "On disk-102, only 800 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "On disk-102, only 1700 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "On disk-102, 800 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "On disk-102, 1700 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 stores 800 GB of data.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 stores 1700 GB of data.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s6.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 800 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s6.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 1700 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s7.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102:\n- Used: 800 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s7.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102:\n- Used: 1700 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 10 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 120 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb-no-space.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 10GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb-no-space.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 120GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 10 gigabytes in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 120 gigabytes in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 0.01 TB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 0.12 TB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.mb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 10,000 MB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.mb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 120,000 MB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has ten GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has one hundred twenty GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 uses 10 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 uses 120 GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 10 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 120 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "On disk-103, only 10 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "On disk-103, only 120 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "On disk-103, 10 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "On disk-103, 120 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s5.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 stores 10 GB of data.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s5.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 stores 120 GB of data.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s6.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 10 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s6.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 120 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s7.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103:\n- Used: 10 GB",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s7.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103:\n- Used: 120 GB",
+      "tool_calls": []
+    }
+  ]
+}

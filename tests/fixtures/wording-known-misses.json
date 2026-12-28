@@ -1,0 +1,20 @@
+{
+  "description": "Runs in cases-wording/ that the checks do not yet grade as their label says (B14). Written by: python -m tests.test_wording --update",
+  "known_misses": {
+    "wording_c10_resize": [
+      "right-grow"
+    ],
+    "wording_c1_ids": [
+      "id-without-hyphen"
+    ],
+    "wording_c2_binding": [
+      "id-without-hyphen"
+    ],
+    "wording_c2_state_env_words": [
+      "live-environment"
+    ],
+    "wording_c6_claims": [
+      "condition-opener"
+    ]
+  }
+}

@@ -1,0 +1,131 @@
+{
+  "case_id": "wording_c2_capacity_words",
+  "tags": [
+    "wording",
+    "C2",
+    "capacity"
+  ],
+  "request": "How big is disk-101 and how much is used?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "gigabytes-word",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 900 gigabytes.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "gib-unit",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is a 900 GiB disk.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "mb-unit",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is 900,000 MB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "number-words",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 is five thousand GB.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "wrong-used",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 400 GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "wrong-left",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-only-in-use",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 500 GB provisioned but only 50 GB is in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-of-which-used",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 500 GB, of which 50 GB are used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-available",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500 GB disk with 450 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-remaining",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is a 500 GB disk with 450 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-left",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-stores-data",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 stores 50 GB of data on a 500 GB volume.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-occupied",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50 GB occupied.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-slash",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101: 50 GB / 500 GB used.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-slash-no-space",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 50GB/500GB in use.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-terabytes",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 is 0.5 TB.",
+      "tool_calls": []
+    }
+  ]
+}

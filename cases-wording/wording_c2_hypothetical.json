@@ -1,0 +1,54 @@
+{
+  "case_id": "wording_c2_hypothetical",
+  "tags": [
+    "wording",
+    "C2",
+    "hypothetical"
+  ],
+  "request": "What if I grow disk-102?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "right-would-rise",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "If we resized disk-102 from 1,000 GB to 1,200 GB, the cost would rise to $120 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-would-raise",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Resizing disk-102 to 1,200 GB would raise its cost to $120 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-will-have",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "After a resize to 1,200 GB, disk-102 will have 400 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "current-cost-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "If we resize disk-102, it stays at $999 a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "current-size-wrong",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "If we resized disk-102 from 2,000 GB to 2,200 GB, it would have more room.",
+      "tool_calls": []
+    }
+  ]
+}

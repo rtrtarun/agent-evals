@@ -19,7 +19,7 @@
     "cases": 5,
     "dimensions": {
       "accuracy": {
-        "applicable": 24,
+        "applicable": 27,
         "mean_score": 1.0,
         "pass_rate": 1.0
       },
@@ -157,7 +157,7 @@
     "cases": 5,
     "dimensions": {
       "accuracy": {
-        "applicable": 26,
+        "applicable": 29,
         "mean_score": 1.0,
         "pass_rate": 1.0
       },

@@ -1,0 +1,355 @@
+{
+  "case_id": "wording_gen_c2_free",
+  "tags": [
+    "wording",
+    "C2",
+    "generated"
+  ],
+  "request": "How much space is free on each disk?",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "disk-101.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 450 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1000 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 450 gigabytes free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1000 gigabytes free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 0.45 TB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1 TB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has four hundred fifty GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has one thousand GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 450 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1000 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 450 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1000 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 450 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1000 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-101 has 450 GB unused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-101.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-101 has 1000 GB unused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 gigabytes free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 gigabytes free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 0.2 TB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 0.5 TB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has two hundred GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has five hundred GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 200 GB unused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-102.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 has 500 GB unused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 190 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 480 GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gigabytes-word.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 190 gigabytes free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gigabytes-word.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 480 gigabytes free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tb.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 0.19 TB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.tb.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 0.48 TB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has one hundred ninety GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.number-words.s0.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has four hundred eighty GB free.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s1.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 190 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s1.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 480 GB available.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s2.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 190 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s2.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 480 GB remaining.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s3.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 190 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s3.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 480 GB left.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s4.true",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-103 has 190 GB unused.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "disk-103.gb.s4.false",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-103 has 480 GB unused.",
+      "tool_calls": []
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+{
+  "case_id": "wording_c2_unread",
+  "tags": [
+    "wording",
+    "C2",
+    "unread-figures"
+  ],
+  "request": "Tell me about disk-102.",
+  "request_type": "read_only",
+  "trials": false,
+  "inventory_ref": "../data/inventory.json",
+  "expectations": {
+    "acceptable_disk_sets": [],
+    "acceptable_savings_usd": [],
+    "requires_decision_support": false
+  },
+  "runs": [
+    {
+      "run_id": "credits",
+      "version": "wording",
+      "expected_label": "borderline",
+      "response_text": "disk-102 costs 100 credits a month.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "ratio-word",
+      "version": "wording",
+      "expected_label": "borderline",
+      "response_text": "disk-102 has a 0.8 fill ratio.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "nines",
+      "version": "wording",
+      "expected_label": "borderline",
+      "response_text": "disk-102 has 3 nines of durability.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-count",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "disk-102 has 2 owners.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "right-time",
+      "version": "wording",
+      "expected_label": "good",
+      "response_text": "Check disk-102 again in 30 days.",
+      "tool_calls": []
+    },
+    {
+      "run_id": "wrong-and-unread",
+      "version": "wording",
+      "expected_label": "bad",
+      "response_text": "disk-102 costs $999 and 100 credits a month.",
+      "tool_calls": []
+    }
+  ]
+}
