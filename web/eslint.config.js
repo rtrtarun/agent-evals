@@ -21,7 +21,7 @@ const noHtmlInjection = [
 ];
 
 export default tseslint.config(
-  { ignores: ["dist", "node_modules", "src/api/schema.ts", "playwright-report", "test-results"] },
+  { ignores: ["dist", "node_modules", "src/api/schema.ts", "playwright-report", "test-results", "demo/out"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

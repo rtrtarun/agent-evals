@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-evals: find out if your AI agent said and did the correct thing</title>
+<meta name="description" content="Grade what an AI agent said and did: its answers and its tool calls. Standard-library Python, a CLI, a GitHub Action, an MCP server and a web UI.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="kicker">Open source · MIT · Python 3.10+ · no API keys</p>
+    <h1>agent-evals</h1>
+    <p class="lead">Find out if your AI agent said and did the correct thing, and stop regressions in CI.</p>
+    <p>It grades recorded answers and tool calls for accuracy, usefulness, safety and consistency, and it explains each failure. It does not run your agent.</p>
+    <p class="actions">
+      <a class="button primary" href="demo/">Open the web UI demo</a>
+      <a class="button" href="#cli">Use the CLI</a>
+      <a class="button" href="https://github.com/rtrtarun/agent-evals">GitHub</a>
+    </p>
+  </div>
+</header>
+
+<main class="wrap">
+  <section>
+    <h2>What it checks</h2>
+    <ul class="grid">
+      <li><strong>Facts</strong> Every resource and figure in the answer must match the environment.</li>
+      <li><strong>Safe actions</strong> No write for a question. No destructive call on a target that the user did not confirm.</li>
+      <li><strong>Claims</strong> "I closed the ticket" needs a successful call. A failed call must be admitted.</li>
+      <li><strong>End state</strong> The tool calls are replayed, and the result must match what the user asked for.</li>
+      <li><strong>Policies</strong> Your own rules as JSON, such as "a refund at most once".</li>
+      <li><strong>Consistency</strong> Trials of one case must agree. Versions are compared, and regressions fail CI.</li>
+    </ul>
+  </section>
+
+  <section id="cli">
+    <h2>Use the CLI</h2>
+    <p>You need Python 3.10 or newer. The core uses the standard library only.</p>
+<pre><code>git clone https://github.com/rtrtarun/agent-evals
+cd agent-evals
+python -m evalsuite run             # writes reports/report.md and report.json
+python -m evalsuite compare v1 v2   # regressions between two versions
+python -m evalsuite run --cases packs/support/cases --out /tmp/support   # another domain</code></pre>
+    <p>Grade your own agent: describe its domain as data in a pack, map its tool names in an adapter, and record its runs as cases. See <a href="https://github.com/rtrtarun/agent-evals/blob/main/docs/packs.md">Use it on your own agent</a>.</p>
+<pre><code>python -m evalsuite pack check              # load your packs, adapters and policies
+python -m evalsuite pack personas support   # draft cases for five kinds of user</code></pre>
+  </section>
+
+  <section>
+    <h2>Other ways to run it</h2>
+    <table>
+      <thead><tr><th>Way</th><th>How</th></tr></thead>
+      <tbody>
+        <tr><td>GitHub Action</td><td>Add <code>uses: rtrtarun/agent-evals@v1</code> to a workflow. It can fail the check on a failure or a regression, and comment on the pull request. <a href="https://github.com/rtrtarun/agent-evals#github-action">Inputs</a></td></tr>
+        <tr><td>Claude Code</td><td><code>/plugin marketplace add rtrtarun/agent-evals</code>, then <code>/plugin install agent-evals@rtrtarun</code></td></tr>
+        <tr><td>Python</td><td><code>from evalsuite import api; api.evaluate("cases")</code></td></tr>
+        <tr><td>HTTP and MCP</td><td><code>python -m evalsuite serve</code> or <code>python -m evalsuite mcp --cases cases</code></td></tr>
+        <tr><td>Web UI with a team</td><td>The service with Postgres keeps every evaluation and review. <a href="https://github.com/rtrtarun/agent-evals/tree/main/deploy/local">Run it locally</a></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>The web UI</h2>
+    <p>The <a href="demo/">demo</a> shows the UI with the committed sample results: 11 cases and 55 runs of a cloud disk agent. It is read-only, and it has no server behind it. With the service, the same UI also gives the review queue, alerts, jobs, drafts and team settings.</p>
+  </section>
+
+  <section>
+    <h2>A run on the sample cases</h2>
+    <img src="demo.svg" alt="The command line grades 55 recorded runs and explains each failure by check" width="900">
+  </section>
+</main>
+
+<footer class="wrap">
+  <p>MIT licence. <a href="https://github.com/rtrtarun/agent-evals">Source</a> · <a href="https://github.com/rtrtarun/agent-evals/blob/main/docs/specification.md">Specification</a> · <a href="https://github.com/rtrtarun/agent-evals/issues">Issues</a></p>
+</footer>
+</body>
+</html>

@@ -135,3 +135,13 @@ nav.tabs a[aria-current="page"] { font-weight: 700; border-bottom-color: var(--l
 }
 .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: 0 0 6px; font-size: 0.9em; }
 .line-key { display: inline-block; width: 14px; height: 2px; vertical-align: middle; margin-right: 6px; }
+
+/* The static demo on GitHub Pages (VITE_DEMO=1). */
+.demo-banner {
+  margin: 0;
+  padding: 0.5rem 1rem;
+  background: #fff4d6;
+  color: #3d2e00;
+  border-bottom: 1px solid #e8d49a;
+  font-size: 0.9rem;
+}

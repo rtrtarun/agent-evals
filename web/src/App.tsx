@@ -4,6 +4,7 @@ import {
   NavLink,
   Outlet,
   createBrowserRouter,
+  createHashRouter,
   useLocation,
   useSearchParams,
   type RouteObject,
@@ -83,6 +84,7 @@ function TenantSwitcher({ me }: { me: Me }) {
 
 function Account({ me }: { me: Me }) {
   const signOut = useSignOut();
+  if (import.meta.env.VITE_DEMO === "1") return <span className="muted">read-only demo</span>;
   if (me.via !== "session") return <span className="muted">{me.via === "local" ? "local mode" : "API key"}</span>;
   return (
     <span className="account">
@@ -228,4 +230,6 @@ export const routes: RouteObject[] = [
   },
 ];
 
-export const createRouter = () => createBrowserRouter(routes);
+// The static demo on GitHub Pages uses hash URLs, because Pages cannot send every path to
+// index.html.
+export const createRouter = (demo = false) => (demo ? createHashRouter(routes) : createBrowserRouter(routes));

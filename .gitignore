@@ -18,3 +18,5 @@ web/playwright-report/
 web/test-results/
 deploy/vm/vm.env
 deploy/vm/rclone.env
+web/demo/out/
+_site/
