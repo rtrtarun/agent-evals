@@ -38,6 +38,14 @@ jobs:
         run: python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail
       - name: Generated wording cases match their templates (B14)
         run: python -m evalsuite wording --check
+      - name: Packs, adapters and policies load, and the v1 cases upgrade to v2 (M5)
+        run: |
+          python -m evalsuite pack check
+          python -m evalsuite pack upgrade --check
+          python -m evalsuite pack upgrade --cases cases-adversarial --check
+          python -m evalsuite pack personas support --check
+      - name: The support pack cases keep their labels with the generic checks (M5)
+        run: python -m evalsuite run --cases packs/support/cases --out /tmp/support --fail-on-fail
       - name: Committed sample reports are current
         run: |
           python -m evalsuite run > /dev/null

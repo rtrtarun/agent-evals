@@ -1,5 +1,7 @@
 # Writing evaluations
 
+This page is about the disk sample cases (schema v1). To grade another agent or domain, write a pack and v2 cases: see [Use it on your own agent](packs.md).
+
 ## Add a test case
 
 Create `cases/<case_id>.json`:

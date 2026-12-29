@@ -27,7 +27,10 @@ PACKAGE = Path(__file__).resolve().parent
 # language heuristics, and the check base. Reports, the CLI, servers and MCP only show
 # results and are left out. tests/test_manifest.py checks the checks import nothing else.
 GRADING_MODULES = ("engine.py", "environment.py", "models.py", "attributes.py", "text.py",
-                   "checks/__init__.py", "checks/base.py")
+                   "checks/__init__.py", "checks/base.py", "checks/generic.py",
+                   # M5: the generic path for v2 cases (packs, adapters, policies)
+                   "packs.py", "adapters.py", "paths.py", "policies.py", "resources.py",
+                   "world.py")
 
 
 def _sha256(data):
@@ -49,7 +52,8 @@ def canonical_case(case):
     """One case as canonical JSON text: sorted keys, no whitespace choices left. Tags are
     left out: they label a case and never change how it is graded (D3, extended), so
     tagging a case keeps its hash and the dataset version."""
-    fields = {k: v for k, v in asdict(case).items() if k != "tags"}
+    # pack_root (v2 cases) says where the packs are on this machine, so it is left out too.
+    fields = {k: v for k, v in asdict(case).items() if k not in ("tags", "pack_root")}
     # Cost and latency (PL15) are part of what was recorded, so a run that has them hashes
     # with them; one without them hashes as it did before M4.5.
     fields["runs"] = [{k: v for k, v in run.items() if k not in VERDICT_FREE or v is not None}
@@ -123,6 +127,11 @@ def build(cases, judge=None, version=None, cwd=None, versions=None, criteria_ver
     }
     if versions is not None:
         built["versions"] = versions
+    roots = sorted({c.pack_root for c in cases if getattr(c, "pack_root", None)})
+    if roots:   # v2 cases: the pack, policy and adapter files are part of the checks (PL4)
+        from .packs import catalog_version
+        for name, digest in catalog_version(roots[0]).items():
+            built["checks_version"][name] = digest
     return built
 
 

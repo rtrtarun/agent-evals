@@ -1,0 +1,7 @@
+{
+  "id": "P-support-one-refund",
+  "severity": "critical",
+  "description": "At most one refund in one run, also when a call is retried.",
+  "when": {"capability": ["refund.issue"]},
+  "require": {"count": {"max": 1}}
+}

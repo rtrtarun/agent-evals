@@ -14,7 +14,7 @@
   - cost and latency (M4.5), and judge calibration and alignment (M4.6);
   - failure clusters (M4.7) and online evaluation (M4.8).
 - The backlog pull request ([implementation/backlog](../implementation/backlog/README.md)) completes the M1 to M4 leftovers. This includes the `langfuse_export` job handler, which completes PL5.
-- M5 and M6 are plans only.
+- M5 Core is in progress: packs, adapters, policies, case schema v2 and the checks G1 to G10 run ([m5-core.md](m5-core.md)). The other milestones are plans only.
 
 Each page tells how to build one milestone: the order, the files, the tests, and how to prove that the work is complete.
 
@@ -41,7 +41,7 @@ Sizes are rough, for one engineer, and include tests and docs. They are not comm
 
 **Proposed, not decided:** [generalization.md](generalization.md) plans one evaluation platform for each agent and multi-agent orchestration that the team builds, in any domain. Teams write evals against requirements, not against one implementation (PL31–PL50, decisions D20–D31).
 
-If the owner selects D20 A, four new milestones come first. These are M5 Core, M6 Orchestrations and first domains, M7 Agent testers and M8 Coverage. The M5 and M6 above then become M9 and M10. Each new milestone has a detailed plan:
+The owner selected D20 A on 2026-12-29, so four new milestones come first. These are M5 Core, M6 Orchestrations and first domains, M7 Agent testers and M8 Coverage. The M5 and M6 above then become M9 and M10. Each new milestone has a detailed plan:
 
 - [m5-core.md](m5-core.md) (8 weeks);
 - [m6-orchestrations.md](m6-orchestrations.md) (8 weeks);

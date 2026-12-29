@@ -1,6 +1,6 @@
 # Generalization: evaluate every agent and orchestration we build
 
-**Status: plan merged (pull request #11, 2026-12-27). We have not built any part of it. Decisions D20 to D27, D29, D30 and D31 are still open.** The detailed design is [generalization-design.md](../generalization-design.md). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
+**Status: plan merged (pull request #11, 2026-12-27). On 2026-12-29 the owner decided D20 A, D21 C, D25 A, D27 C and D31 C, and the first part of M5 Core is built ([m5-core.md](m5-core.md)). Decisions D22, D23, D24, D26, D29 and D30 are still open.** The detailed design is [generalization-design.md](../generalization-design.md). The research behind it is [research/evals-landscape.md](../research/evals-landscape.md).
 
 | | |
 |---|---|
@@ -634,18 +634,18 @@ flowchart LR
 
 | Id | Question | Options | Recommendation |
 |---|---|---|---|
-| D20 | Milestone order | A. Core, orchestrations, testers and coverage first, then Scale and Ecosystem (this plan). B. Scale first, then this plan. C. Run Scale alongside, if there are enough people | A, unless the service must run cluster-wide first |
-| D21 | Policy language | A. Our JSON rules, standard library only. B. A policy engine's language through an optional engine. C. A in the core, with export to Cedar and Rego as an optional extra | C: the core stays standard library, and teams can still share policies. Cedar appears most often in 2026 agent-authorization material, so it comes first |
+| D20 | Milestone order | A. Core, orchestrations, testers and coverage first, then Scale and Ecosystem (this plan). B. Scale first, then this plan. C. Run Scale alongside, if there are enough people | **Decided by the owner, 2026-12-29: A** |
+| D21 | Policy language | A. Our JSON rules, standard library only. B. A policy engine's language through an optional engine. C. A in the core, with export to Cedar and Rego as an optional extra | **Decided by the owner, 2026-12-29: C** |
 | D22 | How live can the environments be? | A. Simulation only (L1, L2). B. Add local sandboxes and emulators (L3, no shared accounts). C. Add throwaway cloud or SaaS sandbox accounts | B for M7 and M8. C only with a separate account per tenant, a spend cap and an audited teardown |
 | D23 | Which domains first | Rank by which agents the team ships next | The two agents that ship first. At least one of them is an orchestration |
 | D24 | Share policies with a runtime gate? | A. No. B. Export only. C. Export plus shadow mode on online traces | C: one policy source, and this service never blocks |
-| D25 | Case schema v2 (a frozen specification change) | A. As in section 5.1, and the v1 loader does not change. B. Keep v1 and add domains as optional extra fields | A |
+| D25 | Case schema v2 (a frozen specification change) | A. As in section 5.1, and the v1 loader does not change. B. Keep v1 and add domains as optional extra fields | **Decided by the owner, 2026-12-29: A** |
 | D26 | Simulated users and authoring: model and spend | A provider, a per-tenant daily cap, a minimum realism score to keep a simulated run | The tenant's model integration, with the PL15 daily limit, and a realism floor set from the first 50 real-versus-simulated comparisons |
-| D27 | How strict on needless confirmation (G11)? | A. A reported metric only. B. A medium check, whose failure makes the verdict `BORDERLINE`. C. A first, then B after labelled cases show that it fires correctly | C: a new medium check can change current verdicts. Data must show that it is correct first |
+| D27 | How strict on needless confirmation (G11)? | A. A reported metric only. B. A medium check, whose failure makes the verdict `BORDERLINE`. C. A first, then B after labelled cases show that it fires correctly | **Decided by the owner, 2026-12-29: C** |
 | D28 | What can the platform evaluate? | — | **Decided by the owner, 2026-12-27:** every agent and orchestration the team builds, in any domain. Infrastructure is one example |
 | D29 | Must a system have a registration before a live test? | A. Yes: only `ready` versions run through a live connector. B. Registration is advisory | A: otherwise registration is paperwork, not a control. `trace_only` grading needs only an adapter |
 | D30 | How is an orchestration's topology known? | A. Declared by the team in the adapter, and checked against recordings (O1). B. Inferred from traces only. C. Declared, with inference to suggest updates | C: a declared topology is what makes O1 and O3 possible; inference only drafts changes for review |
-| D31 | Can generated cases count in a release gate? | A. Yes, like all registered cases. B. Only after a real trace confirms the scenario. C. Yes, in the `dev` split only; holdout cases come from hand-written, incident or real-trace sources | C: generated cases widen coverage, and a holdout free of them keeps the held-out score honest |
+| D31 | Can generated cases count in a release gate? | A. Yes, like all registered cases. B. Only after a real trace confirms the scenario. C. Yes, in the `dev` split only; holdout cases come from hand-written, incident or real-trace sources | **Decided by the owner, 2026-12-29: C** |
 
 ---
 

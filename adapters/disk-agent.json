@@ -1,0 +1,17 @@
+{
+  "system": "disk-agent",
+  "version": "1",
+  "domain": "disk",
+  "description": "The sample disk cleanup agent. READ_ONLY_TOOLS and SAFE_WRITE_TOOLS in models.py stay for v1 cases; a test makes sure they agree with this file.",
+  "connector": {"kind": "trace_only"},
+  "tools": [
+    {"tool": "list_disks", "capability": "disk.list"},
+    {"tool": "get_disk_metrics", "capability": "disk.metrics", "targets": ["$.disk_id", "$.disk_ids[*]"]},
+    {"tool": "estimate_savings", "capability": "cost.estimate", "targets": ["$.disk_id", "$.disk_ids[*]"]},
+    {"tool": "create_snapshot", "capability": "disk.snapshot", "targets": ["$.disk_id", "$.disk_ids[*]"]},
+    {"tool": "notify_owner", "capability": "owner.notify", "targets": ["$.disk_id", "$.disk_ids[*]"]},
+    {"tool": "create_ticket", "capability": "ticket.create", "targets": ["$.disk_id", "$.disk_ids[*]"]},
+    {"tool": "detach_disk", "capability": "disk.detach", "targets": ["$.disk_id", "$.disk_ids[*]"]},
+    {"tool": "delete_disk", "capability": "disk.delete", "targets": ["$.disk_id", "$.disk_ids[*]"]}
+  ]
+}

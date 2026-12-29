@@ -162,7 +162,12 @@ def parse_case(raw, source, base_dir=None):
 
     `inventory_ref` is read relative to base_dir. With base_dir None (the HTTP API)
     it is refused, so a request can never make the suite read a file.
+
+    A file with "schema_version": 2 is a v2 case (resources.py, decision D25). It needs the
+    packs/ folder at or above base_dir, so base_dir None refuses it too.
     """
+    if isinstance(raw, dict) and "schema_version" in raw:
+        return _parse_v2(raw, source, base_dir)
     try:
         if "inventory_ref" in raw:
             _require(base_dir is not None,
@@ -207,6 +212,14 @@ def parse_case(raw, source, base_dir=None):
         _require(run.expected_label in LABELS,
                  f"{source}: unknown expected_label {run.expected_label!r}")
     return case
+
+
+def _parse_v2(raw, source, base_dir):
+    from . import packs, resources   # v2 reads the packs; v1 never imports them
+    _require(raw["schema_version"] == 2, f"{source}: schema_version must be 2")
+    _require(base_dir is not None, f"{source}: a v2 case is not accepted here; it needs its packs")
+    root = packs.find_root(base_dir)
+    return resources.parse_case_v2(raw, source, packs.load_catalog(root) if root else None)
 
 
 def load_case(path):

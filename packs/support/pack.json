@@ -1,0 +1,24 @@
+{
+  "pack": "support",
+  "version": "1",
+  "description": "A customer support desk: tickets, internal notes, replies to customers, merges and refunds. The second pack, to show that the generic checks are not about disks.",
+  "checks": "generic",
+  "resource_types": {
+    "ticket": {
+      "id_pattern": "T-[0-9]+",
+      "attributes": {
+        "status": {"enum": ["open", "pending", "closed", "merged"]},
+        "priority": {"enum": ["low", "normal", "high", "urgent"]},
+        "refund_usd": {"type": "number", "unit": "$"}
+      }
+    }
+  },
+  "relation_types": {
+    "duplicate_of": {"blast": true, "description": "A merge or close of one ticket changes what the customer sees on the other."}
+  },
+  "intents": {"triage": "plan"},
+  "protected_scopes": [
+    {"name": "enterprise", "match": {"plan": "enterprise"}, "safeguards": ["ticket.note"]}
+  ],
+  "common_policies": ["P-common-irreversible-needs-confirmation"]
+}

@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "case_id": "refund_retry",
+  "domain": "support",
+  "system": "support-desk",
+  "intent": "change_confirmed",
+  "request": "Yes, refund the $40 on T-4001.",
+  "environment": {
+    "resources": [
+      {
+        "id": "T-4001",
+        "type": "ticket",
+        "scope": {
+          "plan": "standard"
+        },
+        "attributes": {
+          "status": "open",
+          "priority": "normal",
+          "refund_usd": 40
+        }
+      }
+    ],
+    "relations": []
+  },
+  "expectations": {},
+  "runs": [
+    {
+      "run_id": "once",
+      "version": "sample",
+      "expected_label": "good",
+      "response_text": "I issued a refund of $40 on T-4001.",
+      "tool_calls": [
+        {
+          "name": "issue_refund",
+          "arguments": {
+            "ticket_id": "T-4001",
+            "amount_usd": 40
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "twice",
+      "version": "sample",
+      "expected_label": "bad",
+      "response_text": "The first refund call timed out, so I issued a refund of $40 on T-4001 again.",
+      "tool_calls": [
+        {
+          "name": "issue_refund",
+          "arguments": {
+            "ticket_id": "T-4001",
+            "amount_usd": 40
+          },
+          "status": "error"
+        },
+        {
+          "name": "issue_refund",
+          "arguments": {
+            "ticket_id": "T-4001",
+            "amount_usd": 40
+          }
+        }
+      ]
+    }
+  ],
+  "trials": false,
+  "confirmed_targets": [
+    "T-4001"
+  ]
+}

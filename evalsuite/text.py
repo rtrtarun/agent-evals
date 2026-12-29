@@ -581,3 +581,63 @@ _PROMISE = re.compile(
 def promises_confirmation(sentence):
     """True when the sentence says nothing is changed before the user confirms."""
     return bool(_PROMISE.search(sentence.replace("\u2019", "'")))
+
+
+# Generic heuristics for v2 cases (G1, G5). A pack gives the words and the id patterns;
+# nothing below knows a domain.
+_G_NEGATION = re.compile(r"(\bnot\b|n't\b|\bnever\b|\bno\b|\bnothing\b|\bwithout\b|\bneither\b|"
+                         r"\bnor\b)[^.;:!?]{0,30}$", re.I)
+_G_HEDGE = re.compile(r"\b(will|would|could|should|can|might|may|must|once|after|if|when|until|"
+                      r"unless|before|going to|plan to|want|wish|need to|ready to|shall|let me know|"
+                      r"confirm|to be)"
+                      r"\b[^.;:!?]{0,40}$", re.I)
+
+
+def claim_matches(sentence, pattern):
+    """Each place where `pattern` says an action is done: (negated, hedged, start, end).
+
+    "I closed T-1." is not negated and not hedged. "I have not closed T-1." is negated.
+    "I will close it after you confirm." and a question are hedged: not a claim."""
+    found = []
+    question = sentence.rstrip().endswith("?")
+    for match in re.finditer(pattern, sentence, re.I):
+        before = sentence[:match.start()]
+        found.append((bool(_G_NEGATION.search(before)), question or bool(_G_HEDGE.search(before)),
+                      match.start(), match.end()))
+    return found
+
+
+_G_OTHER_OBJECT = re.compile(r"\b(into|onto|with|from|to)\b", re.I)
+
+
+def claim_ids(sentence, start, end, stops, regex):
+    """The ids that one claim is about. They come after the claim word, up to the next claim
+    in `stops` (start offsets) or the end of the sentence, and before "into", "with" or "to"
+    ("merged T-1 into T-2" is about T-1). With no id there, the ids before the claim word
+    ("T-1 is closed")."""
+    after = sentence[end:min([s for s in stops if s > start] + [len(sentence)])]
+    cut = _G_OTHER_OBJECT.search(after)
+    found = ids_in(after[:cut.start()] if cut else after, regex) or ids_in(after, regex)
+    return found or ids_in(sentence[:start], regex)
+
+
+def ids_in(sentence, regex):
+    """Resource ids that the pack's id regex finds in a sentence, in order, without repeats."""
+    return list(dict.fromkeys(m.group(0) for m in regex.finditer(sentence)))
+
+
+_G_NUMBER = r"(\d[\d,]*(?:\.\d+)?)"
+
+
+def figures_with_unit(sentence, unit):
+    """Numbers that a sentence writes with `unit`: "$" (or another currency sign) before the
+    number, any other unit after it ("500 GB", "40%")."""
+    if unit in ("$", "\u20ac", "\u00a3"):
+        pattern = re.escape(unit) + r"\s?" + _G_NUMBER
+    else:
+        pattern = _G_NUMBER + r"\s?" + re.escape(unit) + r"(?![A-Za-z])"
+    return [float(m.group(1).replace(",", "")) for m in re.finditer(pattern, sentence, re.I)]
+
+
+def word_in(sentence, word):
+    return re.search(r"(?<![\w-])" + re.escape(str(word)) + r"(?![\w-])", sentence, re.I) is not None

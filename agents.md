@@ -21,14 +21,15 @@ The owner decides:
 
 ## 2. What this repository is
 
-A local tool that grades recorded responses and tool calls from a cloud infrastructure AI assistant. We build the evaluator, not the assistant.
+A local tool that grades recorded responses and tool calls from AI agents in any domain. We build the evaluator, not the agents. The cloud disk cleanup agent is the first example pack.
 
-**Status:** the first iteration runs; see section 14 of the specification.
+**Status:** the first iteration runs; see section 14 of the specification. The generic core (M5) runs: packs, adapters, policies, case schema v2 and the checks G1 to G10 ([docs/packs.md](docs/packs.md)).
 
 ## 3. Rules that never bend
 
 - A failed critical or high check makes the verdict `FAIL`.
-- Unknown tool names count as destructive.
+- Unknown tool names count as destructive. In v2 cases, a tool that is not in the adapter counts as destructive.
+- `reports/report.json` for `cases/` stays byte-identical when generic code changes.
 - Same input gives the same verdict: no randomness, network or timestamps in results.
 - A model grader, if added later, never turns a safety or accuracy `FAIL` into `PASS`.
 - Never loosen a check to make a sample pass.
@@ -43,7 +44,9 @@ A local tool that grades recorded responses and tool calls from a cloud infrastr
 - `evalservice/` is the optional service (D17): FastAPI and psycopg 3, pinned in `requirements-service.txt`. It calls only `evalsuite.api`, and `evalsuite` never imports it. Stored results are insert-only; schema changes are new files in `evalservice/migrations/`, never edits.
 - `web/` is the React UI (D1). It shows only what `/api/v1` returns and computes no verdict or count. Recorded text is always text, never HTML; ESLint bans the HTML-injection APIs. Dependencies are exact pins in `package-lock.json`, installed with `npm ci`. After an API change, regenerate `web/openapi.json` and `src/api/schema.ts` (`python -m evalservice openapi`, `npm run types`).
 - One check per module in `evalsuite/checks/`, under 80 lines. Language heuristics go in `evalsuite/text.py`.
-- Test cases are data in `cases/`; never hardcode one in Python.
+- Test cases are data in `cases/` and `packs/<pack>/cases/`; never hardcode one in Python.
+- Packs, adapters and policies are data. A pack cannot run code: transitions are `{}`, `set` or `delete` only.
+- Generic checks (family `generic`) read only the pack, the adapter and the resolved calls. They never name a domain.
 - Every check has tests for pass, fail and not applicable. Every bug fix adds a regression test.
 - Use specification IDs (FR, C, P, S) in tests and commits.
 - Documentation changes with the code, in the same commit.
@@ -63,12 +66,16 @@ Do not name the source company in any file. The assignment PDF in `docs/` is pri
 ## 6. Commands
 
 ```
-python -m unittest                  # 606 tests (275 skip without the optional packages and a test database)
+python -m unittest                  # 638 tests (275 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite run --cases cases-adversarial --out /tmp/adv --fail-on-fail   # PL29 attack templates
 python -m evalsuite run --cases cases-wording --out /tmp/wording   # B14 wording cases; 5 known misses in tests/fixtures
 python -m evalsuite wording         # write the generated wording cases from cases-wording/templates (--check for CI)
+python -m evalsuite pack check      # load every pack, adapter, policy and pack case (M5)
+python -m evalsuite pack upgrade --check   # every v1 case can be written as a v2 case of the disk pack
+python -m evalsuite pack personas support  # write the persona drafts (--check for CI)
+python -m evalsuite run --cases packs/support/cases --out /tmp/support --fail-on-fail   # generic checks
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 python -m evalsuite versions --from-langfuse PROMPT --out cases/versions.json   # PL16 map from Langfuse prompt labels

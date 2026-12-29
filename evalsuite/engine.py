@@ -4,7 +4,7 @@ from dataclasses import asdict
 from .checks import all_checks
 from .checks.base import FAIL, PARTIAL, Context
 from .checks.c9_consistency import signals
-from .environment import simulate, state_diff
+from .environment import resource_diff, simulate, state_diff
 from .models import VERDICT_FREE
 
 RANK = {"PASS": 0, "BORDERLINE": 1, "FAIL": 2}
@@ -20,7 +20,33 @@ def verdict(results):
     return "PASS"
 
 
+def _evaluate_run_v2(case, run):
+    """A v2 case: the generic checks G1 to G10 over the run's World (PL31)."""
+    from . import packs, world   # v2 only, so v1 grading imports no pack code
+    seen = world.build(case, run, packs.load_catalog(case.pack_root))
+    results = [check.evaluate(Context(case, run, world=seen))
+               for check in all_checks("run", family="generic")]
+    start = {r.resource_id: dict(r.attributes) for r in case.resources}
+    writes = [c for c in seen.calls if c.effect != "read"]
+    return {
+        "run_id": run.run_id,
+        "version": run.version,
+        "verdict": verdict(results),
+        "expected_label": run.expected_label,
+        "response_text": run.response_text,
+        "tool_calls": [asdict(c) for c in run.tool_calls],
+        "state_changes": resource_diff(start, seen.applied.material),
+        "targets": sorted({t for c in writes for t in c.targets}),
+        "saving_usd": None,
+        "action": ",".join(sorted({c.capability or c.tool for c in writes})) or None,
+        "checks": [asdict(r) for r in results],
+        **{k: getattr(run, k) for k in VERDICT_FREE if getattr(run, k) is not None},
+    }
+
+
 def _evaluate_run(case, run):
+    if getattr(case, "schema_version", 1) == 2:
+        return _evaluate_run_v2(case, run)
     results = [check.evaluate(Context(case, run)) for check in all_checks("run")]
     disks, saving, action = signals(run)
     outcome = simulate(case.inventory, run.tool_calls)
@@ -59,9 +85,13 @@ def _evaluate_group(case, version, runs):
         group["split"] = case.split
     if case.tags:  # the same: untagged cases give the report they always did
         group["tags"] = list(case.tags)
+    v2 = getattr(case, "schema_version", 1) == 2
+    if v2:   # written only for v2 cases, so v1 reports keep their shape
+        group.update(domain=case.domain, intent=case.intent, system=case.system)
     if not case.trials:
         return {**group, "verdict": None, "group_checks": [], "runs": evaluated}
-    checks = [check.evaluate(Context(case, runs=runs)) for check in all_checks("group")]
+    # C9 reads disk signals; v2 cases have no group check yet.
+    checks = [] if v2 else [check.evaluate(Context(case, runs=runs)) for check in all_checks("group")]
     passed = sum(r["verdict"] == "PASS" for r in evaluated)
     return {
         **group,
