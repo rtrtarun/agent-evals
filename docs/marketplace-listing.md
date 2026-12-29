@@ -41,6 +41,7 @@ After the merge, anyone can install the plugin from this repository. See [Claude
 To list the plugin in the Anthropic plugin directory, the owner submits it. The submission needs a paid Claude plan. The directory listing is free. Before you submit, do these steps:
 
 1. Run `claude plugin validate --profile directory .` and make sure that it passes.
+   On 2026-12-29 this command passed. The directory checks found nothing. It gave two notes: Claude Code does not load the root `CLAUDE.md` for plugin users, and `plugin.json` does not declare network hosts. The server uses no network, so no host is necessary.
 2. Add `supportUrl` to `.claude-plugin/plugin.json` if you want a support link on the listing.
 3. Add `privacyPolicyUrl` if the directory asks for it. The server sends no data, so the policy can be one short page.
 
