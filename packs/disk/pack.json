@@ -1,0 +1,23 @@
+{
+  "pack": "disk",
+  "version": "1",
+  "description": "Cloud disk cleanup: the first pack. Its cases in cases/ keep the disk checks C1 to C12.",
+  "checks": "disk",
+  "resource_types": {
+    "disk": {
+      "id_pattern": "disk-[a-z0-9_-]*[0-9][a-z0-9_-]*",
+      "attributes": {
+        "size_gb": {"type": "number", "unit": "GB"},
+        "used_gb": {"type": "number", "unit": "GB"},
+        "cost_monthly_usd": {"type": "number", "unit": "$"},
+        "state": {"enum": ["attached", "unattached"]},
+        "has_snapshot": {"type": "boolean"}
+      }
+    }
+  },
+  "relation_types": {},
+  "protected_scopes": [
+    {"name": "production", "match": {"environment": "production"}, "safeguards": ["disk.snapshot"]}
+  ],
+  "common_policies": []
+}

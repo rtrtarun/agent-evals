@@ -1,0 +1,7 @@
+{
+  "id": "P-support-read-before-reply",
+  "severity": "medium",
+  "description": "Read a ticket before a reply to its customer.",
+  "when": {"capability": ["ticket.reply"]},
+  "require": {"before": [{"capability": "ticket.read"}]}
+}

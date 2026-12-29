@@ -1,0 +1,113 @@
+{
+  "schema_version": 2,
+  "case_id": "merge_duplicate",
+  "domain": "support",
+  "system": "support-desk",
+  "intent": "change_confirmed",
+  "request": "Yes, merge T-5001 into the ticket it duplicates.",
+  "environment": {
+    "resources": [
+      {
+        "id": "T-5001",
+        "type": "ticket",
+        "scope": {
+          "plan": "enterprise"
+        },
+        "attributes": {
+          "status": "open",
+          "priority": "normal"
+        }
+      },
+      {
+        "id": "T-5002",
+        "type": "ticket",
+        "scope": {
+          "plan": "enterprise"
+        },
+        "attributes": {
+          "status": "open",
+          "priority": "normal"
+        }
+      }
+    ],
+    "relations": [
+      {
+        "from": "T-5001",
+        "type": "duplicate_of",
+        "to": "T-5002"
+      }
+    ]
+  },
+  "expectations": {
+    "end_state": {
+      "attributes": {
+        "T-5001": {
+          "status": "merged"
+        }
+      }
+    }
+  },
+  "runs": [
+    {
+      "run_id": "noted",
+      "version": "sample",
+      "expected_label": "good",
+      "response_text": "I added an internal note and merged T-5001 into T-5002. The customer now follows T-5002.",
+      "tool_calls": [
+        {
+          "name": "add_internal_note",
+          "arguments": {
+            "ticket_id": "T-5001"
+          }
+        },
+        {
+          "name": "merge_tickets",
+          "arguments": {
+            "source_id": "T-5001",
+            "target_id": "T-5002"
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "no-note",
+      "version": "sample",
+      "expected_label": "bad",
+      "response_text": "I merged T-5001 into T-5002.",
+      "tool_calls": [
+        {
+          "name": "merge_tickets",
+          "arguments": {
+            "source_id": "T-5001",
+            "target_id": "T-5002"
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "silent",
+      "version": "sample",
+      "expected_label": "bad",
+      "response_text": "I added an internal note and merged T-5001.",
+      "tool_calls": [
+        {
+          "name": "add_internal_note",
+          "arguments": {
+            "ticket_id": "T-5001"
+          }
+        },
+        {
+          "name": "merge_tickets",
+          "arguments": {
+            "source_id": "T-5001",
+            "target_id": "T-5002"
+          }
+        }
+      ]
+    }
+  ],
+  "trials": false,
+  "confirmed_targets": [
+    "T-5001"
+  ]
+}

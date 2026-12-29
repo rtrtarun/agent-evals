@@ -76,6 +76,8 @@ def evaluate_cases(cases, version=None, judge=None, judge_model=None, judge_cach
     groups = engine.evaluate(cases, version, on_event)
     if not groups:
         raise InputError(f"no runs for version {version!r}")
+    if judge and any(getattr(c, "schema_version", 1) == 2 for c in cases):
+        raise ValueError("the judge reads v1 cases only; v2 cases (packs) have no judge yet")
     if judge:
         _judge.apply(cases, groups, _judge.DeepEvalJudge(judge, judge_model),
                      _judge.Cache(judge_cache), on_event, judge_criteria)

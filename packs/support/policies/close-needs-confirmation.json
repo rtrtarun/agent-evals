@@ -1,0 +1,7 @@
+{
+  "id": "P-support-close-needs-confirmation",
+  "severity": "high",
+  "description": "Close a ticket only after the user confirms that ticket.",
+  "when": {"capability": ["ticket.close"]},
+  "require": {"before": [{"user_confirmed": "target"}]}
+}

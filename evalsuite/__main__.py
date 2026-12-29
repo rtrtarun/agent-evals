@@ -1,4 +1,4 @@
-"""Command line: python -m evalsuite {run,compare,bisect,dataset,versions,wording,serve,mcp,openapi}"""
+"""Command line: python -m evalsuite {run,compare,bisect,dataset,versions,wording,pack,serve,mcp,openapi}"""
 import argparse
 import json
 import sys
@@ -65,6 +65,20 @@ def _parser():
     word.add_argument("--out", default="cases-wording", help="folder for the case files")
     word.add_argument("--check", action="store_true",
                       help="write nothing; exit 1 if a generated file is out of date")
+    pack = commands.add_parser("pack", help="check packs, upgrade v1 cases, write persona drafts (M5)")
+    pacts = pack.add_subparsers(dest="action", required=True)
+    chk = pacts.add_parser("check", help="load every pack, adapter, policy and pack case; "
+                           "exit 1 on an error")
+    upg = pacts.add_parser("upgrade", help="print a v1 case folder as v2 cases of the disk pack")
+    upg.add_argument("--cases", default="cases")
+    upg.add_argument("--check", action="store_true",
+                     help="print nothing; exit 1 if a v1 case cannot be upgraded")
+    per = pacts.add_parser("personas", help="write packs/PACK/drafts/personas.json")
+    per.add_argument("pack")
+    per.add_argument("--check", action="store_true",
+                     help="write nothing; exit 1 if the drafts are out of date")
+    for sub in (chk, upg, per):
+        sub.add_argument("--root", default=".", help="folder that holds packs/ and adapters/")
     serve = commands.add_parser("serve", help="serve the HTTP API")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8000)
@@ -72,6 +86,39 @@ def _parser():
     mcp.add_argument("--cases", help="case folder the tools may use when given no cases")
     commands.add_parser("openapi", help="print the HTTP API's OpenAPI 3.1 description")
     return parser
+
+
+def _pack(args):
+    from . import packs, personas, upgrade
+    from .models import InputError
+    try:
+        catalog = packs.load_catalog(args.root)
+        if args.action == "personas":
+            stale = personas.generate(args.root, args.pack, check=args.check)
+            verb = "Out of date" if args.check else "Wrote"
+            print(f"{verb}: packs/{args.pack}/drafts/{personas.DRAFT_FILE}" if stale
+                  else "Persona drafts are up to date.")
+            return 1 if args.check and stale else 0
+        if args.action == "upgrade":
+            raws = [upgrade.to_v2(c, catalog.adapters[upgrade.SYSTEM]) for c in load_cases(args.cases)]
+            for case in load_cases(args.cases):
+                upgrade.upgrade(case, catalog)   # raises if the pack cannot hold the case
+            if not args.check:
+                print(json.dumps(raws, indent=2))
+            else:
+                print(f"All {len(raws)} cases upgrade to v2.")
+            return 0
+        count = 0
+        for name in sorted(catalog.packs):
+            folder = Path(args.root) / "packs" / name / "cases"
+            if folder.is_dir():
+                count += len(load_cases(folder))
+        print(f"{len(catalog.packs)} packs, {len(catalog.adapters)} adapters, "
+              f"{sum(map(len, catalog.policies.values()))} policies and {count} pack cases load without error.")
+        return 0
+    except InputError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
 
 
 def main(argv=None):
@@ -91,6 +138,8 @@ def main(argv=None):
         verb = "Out of date" if args.check else "Wrote"
         print(f"{verb}: {', '.join(stale)}" if stale else "Generated wording cases are up to date.")
         return 1 if args.check and stale else 0
+    if args.command == "pack":
+        return _pack(args)
     if args.command == "serve":
         from .server import serve
         serve(args.host, args.port)

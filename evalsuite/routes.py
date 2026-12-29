@@ -13,7 +13,9 @@ Route = namedtuple("Route", "method path handler summary request response")
 
 
 def check_ids():
-    return sorted(REGISTRY, key=lambda k: int(k[1:]))
+    """The checks this API runs: C1 to C12. It takes v1 cases only, so the generic checks
+    (G1 to G10, v2 cases with packs) are not listed."""
+    return sorted((k for k in REGISTRY if REGISTRY[k].family == "disk"), key=lambda k: int(k[1:]))
 
 
 def cases_from(payload):

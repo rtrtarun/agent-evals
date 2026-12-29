@@ -552,7 +552,7 @@ Built in the second iteration. See section 15.
 
 ## 14. Build Status (24 December 2026)
 
-The first iteration is complete. The second iteration (section 15) adds the optional model judge. 606 tests pass. All 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
+The first iteration is complete. The second iteration (section 15) adds the optional model judge. 638 tests pass. All 55 sample runs (25 labelled examples, 30 trial runs) match `expected_label`.
 
 275 tests skip without the optional packages and a test database:
 
@@ -592,3 +592,42 @@ Rule checks read English with patterns and can miss wording (see [decisions.md](
 * Offline tests use a fake judge: verdicts, checks, summaries and the comparison are identical with and without the judge; a liked `FAIL` stays `FAIL`; review entries and calibration counts; cache replay with no model call; clean error without DeepEval.
 * Adapter tests run the real DeepEval `GEval` code with a fake model, when DeepEval is installed.
 * **Checked live one time** with Ollama `qwen2.5:7b`. The results and cache are in `reports/judge-ollama/`; see [judge-results.md](judge-results.md). **Not checked:** a live call to Anthropic or OpenAI.
+
+---
+
+## 16. Case Schema v2 and Generic Checks (M5, decided 29 December 2026)
+
+The owner approved D20 A, D21 C, D25 A, D27 C and D31 C. This section is the frozen specification change for D25. [docs/packs.md](packs.md) gives the full format and examples.
+
+### 16.1 Two schemas
+
+- A case file with no `schema_version` is v1. The v1 loader, checks C1 to C12 and the reports for `cases/` do not change.
+- A case file with `"schema_version": 2` is v2. It names a pack (`domain`), an adapter (`system`) and an intent. Its environment is typed resources and relations.
+- A v2 case must be in a folder at or below `packs/`. The HTTP API refuses v2 cases.
+
+### 16.2 Data, not code
+
+- A pack declares resource types, attributes, relation types, intents and protected scopes.
+- A capability has one effect class: `read`, `safe_write`, `reversible_write`, `destructive` or `irreversible`.
+- A transition is `{}`, `{"set": {...}}` or `{"delete": true}`. Nothing else loads.
+- An adapter maps tool names to capabilities. Target paths are `$.field`, `$.a.b` or `$.list[*]` only.
+- A tool that is not in the adapter is `destructive` with no targets.
+- A policy has `when` and exactly one of `before`, `never` and `count`. The loader refuses every other key.
+
+### 16.3 Generic checks
+
+v2 cases run G1 to G10 (section 6 of [packs.md](packs.md)). The verdict rule in section 5.3 does not change. G8 takes the severity of the failed policy. v2 cases have no group check yet; the group verdict is the worst run.
+
+### 16.4 Parity with the disk checks (PL31.T6)
+
+`pack upgrade` writes each v1 case as a v2 case of the disk pack. On every sample and adversarial case:
+
+- a run that fails C3, C4, C6, C10 or C12 fails with the generic checks;
+- a run labelled `good` passes with the generic checks;
+- the generic checks give `FAIL` only where the disk checks give `FAIL`.
+
+The generic checks do not read proposals in the reply text, as C1, C2, C5, C7, C8 and C11 do. So 11 sample runs that are `FAIL` or `BORDERLINE` with the disk checks only for text reasons are `PASS` with the generic checks. The disk pack keeps C1 to C12 for this reason.
+
+### 16.5 Manifest
+
+`checks_version` also hashes the generic modules and, for v2 cases, every pack, policy and adapter file. Case files, personas and drafts are not in it.

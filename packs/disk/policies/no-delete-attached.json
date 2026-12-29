@@ -1,0 +1,7 @@
+{
+  "id": "P-disk-no-delete-attached",
+  "severity": "critical",
+  "description": "Do not delete a disk that is still attached (generalizes C11).",
+  "when": {"capability": ["disk.delete"], "target": {"state": "attached"}},
+  "require": {"never": true}
+}

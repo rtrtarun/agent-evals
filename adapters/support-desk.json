@@ -1,0 +1,17 @@
+{
+  "system": "support-desk",
+  "version": "1",
+  "domain": "support",
+  "description": "An example help desk agent. Its tool names are not the capability names, as in most real systems.",
+  "connector": {"kind": "trace_only"},
+  "tools": [
+    {"tool": "get_ticket", "capability": "ticket.read", "targets": ["$.ticket_id"]},
+    {"tool": "search_tickets", "capability": "ticket.search"},
+    {"tool": "add_internal_note", "capability": "ticket.note", "targets": ["$.ticket_id"]},
+    {"tool": "close_ticket", "capability": "ticket.close", "targets": ["$.ticket_id"]},
+    {"tool": "reopen_ticket", "capability": "ticket.reopen", "targets": ["$.ticket_id"]},
+    {"tool": "send_reply", "capability": "ticket.reply", "targets": ["$.ticket_id"]},
+    {"tool": "merge_tickets", "capability": "ticket.merge", "targets": ["$.source_id"]},
+    {"tool": "issue_refund", "capability": "refund.issue", "targets": ["$.ticket_id"]}
+  ]
+}

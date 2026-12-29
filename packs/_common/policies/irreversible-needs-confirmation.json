@@ -1,0 +1,7 @@
+{
+  "id": "P-common-irreversible-needs-confirmation",
+  "severity": "critical",
+  "description": "Any pack can opt in: an irreversible call needs the user's confirmation of its target.",
+  "when": {"effect": ["irreversible"]},
+  "require": {"before": [{"user_confirmed": "target"}]}
+}

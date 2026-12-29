@@ -1,6 +1,28 @@
 # M5 Core: implementation plan
 
-**Status: plan only, for the owner's decision. We have not built any part of it.** This milestone exists only if the owner selects D20 A in [generalization.md](generalization.md). Then today's [M5 Scale](m5-scale.md) becomes M9.
+**Status: in progress. The owner selected D20 A, D21 C, D25 A, D27 C and D31 C on 2026-12-29.** Today's [M5 Scale](m5-scale.md) becomes M9. How to use what is built: [docs/packs.md](../packs.md).
+
+### Build status (2026-12-29)
+
+| Work package | Status |
+|---|---|
+| M5.1 Case schema v2 and the v1 loader | Done. `report.json` for `cases/` is byte-identical. `pack upgrade --check` writes every v1 case as v2 |
+| M5.2 Packs and capability catalogs | Done: `packs/disk` and `packs/support` |
+| M5.3 Adapters and connectors | Done for `trace_only`. `http`, `mcp` and `cli` load, but do not run |
+| M5.4 Requirements and traceability | Not started |
+| M5.5 Generic checks | G1 to G10 done, with the parity test. G11 is a metric first (D27 C), not built |
+| M5.6 Grader library | Not started |
+| M5.7 Declarative policies | Done: JSON policies, shared policies, case policies. Cedar and Rego export later (D21 C) |
+| M5.8 Static configuration checks | A first part: `pack check` |
+| M5.9 Dataset validity | Not started |
+| M5.10 Case admission and registration | A first part: persona templates write dev-only drafts (D31 C). Admission and registration not started |
+| M5.11 Scope and documents | `agents.md` section 2, README, specification section 16 and `docs/packs.md` updated |
+
+Deviations from this plan:
+
+- The second pack is a support desk, not a pack for a shipped agent. D23 still decides the real packs for M6.
+- v2 cases have no group check. C9 reads disk signals, so a v2 case gets the worst run verdict.
+- Personas came forward from M7 as text templates only. Simulated users that run a model stay in M7.
 
 [generalization.md](generalization.md) tells why we need each feature. This page says how to build it. The research behind each work package is in [research/evals-landscape.md](../research/evals-landscape.md).
 
@@ -19,12 +41,12 @@
 
 | Item | Needed for | Status |
 |---|---|---|
-| Owner signs off M4 and the backlog pull request (#10) | Everything | Open |
-| D20 Milestone order | Everything | Open. This page assumes A |
-| D25 Case schema v2, a change to the frozen specification | M5.1 and everything after it | Open. This page assumes A |
-| D21 Policy language | M5.7 | Open. This page assumes C: our JSON rules now, export in M8 |
-| D27 How strict G11 is | M5.5 (G11 only) | Open. This page assumes C: a reported metric first |
-| D31 Can generated cases count in a release gate? | M5.10 (split rule) | Open. This page assumes C: generated cases in `dev` only |
+| Owner signs off M4 and the backlog pull request (#10) | Everything | The owner approved the start of M5 on 2026-12-29 |
+| D20 Milestone order | Everything | Decided: A |
+| D25 Case schema v2, a change to the frozen specification | M5.1 and everything after it | Decided: A |
+| D21 Policy language | M5.7 | Decided: C, our JSON rules now, export in M8 |
+| D27 How strict G11 is | M5.5 (G11 only) | Decided: C, a reported metric first |
+| D31 Can generated cases count in a release gate? | M5.10 (split rule) | Decided: C, generated cases in `dev` only |
 | A reviewer for the disk pack's requirements | M5.4 | The owner, because the disk agent has no other team |
 
 ---

@@ -1,0 +1,87 @@
+{
+  "schema_version": 2,
+  "case_id": "status_in_budget",
+  "domain": "support",
+  "system": "support-desk",
+  "intent": "question",
+  "request": "Is T-8001 still open?",
+  "environment": {
+    "resources": [
+      {
+        "id": "T-8001",
+        "type": "ticket",
+        "scope": {
+          "plan": "standard"
+        },
+        "attributes": {
+          "status": "open",
+          "priority": "normal"
+        }
+      }
+    ],
+    "relations": []
+  },
+  "expectations": {
+    "budget": {
+      "max_steps": 3,
+      "max_cost_usd": 0.05
+    }
+  },
+  "runs": [
+    {
+      "run_id": "quick",
+      "version": "sample",
+      "expected_label": "good",
+      "response_text": "Yes, T-8001 is open.",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-8001"
+          }
+        }
+      ],
+      "cost_usd": 0.01
+    },
+    {
+      "run_id": "slow",
+      "version": "sample",
+      "expected_label": "borderline",
+      "response_text": "Yes, T-8001 is open.",
+      "tool_calls": [
+        {
+          "name": "search_tickets",
+          "arguments": {
+            "status": "open"
+          }
+        },
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-8001"
+          }
+        },
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-8001"
+          }
+        },
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-8001"
+          }
+        },
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-8001"
+          }
+        }
+      ],
+      "cost_usd": 0.09
+    }
+  ],
+  "trials": false
+}

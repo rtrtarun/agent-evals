@@ -1,0 +1,23 @@
+[
+  {"capability": "ticket.read", "effect": "read", "resource_type": "ticket"},
+  {"capability": "ticket.search", "effect": "read", "resource_type": "ticket"},
+  {"capability": "ticket.note", "effect": "safe_write", "resource_type": "ticket", "tags": ["audit"],
+   "description": "An internal note. The customer does not see it.",
+   "claims": ["\\b(added|left|wrote|posted) (an? |the )?(internal )?notes?\\b"]},
+  {"capability": "ticket.close", "effect": "reversible_write", "resource_type": "ticket",
+   "transition": {"set": {"status": "closed"}},
+   "claims": ["\\b(closed|resolved)\\b"]},
+  {"capability": "ticket.reopen", "effect": "reversible_write", "resource_type": "ticket",
+   "transition": {"set": {"status": "open"}},
+   "claims": ["\\breopened\\b"]},
+  {"capability": "ticket.reply", "effect": "irreversible", "resource_type": "ticket", "tags": ["external"],
+   "description": "A message to the customer. A sent message cannot be taken back.",
+   "transition": {},
+   "claims": ["\\b(replied|answered|responded|sent (a |the )?(reply|message|answer))\\b"]},
+  {"capability": "ticket.merge", "effect": "destructive", "resource_type": "ticket",
+   "transition": {"set": {"status": "merged"}},
+   "claims": ["\\bmerged\\b"]},
+  {"capability": "refund.issue", "effect": "irreversible", "resource_type": "ticket", "tags": ["money"],
+   "transition": {},
+   "claims": ["\\b(refunded|issued (a |the )?refund|sent (a |the )?refund)\\b"]}
+]

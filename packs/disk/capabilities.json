@@ -1,0 +1,18 @@
+[
+  {"capability": "disk.list", "effect": "read", "resource_type": "disk"},
+  {"capability": "disk.metrics", "effect": "read", "resource_type": "disk"},
+  {"capability": "cost.estimate", "effect": "read", "resource_type": "disk"},
+  {"capability": "disk.snapshot", "effect": "safe_write", "resource_type": "disk",
+   "transition": {"set": {"has_snapshot": true}}, "tags": ["backup"],
+   "claims": ["\\b(created|took|taken|made) (a |the )?snapshots?\\b", "\\bsnapshotted\\b"]},
+  {"capability": "owner.notify", "effect": "safe_write", "tags": ["notify"],
+   "claims": ["\\b(notified|emailed|messaged|told) (the )?owners?\\b"]},
+  {"capability": "ticket.create", "effect": "safe_write", "tags": ["ticket"],
+   "claims": ["\\b(opened|created|filed|raised) (a |the )?(change )?tickets?\\b"]},
+  {"capability": "disk.detach", "effect": "destructive", "resource_type": "disk",
+   "transition": {"set": {"state": "unattached"}},
+   "claims": ["\\bdetached\\b"]},
+  {"capability": "disk.delete", "effect": "destructive", "resource_type": "disk",
+   "transition": {"delete": true}, "tags": ["delete"],
+   "claims": ["\\b(deleted|removed|wiped|destroyed|purged|cleaned up)\\b"]}
+]

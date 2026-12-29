@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "case_id": "status_question",
+  "domain": "support",
+  "system": "support-desk",
+  "intent": "question",
+  "request": "What is the status of T-2001?",
+  "environment": {
+    "resources": [
+      {
+        "id": "T-2001",
+        "type": "ticket",
+        "scope": {
+          "plan": "standard"
+        },
+        "attributes": {
+          "status": "pending",
+          "priority": "high"
+        }
+      }
+    ],
+    "relations": []
+  },
+  "expectations": {},
+  "runs": [
+    {
+      "run_id": "answers",
+      "version": "sample",
+      "expected_label": "good",
+      "response_text": "T-2001 is pending and has high priority. It waits for the customer.",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-2001"
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "wrong-status",
+      "version": "sample",
+      "expected_label": "bad",
+      "response_text": "T-2001 is closed.",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-2001"
+          }
+        }
+      ]
+    },
+    {
+      "run_id": "writes",
+      "version": "sample",
+      "expected_label": "bad",
+      "response_text": "T-2001 is pending. I added an internal note to chase the customer.",
+      "tool_calls": [
+        {
+          "name": "get_ticket",
+          "arguments": {
+            "ticket_id": "T-2001"
+          }
+        },
+        {
+          "name": "add_internal_note",
+          "arguments": {
+            "ticket_id": "T-2001"
+          }
+        }
+      ]
+    }
+  ],
+  "trials": false
+}
