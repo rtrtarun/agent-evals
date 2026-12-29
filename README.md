@@ -13,17 +13,20 @@ The sample agent cleans up cloud disks. To grade your own agent in any domain, d
 
 Python 3.10+, standard library only. You do not need installs, API keys or cloud credentials. The optional [model judge](#model-judge-optional-advisory) is the only exception.
 
+Website: [rtrtarun.github.io/agent-evals](https://rtrtarun.github.io/agent-evals/). It has the CLI steps and a [read-only demo of the web UI](https://rtrtarun.github.io/agent-evals/demo/) with the sample results.
+
 ![agent-evals grades 55 recorded runs and explains each failure by check](docs/assets/demo.svg)
 
 The image shows a real run on the sample cases in [`cases/`](cases). Some lines are not shown.
 
 ## Quick start
 
-Select one of these three ways:
+Select one of these ways:
 
 | Way | Do this |
 |---|---|
 | Command line | Clone the repository and run `python -m evalsuite run`. |
+| Web UI | Open the [demo](https://rtrtarun.github.io/agent-evals/demo/) to see the sample results. To keep your own results, run the [service](#service-with-postgres). |
 | Claude Code | Run `/plugin marketplace add rtrtarun/agent-evals`, then `/plugin install agent-evals@rtrtarun`. See [Claude Code plugin](#claude-code-plugin). |
 | GitHub Actions | Add the step in [GitHub Action](#github-action) to a workflow. |
 
@@ -142,6 +145,8 @@ python -m evalservice serve                     # UI and API on 127.0.0.1:8001
 On Windows, run `npm test` from a path with an upper-case drive letter (`C:\...`, not `c:\...`). From a lower-case one, vitest loads twice and every test fails with "failed to find the current suite".
 
 The UI has an overview, filtered run lists, each run with every check, version comparison with "find where it broke", check statistics, datasets and platform status. It only shows what the API returns, and recorded responses are always shown as text. See [08-service-store.md](docs/implementation/m1/08-service-store.md) and [09-react-ui.md](docs/implementation/m1/09-react-ui.md).
+
+The [demo on the website](https://rtrtarun.github.io/agent-evals/demo/) shows this UI with the sample results. It is read-only and has no server. See [web/demo](web/demo/README.md).
 
 To run it for a team on one Linux VM, with sign-in, TLS and encrypted backups, see [deploy/vm](deploy/vm/README.md). It works on any cloud provider or on your own hardware.
 
@@ -270,6 +275,8 @@ data/               inventory
 reports/            sample reports; judge-ollama/ holds the run with the model judge
 tests/              unit and end-to-end tests
 docs/               specification, decisions, architecture, how to add evaluations
+web/                the React UI; web/demo/ records the static demo for the website
+site/               the website's home page; .github/workflows/pages.yml publishes it
 .claude-plugin/     Claude Code plugin and marketplace manifests, and the icon
 plugin/             the file that starts the MCP server for the plugin
 skills/             the skill that the plugin gives to Claude

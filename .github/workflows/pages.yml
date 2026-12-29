@@ -1,0 +1,91 @@
+name: pages
+
+# The project site on GitHub Pages: site/ (what it is, and the CLI steps) at the root, and
+# the web UI as a read-only demo of the sample results at /demo/. The demo has no server:
+# the recorder walks the UI against a real service that holds the sample results, and
+# keeps each API answer in demo/api.json (web/demo/README.md). Pull requests build the site
+# and do not deploy it.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: evals
+          POSTGRES_PASSWORD: ci-only-throwaway  # a container that lives for this job only
+          POSTGRES_DB: evals
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U evals -d evals" --health-interval 5s
+          --health-timeout 3s --health-retries 20
+    env:
+      EVALS_DATABASE_URL: postgresql://evals:ci-only-throwaway@127.0.0.1:5432/evals
+      EVALS_PYTHON: python
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install the service
+        run: python -m pip install --quiet -r ../requirements-service.txt
+      - name: Install with the lockfile
+        run: npm ci
+      - name: Build the UI for the recorder
+        run: npm run build
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Record the API answers from the sample results
+        run: npx playwright test -c demo/playwright.config.ts
+      - name: Build the demo UI
+        run: |
+          npx tsc --noEmit -p .
+          VITE_DEMO=1 npx vite build --base ./ --outDir ../_site/demo --emptyOutDir
+      - name: Put the site together
+        run: |
+          cp demo/out/api.json ../_site/demo/api.json
+          cp -r ../site/. ../_site/
+          test -f ../_site/index.html
+          test -f ../_site/demo/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
