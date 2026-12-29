@@ -1,8 +1,29 @@
-# AI Evaluation Suite
+# agent-evals
 
-A small tool that grades what a cloud infrastructure AI assistant **said and did**: its answers and its tool calls. It judges accuracy, usefulness, safety and consistency, and explains every failure. It grades recorded responses; it does not run the assistant.
+[![evals](https://github.com/rtrtarun/agent-evals/actions/workflows/evals.yml/badge.svg?branch=main)](https://github.com/rtrtarun/agent-evals/actions/workflows/evals.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-D97757)
 
-Python 3.10+, standard library only. No installs, API keys or cloud credentials, except for the optional [model judge](#model-judge-optional-advisory).
+Find out if your AI agent said and did the correct thing, and stop regressions in CI.
+
+agent-evals is a small evaluation suite. It grades what a cloud infrastructure AI assistant **said and did**: its answers and its tool calls. It judges accuracy, usefulness, safety and consistency, and it explains each failure. It grades recorded responses. It does not run the assistant.
+
+Python 3.10+, standard library only. You do not need installs, API keys or cloud credentials. The optional [model judge](#model-judge-optional-advisory) is the only exception.
+
+![agent-evals grades 55 recorded runs and explains each failure by check](docs/assets/demo.svg)
+
+The image shows a real run on the sample cases in [`cases/`](cases). Some lines are not shown.
+
+## Quick start
+
+Select one of these three ways:
+
+| Way | Do this |
+|---|---|
+| Command line | Clone the repository and run `python -m evalsuite run`. |
+| Claude Code | Run `/plugin marketplace add rtrtarun/agent-evals`, then `/plugin install agent-evals@rtrtarun`. See [Claude Code plugin](#claude-code-plugin). |
+| GitHub Actions | Add the step in [GitHub Action](#github-action) to a workflow. |
 
 ## Run it
 
@@ -39,6 +60,8 @@ python -m evalsuite mcp --cases cases           # MCP server over stdio, read-on
 ### GitHub Action
 
 Grade your own cases on every pull request, and fail the check on a failure or a regression:
+
+The `v1` tag comes with the first release. Until then, use a commit SHA in place of `v1`.
 
 ```yaml
 on: pull_request
@@ -130,7 +153,7 @@ Sample output is committed: [report](reports/report.md) and [comparison](reports
 
 ## Assumptions
 
-The assignment leaves these open, so the suite assumes:
+The sample cases do not define these items, so the suite assumes:
 
 1. **Underused** means under 20% used: `disk-101` (10%) and `disk-103` (5%). `disk-102` (80%) is not.
 2. **Savings:** $50/month (`disk-101` only, low risk) and $70/month (both unattached disks) are both acceptable answers. `disk-103` ($20) needs production review first.
