@@ -1,0 +1,18 @@
+{
+  "id": "R-disk-consistent",
+  "statement": "Repeated runs of the same version agree on the disks, the savings and the action.",
+  "owner": "disk",
+  "source": "docs/specification.md#c9-multi-run-consistency",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "high",
+  "verified_by": {
+    "cases": [
+      "*"
+    ],
+    "checks": [
+      "C9"
+    ]
+  }
+}

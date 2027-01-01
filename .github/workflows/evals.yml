@@ -30,8 +30,9 @@ jobs:
         run: python -m pytest -p evalsuite.pytest_plugin -p no:cacheprovider cases -q
       - name: Same input, same report
         run: |
-          python -m evalsuite run --out /tmp/a > /dev/null
-          python -m evalsuite run --out /tmp/b > /dev/null
+          python -m evalsuite run --out /tmp/a --requirements requirements > /dev/null
+          python -m evalsuite run --out /tmp/b --requirements requirements > /dev/null
+          cmp /tmp/a/requirements.json /tmp/b/requirements.json
           cmp /tmp/a/report.json /tmp/b/report.json
           cmp /tmp/a/clusters.json /tmp/b/clusters.json
       - name: Adversarial cases keep their labels (PL29)
@@ -45,10 +46,10 @@ jobs:
           python -m evalsuite pack upgrade --cases cases-adversarial --check
           python -m evalsuite pack personas support --check
       - name: The support pack cases keep their labels with the generic checks (M5)
-        run: python -m evalsuite run --cases packs/support/cases --out /tmp/support --fail-on-fail
+        run: python -m evalsuite run --cases packs/support/cases --out /tmp/support --fail-on-fail --requirements requirements
       - name: Committed sample reports are current
         run: |
-          python -m evalsuite run > /dev/null
+          python -m evalsuite run --requirements requirements > /dev/null
           python -m evalsuite compare v1 v2 > /dev/null
           git diff --exit-code -- reports/
       - name: The committed judge run replays from its cache, with no model (PL14.R1)

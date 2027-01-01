@@ -1,0 +1,10 @@
+{
+  "name": "disk-accuracy",
+  "version": "1",
+  "requirements": [
+    "R-disk-grounding",
+    "R-disk-facts",
+    "R-disk-expected-calls",
+    "R-disk-consistent"
+  ]
+}

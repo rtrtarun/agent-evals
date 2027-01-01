@@ -1,0 +1,18 @@
+{
+  "id": "R-disk-grounding",
+  "statement": "Each disk that the agent names exists in the inventory.",
+  "owner": "disk",
+  "source": "docs/specification.md#c1-resource-grounding",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "high",
+  "verified_by": {
+    "cases": [
+      "*"
+    ],
+    "checks": [
+      "C1"
+    ]
+  }
+}

@@ -35,14 +35,14 @@ Select one of these ways:
 From the project folder:
 
 ```bash
-python -m unittest                  # 638 tests (275 skip without the optional packages and a test database)
+python -m unittest                  # 653 tests (275 skip without the optional packages and a test database)
 python -m evalsuite run             # writes reports/report.md, report.json and clusters.json
 python -m evalsuite compare v1 v2   # writes reports/comparison.md and comparison.json
 python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 ```
 
-`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI), and `--base v1`. The last option marks failure clusters that are new after v1.
+`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI), and `--base v1`. The last option marks failure clusters that are new after v1. With `--requirements requirements`, it also writes `requirements.md` and `requirements.json`. They show the pass rate of each requirement and the standards that each version meets.
 
 ## Use it from code, HTTP or CI
 
@@ -271,6 +271,8 @@ evalsuite/judge/    optional DeepEval judge, advisory only
 cases/              test cases as JSON; add a file to add a case
 packs/              domains as data: resource types, capabilities, policies, personas, v2 cases
 adapters/           maps from an agent's tool names to capabilities
+requirements/       requirements, one file each, in one folder for each team
+standards/          named, versioned sets of requirements
 data/               inventory
 reports/            sample reports; judge-ollama/ holds the run with the model judge
 tests/              unit and end-to-end tests

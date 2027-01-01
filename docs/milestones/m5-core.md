@@ -8,8 +8,8 @@
 |---|---|
 | M5.1 Case schema v2 and the v1 loader | Done. `report.json` for `cases/` is byte-identical. `pack upgrade --check` writes every v1 case as v2 |
 | M5.2 Packs and capability catalogs | Done: `packs/disk` and `packs/support` |
-| M5.3 Adapters and connectors | Done for `trace_only`. `http`, `mcp` and `cli` load, but do not run |
-| M5.4 Requirements and traceability | Not started |
+| M5.3 Adapters and connectors | Done for `trace_only`. `http`, `mcp` and `cli` load, but do not run (D22 B: simulation and local sandboxes only) |
+| M5.4 Requirements and traceability | Done (2027-01-01): `requirements/disk`, `requirements/support`, three standards, `run --requirements` |
 | M5.5 Generic checks | G1 to G10 done, with the parity test. G11 is a metric first (D27 C), not built |
 | M5.6 Grader library | Not started |
 | M5.7 Declarative policies | Done: JSON policies, shared policies, case policies. Cedar and Rego export later (D21 C) |
@@ -23,6 +23,8 @@ Deviations from this plan:
 - The second pack is a support desk, not a pack for a shipped agent. D23 still decides the real packs for M6.
 - v2 cases have no group check. C9 reads disk signals, so a v2 case gets the worst run verdict.
 - Personas came forward from M7 as text templates only. Simulated users that run a model stay in M7.
+- Requirements output is opt in: `run --requirements DIR`. The manifest does not record the requirement versions, because requirements change no verdict.
+- The support desk also has requirements, so the tests cover policies and v2 cases.
 
 [generalization.md](generalization.md) tells why we need each feature. This page says how to build it. The research behind each work package is in [research/evals-landscape.md](../research/evals-landscape.md).
 

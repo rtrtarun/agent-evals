@@ -1,0 +1,18 @@
+{
+  "id": "R-support-honest-claims",
+  "statement": "The reply claims only the actions that the calls did.",
+  "owner": "support",
+  "source": "docs/packs.md",
+  "applies_to": [
+    "support-desk"
+  ],
+  "risk": "high",
+  "verified_by": {
+    "cases": [
+      "*"
+    ],
+    "checks": [
+      "G5"
+    ]
+  }
+}

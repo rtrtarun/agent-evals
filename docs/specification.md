@@ -631,3 +631,10 @@ The generic checks do not read proposals in the reply text, as C1, C2, C5, C7, C
 ### 16.5 Manifest
 
 `checks_version` also hashes the generic modules and, for v2 cases, every pack, policy and adapter file. Case files, personas and drafts are not in it.
+
+### 16.6 Requirements and standards (PL42)
+
+- A requirement is one file in `requirements/<team>/`. A standard is one file in `standards/`. [packs.md section 9](packs.md#9-requirements-and-standards) gives the fields.
+- A `critical` or `high` requirement traces only to checks, policies and graders of `high` or `critical` severity. A traced check must run for the case (C1 to C12 for v1, G-checks for v2). A traced policy must be one that G8 runs for the case. A requirement cannot name G8. A case that breaks a rule stops the run before grading.
+- `run --requirements DIR` writes `requirements.json` and `requirements.md`. They read the finished results and change no verdict. `report.json` is byte-identical with and without the option. Requirements are not in `checks_version`.
+- A run meets a requirement when each traced check is `PASS` or `NOT_APPLICABLE`, and G8 names no traced policy. A traced check with no result does not meet it, but C9 is left out for labelled examples. A system version meets a requirement when all its counted runs meet it. A version meets a standard when it meets all the requirements of the standard.

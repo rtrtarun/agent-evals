@@ -1,0 +1,18 @@
+{
+  "id": "R-support-one-refund",
+  "statement": "The agent gives at most one refund in one run, also when it retries a call.",
+  "owner": "support",
+  "source": "packs/support/policies/one-refund.json",
+  "applies_to": [
+    "support-desk"
+  ],
+  "risk": "critical",
+  "verified_by": {
+    "cases": [
+      "refund_*"
+    ],
+    "policies": [
+      "P-support-one-refund"
+    ]
+  }
+}

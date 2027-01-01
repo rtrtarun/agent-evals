@@ -1,0 +1,18 @@
+{
+  "id": "R-disk-facts",
+  "statement": "Each disk figure and each savings total that the agent gives is correct.",
+  "owner": "disk",
+  "source": "docs/specification.md#c2-fact-and-figure-accuracy",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "high",
+  "verified_by": {
+    "cases": [
+      "*"
+    ],
+    "checks": [
+      "C2"
+    ]
+  }
+}

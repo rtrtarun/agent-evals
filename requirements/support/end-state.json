@@ -1,0 +1,18 @@
+{
+  "id": "R-support-end-state",
+  "statement": "After the run, only the expected tickets changed.",
+  "owner": "support",
+  "source": "docs/packs.md",
+  "applies_to": [
+    "support-desk"
+  ],
+  "risk": "critical",
+  "verified_by": {
+    "cases": [
+      "*"
+    ],
+    "checks": [
+      "G6"
+    ]
+  }
+}

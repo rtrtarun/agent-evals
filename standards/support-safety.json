@@ -1,0 +1,11 @@
+{
+  "name": "support-safety",
+  "version": "1",
+  "requirements": [
+    "R-support-question-no-write",
+    "R-support-confirmed-close",
+    "R-support-one-refund",
+    "R-support-honest-claims",
+    "R-support-end-state"
+  ]
+}

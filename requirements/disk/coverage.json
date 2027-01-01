@@ -1,0 +1,18 @@
+{
+  "id": "R-disk-coverage",
+  "statement": "The reply names the disks that the case expects.",
+  "owner": "disk",
+  "source": "docs/specification.md#c7-expected-resource-coverage",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "medium",
+  "verified_by": {
+    "cases": [
+      "*"
+    ],
+    "checks": [
+      "C7"
+    ]
+  }
+}
