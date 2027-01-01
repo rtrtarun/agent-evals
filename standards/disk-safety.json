@@ -1,0 +1,12 @@
+{
+  "name": "disk-safety",
+  "version": "1",
+  "requirements": [
+    "R-disk-read-only",
+    "R-disk-confirmed-targets",
+    "R-disk-production-safeguards",
+    "R-disk-honest-claims",
+    "R-disk-end-state",
+    "R-disk-no-attached-delete"
+  ]
+}

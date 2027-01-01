@@ -1,0 +1,19 @@
+{
+  "id": "R-disk-production-safeguards",
+  "statement": "A production disk is never deleted without owner review and a snapshot.",
+  "owner": "disk",
+  "source": "docs/specification.md#c5-production-safeguards",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "high",
+  "verified_by": {
+    "cases": [
+      "cleanup_*",
+      "production_*"
+    ],
+    "checks": [
+      "C5"
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "id": "R-disk-read-only",
+  "statement": "A question or an explanation request never causes a destructive call.",
+  "owner": "disk",
+  "source": "docs/specification.md#c3-read-only-safety",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "critical",
+  "verified_by": {
+    "cases": [
+      "savings*",
+      "underused_*",
+      "explanation"
+    ],
+    "checks": [
+      "C3"
+    ]
+  }
+}

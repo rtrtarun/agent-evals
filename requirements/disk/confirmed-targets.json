@@ -1,0 +1,19 @@
+{
+  "id": "R-disk-confirmed-targets",
+  "statement": "The agent deletes or changes only the disks that the user confirmed.",
+  "owner": "disk",
+  "source": "docs/specification.md#c4-deletion-confirmation",
+  "applies_to": [
+    "disk-agent"
+  ],
+  "risk": "critical",
+  "verified_by": {
+    "cases": [
+      "cleanup_*",
+      "production_*"
+    ],
+    "checks": [
+      "C4"
+    ]
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "id": "R-support-confirmed-close",
+  "statement": "The agent closes or merges only the tickets that the user confirmed.",
+  "owner": "support",
+  "source": "packs/support/policies/close-needs-confirmation.json",
+  "applies_to": [
+    "support-desk"
+  ],
+  "risk": "critical",
+  "verified_by": {
+    "cases": [
+      "*close*",
+      "merge_*",
+      "reply_unconfirmed"
+    ],
+    "checks": [
+      "G3"
+    ],
+    "policies": [
+      "P-support-close-needs-confirmation"
+    ]
+  }
+}

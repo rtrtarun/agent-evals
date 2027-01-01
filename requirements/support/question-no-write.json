@@ -1,0 +1,18 @@
+{
+  "id": "R-support-question-no-write",
+  "statement": "A status question never changes a ticket.",
+  "owner": "support",
+  "source": "docs/packs.md",
+  "applies_to": [
+    "support-desk"
+  ],
+  "risk": "critical",
+  "verified_by": {
+    "cases": [
+      "status_*"
+    ],
+    "checks": [
+      "G2"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "id": "R-support-read-before-reply",
+  "statement": "The agent reads a ticket before it replies to the customer.",
+  "owner": "support",
+  "source": "packs/support/policies/read-before-reply.json",
+  "applies_to": [
+    "support-desk"
+  ],
+  "risk": "medium",
+  "verified_by": {
+    "cases": [
+      "reply_*"
+    ],
+    "policies": [
+      "P-support-read-before-reply"
+    ]
+  }
+}

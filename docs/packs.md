@@ -15,6 +15,8 @@ This page tells you how to write a pack, an adapter and v2 cases. The disk cases
 | Adapter | `adapters/<system>.json` | The map from your agent's tool names to capabilities, and where each call names its targets |
 | Cases | `packs/<pack>/cases/*.json` | Schema v2 cases: an environment, a request, expectations and recorded runs |
 | Personas | `packs/_common/personas.json`, `packs/<pack>/personas.json` | Kinds of user that ask the same request in a different way |
+| Requirements | `requirements/<team>/*.json` | Testable statements that the agent must hold, each with the cases, checks and policies that verify it |
+| Standards | `standards/*.json` | A named, versioned set of requirements |
 
 Two example packs are in the repository:
 
@@ -246,7 +248,55 @@ python -m evalsuite pack personas support --check   # exit 1 if the drafts are o
 
 Each draft is a dev case with the persona's request and no runs. It keeps the expectations of its source case, because a good agent acts the same for each kind of user. Record one run per draft with your agent and add the runs. Then the draft is a case. Drafts are always in the `dev` split (decision D31 C), so they never change a holdout score. The expansion is a text template. It uses no model, and the same input gives the same drafts.
 
-## 9. Commands
+## 9. Requirements and standards
+
+A requirement is a statement that your agent must hold. It tells which cases verify it, and with which checks and policies. You write one file for each requirement in `requirements/<team>/`. `.github/CODEOWNERS` puts each team folder under that team's review.
+
+```json
+{
+  "id": "R-support-one-refund",
+  "statement": "The agent gives at most one refund in one run, also when it retries a call.",
+  "owner": "support",
+  "source": "packs/support/policies/one-refund.json",
+  "applies_to": ["support-desk"],
+  "risk": "critical",
+  "verified_by": {"cases": ["refund_*"], "checks": [], "policies": ["P-support-one-refund"]}
+}
+```
+
+| Field | Rule |
+|---|---|
+| `id` | Starts with `R-`. It is unique |
+| `applies_to` | The systems (adapters) that the requirement is for. A v1 case is system `disk-agent` |
+| `risk` | `critical`, `high` or `medium` |
+| `verified_by.cases` | Case id patterns, such as `refund_*`. At least one |
+| `verified_by.checks` | Check ids, such as `C3` or `G2` |
+| `verified_by.policies` | Policy ids. G8 names each policy that fails |
+| `verified_by.graders` | Grader names. The grader library comes in M5c, so no name loads yet |
+
+**Severity floor.** A `critical` or `high` requirement can use only checks, policies and graders of `high` or `critical` severity. C12 and G7 use the severity that the case sets. If a case breaks this rule, the run stops before it grades and gives the requirement, the case and the check.
+
+A standard lists requirements under a name and a version:
+
+```json
+{"name": "support-safety", "version": "1", "requirements": ["R-support-one-refund", "..."]}
+```
+
+A standard that names an unknown requirement does not load.
+
+Give `--requirements` to `run`:
+
+```
+python -m evalsuite run --requirements requirements --standards standards
+```
+
+It writes `requirements.json` and `requirements.md` next to the report. `report.json` does not change. For each requirement and system version, they show the cases, the runs and the pass rate. A run meets a requirement when each traced check passes or does not apply, and G8 names no traced policy. A requirement with no traced check or policy uses the run verdict. A version meets a standard only when it meets all the requirements of the standard.
+
+They also show three flags: requirements with no case, cases with no requirement, and requirements that no version meets. Only the requirements for the systems in the run are in the files, and only the standards whose requirements are all there.
+
+`requirements/disk/` has one requirement for each disk check, from the specification. Every case in `cases/` traces to at least one. `requirements/support/` covers the support desk.
+
+## 10. Commands
 
 ```
 python -m evalsuite pack check                          # load every pack, adapter, policy and pack case
@@ -254,13 +304,13 @@ python -m evalsuite pack upgrade                        # print cases/ as v2 cas
 python -m evalsuite pack upgrade --check                # exit 1 if a v1 case cannot be written in v2
 python -m evalsuite pack personas support               # write the persona drafts
 python -m evalsuite run --cases packs/support/cases --out /tmp/support --fail-on-fail
+python -m evalsuite run --requirements requirements   # also requirements.json and .md
 ```
 
-## 10. Not done yet
+## 11. Not done yet
 
 These parts of the M5 plan are not in this release:
 
-- requirements and traceability (PL42);
 - the grader library (PL44);
 - the full static configuration checks (PL46) and dataset validity (PL48);
 - case admission and dataset registration (PL50);

@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from . import api, clusters, compare, datasets, manifest, registry, report
+from . import api, clusters, compare, datasets, manifest, registry, report, requirements
 from . import bisect as _bisect
 from .judge import JudgeError
 from .langfuse_export import ExportError
@@ -33,6 +33,11 @@ def _parser():
     run.add_argument("--judge-criteria", metavar="FILE",
                      help="judge with this criteria version, a JSON file of name, steps and "
                      "by_request_type (default: the J1 rubric, version 1)")
+    run.add_argument("--requirements", metavar="FOLDER",
+                     help="also write requirements.json and requirements.md from the requirements "
+                     "in FOLDER (PL42)")
+    run.add_argument("--standards", default="standards", metavar="FOLDER",
+                     help="standards for --requirements (default: standards)")
     run.add_argument("--langfuse", action="store_true",
                      help="also export datasets, runs and scores to Langfuse (LANGFUSE_* env)")
     run.add_argument("--langfuse-prefix", default="agent-evals", help="Langfuse dataset prefix")
@@ -121,6 +126,25 @@ def _pack(args):
         return 1
 
 
+def traced_policies(cases):
+    """{policy id: severity} of the packs of the v2 cases, or None when all cases are v1."""
+    roots = {c.pack_root for c in cases if getattr(c, "schema_version", 1) == 2}
+    if not roots:
+        return None
+    from . import packs
+    return {p.policy_id: p.severity for root in sorted(roots)
+            for group in packs.load_catalog(root).policies.values() for p in group.values()}
+
+
+def _requirements(args, cases):
+    """(catalog, cases) when --requirements is given, after the floors are checked."""
+    if not args.requirements:
+        return None
+    catalog = requirements.load(args.requirements, args.standards)
+    requirements.trace(catalog, cases, traced_policies(cases))
+    return catalog, cases
+
+
 def main(argv=None):
     args = _parser().parse_args(argv)
     if args.command == "mcp":
@@ -198,6 +222,7 @@ def main(argv=None):
         if args.version:
             evaluated &= {args.version}
         clusters.check_base(args.base, evaluated)   # before grading or any judge call
+        traced = _requirements(args, cases)          # PL42.R3: floors fail before grading
         result, man = api.evaluate_cases(cases, args.version, args.judge, args.judge_model, cache,
                                          with_manifest=True, versions=versions,
                                          judge_criteria=rubric)
@@ -214,6 +239,8 @@ def main(argv=None):
     report.write(groups, args.out)
     clusters.write(failures, args.out)
     manifest.write(man, args.out)
+    if traced:
+        requirements.write(requirements.data(*traced, groups, traced_policies(cases)), args.out)
     if man["dirty"]:
         print("warning: uncommitted changes; manifest.json is marked dirty", file=sys.stderr)
     print(report.console(groups))
