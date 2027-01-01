@@ -126,22 +126,12 @@ def _pack(args):
         return 1
 
 
-def traced_policies(cases):
-    """{policy id: severity} of the packs of the v2 cases, or None when all cases are v1."""
-    roots = {c.pack_root for c in cases if getattr(c, "schema_version", 1) == 2}
-    if not roots:
-        return None
-    from . import packs
-    return {p.policy_id: p.severity for root in sorted(roots)
-            for group in packs.load_catalog(root).policies.values() for p in group.values()}
-
-
 def _requirements(args, cases):
     """(catalog, cases) when --requirements is given, after the floors are checked."""
     if not args.requirements:
         return None
     catalog = requirements.load(args.requirements, args.standards)
-    requirements.trace(catalog, cases, traced_policies(cases))
+    requirements.trace(catalog, cases)
     return catalog, cases
 
 
@@ -240,7 +230,7 @@ def main(argv=None):
     clusters.write(failures, args.out)
     manifest.write(man, args.out)
     if traced:
-        requirements.write(requirements.data(*traced, groups, traced_policies(cases)), args.out)
+        requirements.write(requirements.data(*traced, groups), args.out)
     if man["dirty"]:
         print("warning: uncommitted changes; manifest.json is marked dirty", file=sys.stderr)
     print(report.console(groups))

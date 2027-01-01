@@ -2,6 +2,7 @@
   "flags": {
     "cases_without_requirements": [],
     "requirements_never_met": [
+      "R-disk-consistent",
       "R-disk-coverage"
     ],
     "requirements_without_cases": []
@@ -71,12 +72,6 @@
       "source": "docs/specification.md#c9-multi-run-consistency",
       "statement": "Repeated runs of the same version agree on the disks, the savings and the action.",
       "versions": {
-        "examples": {
-          "met": true,
-          "pass_rate": 1.0,
-          "passed": 25,
-          "runs": 25
-        },
         "v1": {
           "met": false,
           "pass_rate": 0.6,

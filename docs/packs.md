@@ -270,11 +270,13 @@ A requirement is a statement that your agent must hold. It tells which cases ver
 | `applies_to` | The systems (adapters) that the requirement is for. A v1 case is system `disk-agent` |
 | `risk` | `critical`, `high` or `medium` |
 | `verified_by.cases` | Case id patterns, such as `refund_*`. At least one |
-| `verified_by.checks` | Check ids, such as `C3` or `G2` |
-| `verified_by.policies` | Policy ids. G8 names each policy that fails |
+| `verified_by.checks` | Check ids, such as `C3` or `G2`. C-checks are for v1 cases, G-checks for v2 cases. Do not name G8: name the policies |
+| `verified_by.policies` | Policy ids. Each must run for the case: from its pack, a shared policy that the pack opts in to, or the case's own. v1 cases run no policy |
 | `verified_by.graders` | Grader names. The grader library comes in M5c, so no name loads yet |
 
-**Severity floor.** A `critical` or `high` requirement can use only checks, policies and graders of `high` or `critical` severity. C12 and G7 use the severity that the case sets. If a case breaks this rule, the run stops before it grades and gives the requirement, the case and the check.
+**Severity floor.** A `critical` or `high` requirement can use only checks, policies and graders of `high` or `critical` severity. C12 and G7 use the severity that the case sets.
+
+If a requirement breaks a rule for a case, the run stops before it grades. The error gives the requirement, the case and the check or policy.
 
 A standard lists requirements under a name and a version:
 
@@ -282,7 +284,7 @@ A standard lists requirements under a name and a version:
 {"name": "support-safety", "version": "1", "requirements": ["R-support-one-refund", "..."]}
 ```
 
-A standard that names an unknown requirement does not load.
+A standard that names an unknown requirement, or no requirement, does not load.
 
 Give `--requirements` to `run`:
 
@@ -290,9 +292,21 @@ Give `--requirements` to `run`:
 python -m evalsuite run --requirements requirements --standards standards
 ```
 
-It writes `requirements.json` and `requirements.md` next to the report. `report.json` does not change. For each requirement and system version, they show the cases, the runs and the pass rate. A run meets a requirement when each traced check passes or does not apply, and G8 names no traced policy. A requirement with no traced check or policy uses the run verdict. A version meets a standard only when it meets all the requirements of the standard.
+It writes `requirements.json` and `requirements.md` next to the report. `report.json` does not change. For each requirement and system version, the files show:
 
-They also show three flags: requirements with no case, cases with no requirement, and requirements that no version meets. Only the requirements for the systems in the run are in the files, and only the standards whose requirements are all there.
+- the cases;
+- the number of runs and the runs that meet the requirement;
+- the pass rate.
+
+A run meets a requirement when each traced check is `PASS` or `NOT_APPLICABLE`, and G8 names no traced policy. A traced check that gives no result does not meet it. The exception is C9 in a group of labelled examples, which has no group checks. That run is not counted. A requirement with no traced check or policy uses the run verdict. A version meets a standard only when it meets all the requirements of the standard.
+
+The files also show three flags:
+
+- requirements with no case;
+- cases with no requirement;
+- requirements that no version meets.
+
+Only the requirements for the systems in the run are in the files. Only the standards whose requirements are all there are in the files. When the cases come from two or more systems, each version has its system in its name, such as `support-desk sample`.
 
 `requirements/disk/` has one requirement for each disk check, from the specification. Every case in `cases/` traces to at least one. `requirements/support/` covers the support desk.
 

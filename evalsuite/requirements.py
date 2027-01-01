@@ -85,6 +85,7 @@ def parse(raw, where):
     _require(lists["cases"], f"{where}: verified_by.cases names no case")
     for check in lists["checks"]:
         _require(check in REGISTRY, f"{where}: verified_by.checks: unknown check {check!r}")
+        _require(check != "G8", f"{where}: verified_by.checks: name the policies, not G8")
     for grader in lists["graders"]:
         _require(grader in GRADERS, f"{where}: verified_by.graders: unknown grader {grader!r}")
     return Requirement(raw["id"], raw["statement"], raw["owner"], raw["source"],
@@ -115,6 +116,7 @@ def load(requirements_dir, standards_dir=None):
         _require(isinstance(raw, dict) and set(raw) == {"name", "version", "requirements"},
                  f"{path}: a standard has exactly name, version and requirements")
         ids = _strings(raw["requirements"], f"{path}: requirements")
+        _require(ids, f"{path}: a standard needs at least one requirement")
         unknown = [i for i in ids if i not in found]
         _require(not unknown, f"{path}: unknown requirements {unknown}")
         _require(raw["name"] not in standards, f"{path}: duplicate standard {raw['name']}")
@@ -142,32 +144,45 @@ def _check_severity(check_id, case):
     return REGISTRY[check_id].severity
 
 
-def _case_policies(case, policies):
-    """{id: severity} known for a case: the packs' policies, then the case's own."""
-    if policies is None:
-        return None
-    own = case.expectations.get("policies", ()) if getattr(case, "schema_version", 1) == 2 else ()
-    return {**policies, **{p.policy_id: p.severity for p in own}}
+def _family(case):
+    return "generic" if getattr(case, "schema_version", 1) == 2 else "disk"
 
 
-def trace(catalog, cases, policies=None):
-    """{case_id: [requirement ids]} for every case. Raises InputError when a critical or high
-    requirement traces a case to a check, policy or grader below high severity (PL42.R3), or
-    names a policy that is not in `policies` ({id: severity}) when that is given."""
-    found = {}
+def _case_policies(case, catalogs):
+    """{id: severity} of the policies that G8 runs for a v2 case: its pack's, the shared
+    ones the pack opts in to, and the case's own. A v1 case runs no policy."""
+    if _family(case) == "disk":
+        return {}
+    from . import packs
+    root = str(case.pack_root)
+    if root not in catalogs:
+        catalogs[root] = packs.load_catalog(root)
+    chosen = catalogs[root].policies_for(case.domain) + list(case.expectations.get("policies", ()))
+    return {p.policy_id: p.severity for p in chosen}
+
+
+def trace(catalog, cases):
+    """{case_id: [requirement ids]} for every case. Raises InputError when a requirement
+    traces a case to a check that does not run for it (C-checks run for v1 cases, G-checks
+    for v2 cases), to a policy that G8 does not run for it, or, for a critical or high
+    requirement, to a check, policy or grader below high severity (PL42.R3)."""
+    found, catalogs = {}, {}
     for case in cases:
-        known = _case_policies(case, policies)
+        known = _case_policies(case, catalogs)
         found[case.case_id] = []
         for req in catalog.requirements.values():
             if not matches(req, case):
                 continue
             found[case.case_id].append(req.req_id)
+            for check in req.checks:
+                _require(REGISTRY[check].family == _family(case),
+                         f"{req.req_id}: check {check} does not run for case {case.case_id}")
             parts = [(f"check {c}", _check_severity(c, case)) for c in req.checks]
             parts += [(f"grader {g}", GRADERS[g]) for g in req.graders]
             for pol in req.policies:
-                if known is not None:
-                    _require(pol in known, f"{req.req_id}: unknown policy {pol!r}")
-                    parts.append((f"policy {pol}", known[pol]))
+                _require(pol in known, f"{req.req_id}: policy {pol} does not run for case "
+                         f"{case.case_id}")
+                parts.append((f"policy {pol}", known[pol]))
             for name, severity in parts if req.risk in FLOORED else []:
                 _require(SEVERITIES.index(severity) <= SEVERITIES.index("high"),
                          f"{req.req_id} is {req.risk}: case {case.case_id} traces to "
@@ -182,24 +197,44 @@ def _policy_failed(policy_id, check):
 
 
 def _run_passes(req, run, group):
-    """A run meets a requirement when each traced check passes or does not apply, and G8
-    names no traced policy as failed. With nothing traced, the run's verdict must be PASS."""
+    """True when a run meets a requirement, False when not, None when nothing traced ran.
+
+    Each traced check must be PASS or NOT_APPLICABLE, and G8 must name no traced policy. A
+    traced check that gave no result does not meet it. The exception is a group check in a
+    group with no group checks (labelled examples), which is left out. With nothing traced,
+    the run's own verdict must be PASS."""
     if not req.checks and not req.policies:
         return run["verdict"] == "PASS"
-    results = run["checks"] + group["group_checks"]
-    checks_pass = all(c["status"] in PASSING for c in results if c["check_id"] in req.checks)
-    return checks_pass and not any(_policy_failed(p, c) for p in req.policies
-                                   for c in results if c["check_id"] == "G8")
+    results = {c["check_id"]: c for c in run["checks"] + group["group_checks"]}
+    wanted = [c for c in req.checks
+              if not (REGISTRY[c].scope == "group" and not group["group_checks"])]
+    wanted += ["G8"] if req.policies else []
+    if not wanted:
+        return None
+    if any(c not in results for c in wanted):
+        return False
+    if any(results[c]["status"] not in PASSING for c in wanted if c != "G8"):
+        return False
+    return not any(_policy_failed(p, results["G8"]) for p in req.policies)
 
 
-def data(catalog, cases, groups, policies=None):
+def _label(system, version, several):
+    return f"{system} {version}" if several else version
+
+
+def data(catalog, cases, groups):
     """What requirements.json holds: each requirement's cases and pass rate per system
     version, each standard's verdict per version, and the three flags (PL42.R4, R5).
     Only the requirements for the systems of these cases are in it, and only the standards
-    whose requirements are all in it."""
-    traced = trace(catalog, cases, policies)
-    versions = sorted({g["version"] for g in groups})
+    whose requirements are all in it. When the cases come from more than one system, each
+    version is named with its system, such as "support-desk sample"."""
+    traced = trace(catalog, cases)
     systems = {system_of(c) for c in cases}
+    system = {c.case_id: system_of(c) for c in cases}
+    several = len(systems) > 1   # then each column is one system's version
+    keyed = [(_label(system.get(g["case_id"], V1_SYSTEM), g["version"], several), g)
+             for g in groups]
+    versions = sorted({label for label, _ in keyed})
     rows = []
     for req in catalog.requirements.values():
         if not systems & set(req.applies_to):
@@ -207,8 +242,9 @@ def data(catalog, cases, groups, policies=None):
         case_ids = sorted(c for c, ids in traced.items() if req.req_id in ids)
         per_version = {}
         for version in versions:
-            runs = [_run_passes(req, r, g) for g in groups
-                    if g["version"] == version and g["case_id"] in case_ids for r in g["runs"]]
+            runs = [_run_passes(req, r, g) for label, g in keyed
+                    if label == version and g["case_id"] in case_ids for r in g["runs"]]
+            runs = [r for r in runs if r is not None]
             if runs:
                 passed = sum(runs)
                 per_version[version] = {"runs": len(runs), "passed": passed,

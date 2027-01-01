@@ -42,7 +42,7 @@ python -m evalsuite bisect v1 v2    # first version where each case got worse
 python -m evalsuite dataset version # dataset version id and split counts
 ```
 
-`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI), and `--base v1`. The last option marks failure clusters that are new after v1. With `--requirements requirements`, it also writes `requirements.md` and `requirements.json`: each requirement, its cases and its pass rate, and the standards that each version meets.
+`run` also takes `--version v1`, `--cases DIR`, `--out DIR`, `--fail-on-fail` and `--fail-on-regression` (exit code 1 for CI), and `--base v1`. The last option marks failure clusters that are new after v1. With `--requirements requirements`, it also writes `requirements.md` and `requirements.json`. They show the pass rate of each requirement and the standards that each version meets.
 
 ## Use it from code, HTTP or CI
 

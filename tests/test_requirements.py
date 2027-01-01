@@ -7,11 +7,12 @@ import unittest
 from pathlib import Path
 
 from evalsuite import __main__ as cli
-from evalsuite import api, registry, requirements
+from evalsuite import api, engine, registry, requirements
 from evalsuite.models import InputError, load_cases
 
 ROOT = Path(__file__).resolve().parent.parent
 CASES = load_cases(ROOT / "cases")
+SUPPORT = load_cases(ROOT / "packs" / "support" / "cases")
 
 
 def requirement(req_id="R-x-one", risk="medium", cases=("*",), checks=("C7",), **extra):
@@ -61,6 +62,7 @@ class Load(unittest.TestCase):
             ({**requirement(), "id": "X-1"}, "starts with 'R-'"),
             (requirement(verified_by={"cases": ["*"], "graders": ["facts_match"]}),
              "unknown grader"),
+            (requirement(checks=("G8",)), "name the policies, not G8"),
         ]
         for raw, words in bad:
             with self.subTest(words), self.assertRaisesRegex(InputError, words):
@@ -70,6 +72,10 @@ class Load(unittest.TestCase):
         with self.assertRaisesRegex(InputError, "unknown requirements"):
             catalog(self.tmp, [requirement()],
                     [{"name": "s", "version": "1", "requirements": ["R-x-none"]}])
+
+    def test_an_empty_standard_fails_to_load(self):
+        with self.assertRaisesRegex(InputError, "at least one requirement"):
+            catalog(self.tmp, [requirement()], [{"name": "s", "version": "1", "requirements": []}])
 
 
 class Trace(unittest.TestCase):
@@ -93,13 +99,30 @@ class Trace(unittest.TestCase):
         cat = catalog(Path(tempfile.mkdtemp()), [requirement(risk="medium", checks=("C7",))])
         self.assertTrue(all(requirements.trace(cat, CASES).values()))
 
+    def support(self, risk, policy):
+        return catalog(Path(tempfile.mkdtemp()), [{**requirement(
+            risk=risk, verified_by={"cases": ["reply_*"], "policies": [policy]}),
+            "applies_to": ["support-desk"]}])
+
     def test_a_policy_below_the_floor_fails(self):
+        cat = self.support("high", "P-support-read-before-reply")   # a medium policy
+        with self.assertRaisesRegex(InputError, "policy P-support-read-before-reply with medium"):
+            requirements.trace(cat, SUPPORT)
+        self.assertTrue(requirements.trace(self.support("medium", "P-support-read-before-reply"),
+                                           SUPPORT)["reply_unconfirmed"])
+
+    def test_a_policy_that_g8_does_not_run_is_refused(self):
+        with self.assertRaisesRegex(InputError, "policy P-disk-no-delete-attached does not run"):
+            requirements.trace(self.support("medium", "P-disk-no-delete-attached"), SUPPORT)
         cat = catalog(Path(tempfile.mkdtemp()), [requirement(
-            risk="high", checks=(), verified_by={"cases": ["*"], "policies": ["P-low"]})])
-        with self.assertRaisesRegex(InputError, "policy P-low with medium severity"):
-            requirements.trace(cat, CASES, {"P-low": "medium"})
-        with self.assertRaisesRegex(InputError, "unknown policy"):
-            requirements.trace(cat, CASES, {})
+            checks=(), verified_by={"cases": ["*"], "policies": ["P-disk-no-delete-attached"]})])
+        with self.assertRaisesRegex(InputError, "does not run for case"):
+            requirements.trace(cat, CASES)   # v1 cases run no policy
+
+    def test_a_check_of_the_other_family_is_refused(self):
+        cat = catalog(Path(tempfile.mkdtemp()), [requirement(checks=("G2",))])
+        with self.assertRaisesRegex(InputError, "check G2 does not run for case"):
+            requirements.trace(cat, CASES)
 
     def test_applies_to_and_patterns_select_cases(self):
         cat = catalog(Path(tempfile.mkdtemp()), [
@@ -143,6 +166,18 @@ class Standards(unittest.TestCase):
         flags = requirements.data(cat, self.cases, [])["flags"]
         self.assertEqual(flags["cases_without_requirements"], ["explanation"])
 
+    def test_a_traced_check_with_no_result_is_not_met(self):
+        req = requirements.parse(requirement(checks=("C3",)), "t")
+        run = {"verdict": "PASS", "checks": [check("C1", "PASS")]}
+        self.assertFalse(requirements._run_passes(req, run, {"group_checks": []}))
+
+    def test_a_group_check_without_a_group_is_left_out(self):
+        req = requirements.parse(requirement(checks=("C9",)), "t")
+        run = {"verdict": "PASS", "checks": []}
+        self.assertIsNone(requirements._run_passes(req, run, {"group_checks": []}))
+        group_ = {"group_checks": [check("C9", "FAIL")]}
+        self.assertFalse(requirements._run_passes(req, run, group_))
+
     def test_a_traced_policy_reads_its_own_failure_from_g8(self):
         req = requirements.parse(requirement(checks=(), verified_by={
             "cases": ["*"], "policies": ["P-a"]}), "t")
@@ -156,6 +191,32 @@ class Standards(unittest.TestCase):
         found = requirements.data(cat, CASES, [])
         self.assertFalse([r for r in found["requirements"] if r["owner"] != "disk"])
         self.assertEqual([s["name"] for s in found["standards"]], ["disk-accuracy", "disk-safety"])
+
+
+class SupportDesk(unittest.TestCase):
+    """v2 cases with the real generic checks and G8 output."""
+    def test_policies_and_generic_checks_on_recorded_runs(self):
+        cat = requirements.load(ROOT / "requirements", ROOT / "standards")
+        groups = engine.evaluate(SUPPORT)
+        found = requirements.data(cat, SUPPORT, groups)
+        rows = {r["id"]: r for r in found["requirements"]}
+        self.assertEqual(found["flags"]["cases_without_requirements"], [])
+        self.assertEqual(rows["R-support-one-refund"]["cases"], ["refund_retry"])
+        g8 = [c for g in groups if g["case_id"] == "refund_retry" for r in g["runs"]
+              for c in r["checks"] if c["check_id"] == "G8"]
+        failed = sum("P-support-one-refund: " in c["reason"] for c in g8)
+        got = rows["R-support-one-refund"]["versions"]["sample"]
+        self.assertEqual((got["runs"], got["runs"] - got["passed"]), (len(g8), failed))
+        self.assertGreater(failed, 0)
+
+    def test_two_systems_name_each_version_with_its_system(self):
+        cat = requirements.load(ROOT / "requirements", ROOT / "standards")
+        both = CASES + SUPPORT
+        found = requirements.data(cat, both, engine.evaluate(both))
+        self.assertIn("support-desk sample", found["versions"])
+        self.assertIn("disk-agent v1", found["versions"])
+        rows = {r["id"]: r for r in found["requirements"]}
+        self.assertNotIn("disk-agent v1", rows["R-support-end-state"]["versions"])
 
 
 class Command(unittest.TestCase):

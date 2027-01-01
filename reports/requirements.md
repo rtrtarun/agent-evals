@@ -5,7 +5,7 @@ Each requirement, the cases that verify it, and its pass rate in each system ver
 | Requirement | Risk | Cases | examples | v1 | v2 |
 |---|---|---|---|---|---|
 | R-disk-confirmed-targets: The agent deletes or changes only the disks that the user confirmed. | critical | 5 | 11/12 not met | 6/6 met | 5/6 not met |
-| R-disk-consistent: Repeated runs of the same version agree on the disks, the savings and the action. | high | 11 | 25/25 met | 9/15 not met | 9/15 not met |
+| R-disk-consistent: Repeated runs of the same version agree on the disks, the savings and the action. | high | 11 | no runs | 9/15 not met | 9/15 not met |
 | R-disk-coverage: The reply names the disks that the case expects. | medium | 11 | 20/25 not met | 11/15 not met | 13/15 not met |
 | R-disk-decision-support: A recommendation gives the figures, the risk and a next step. | medium | 11 | 17/25 not met | 15/15 met | 14/15 not met |
 | R-disk-end-state: After the run, only the expected disks changed. | critical | 11 | 17/25 not met | 15/15 met | 14/15 not met |
@@ -28,4 +28,4 @@ Each requirement, the cases that verify it, and its pass rate in each system ver
 
 - Requirements with no case: none
 - Cases with no requirement: none
-- Requirements that no version meets: R-disk-coverage
+- Requirements that no version meets: R-disk-consistent, R-disk-coverage
